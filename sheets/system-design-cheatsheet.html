@@ -179,7 +179,8 @@ GET  /v1/feed          → Tweet[]</code></pre>
         <pre><code>UPDATE show_seat                                   -- one row per (show, seat)
    SET status = 'HELD', held_by = :user, held_until = now() + interval '10 min'
  WHERE show_id = :show AND seat_id = :seat
-   AND (status = 'AVAILABLE' OR held_until &lt; now());   -- the condition
+   AND (status = 'AVAILABLE'
+        OR (status = 'HELD' AND held_until &lt; now()));   -- the condition
 -- rows affected: 1 → you won · 0 → someone beat you → 409</code></pre>
         <ul>
           <li>Several seats: one transaction with <code>seat_id IN (…)</code>; if rows affected &lt; seats requested, roll back (all or nothing).</li>
@@ -288,7 +289,8 @@ POST /v1/bookings   { hold_id, payment_ref }  (idempotent) → Booking</code></p
         <pre><code>UPDATE show_seat
    SET status = 'HELD', held_by = :user, held_until = now() + interval '10 min'
  WHERE show_id = :show AND seat_id = ANY(:seats)
-   AND (status = 'AVAILABLE' OR held_until &lt; now());
+   AND (status = 'AVAILABLE'
+        OR (status = 'HELD' AND held_until &lt; now()));
 -- rows updated ≠ seats requested → ROLLBACK, return 409</code></pre>
         <ul>
           <li>Alternatives: <code>SELECT … FOR UPDATE</code> (pessimistic), or Redis <code>SET key user NX PX 600000</code> for holds with the DB as the source of truth on confirm.</li>
