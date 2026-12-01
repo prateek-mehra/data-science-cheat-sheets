@@ -148,6 +148,60 @@ GET  /v1/feed          → Tweet[]</code></pre>
         </ul>
         </details>
       </section>
+      <section class="full" id="locks">
+        <details class="card"><summary><h2>Locks &amp; conditional updates (no double booking)</h2></summary>
+        <p><strong>Shared state:</strong> data every instance reads and writes in one place (DB, Redis). A lock in one instance's memory is invisible to the others and dies with it, so locks must live in shared state.</p>
+
+        <h3>Atomic = check and change as one indivisible step</h3>
+        <table>
+          <tr><th>Non-atomic (SELECT, then UPDATE)</th><th>Atomic (one conditional UPDATE)</th></tr>
+          <tr><td>Both users read AVAILABLE in the gap, both write HELD → <strong>double booking</strong>.</td><td>Row lock serialises them: first changes 1 row, second re-checks, sees HELD, changes 0 rows.</td></tr>
+        </table>
+
+        <h3>Conditional update: change it only if it's still what I expect</h3>
+        <pre><code>UPDATE show_seat                                   -- one row per (show, seat)
+   SET status = 'HELD', held_by = :user, held_until = now() + interval '10 min'
+ WHERE show_id = :show AND seat_id = :seat
+   AND (status = 'AVAILABLE' OR held_until &lt; now());   -- the condition
+-- rows affected: 1 → you won · 0 → someone beat you → 409</code></pre>
+        <ul>
+          <li>Several seats: one transaction with <code>seat_id IN (…)</code>; if rows affected &lt; seats requested, roll back (all or nothing).</li>
+          <li>Confirm: <code>SET status='BOOKED' WHERE held_by=:user AND held_until &gt; now()</code>.</li>
+        </ul>
+
+        <h3>Two locks, not one</h3>
+        <table>
+          <tr><th></th><th>Row lock</th><th>Seat hold (lease)</th></tr>
+          <tr><td>Kind</td><td>Exclusive row-level write lock, taken automatically by the DB during <code>UPDATE</code></td><td>Logical lock: just data in the row (<code>HELD</code>, <code>held_by</code>, <code>held_until</code>)</td></tr>
+          <tr><td>Held by</td><td>The DB transaction (connection)</td><td><strong>The user</strong> whose update committed first</td></tr>
+          <tr><td>Lasts</td><td>Milliseconds</td><td>~10 min, until paid or <code>held_until</code> passes</td></tr>
+          <tr><td>Job</td><td>Make check-and-set atomic</td><td>Reserve the seat through checkout</td></tr>
+        </table>
+        <p class="note">No app instance holds anything; instances only relay requests. Never keep a DB lock open across checkout.</p>
+
+        <h3>If the instance crashes</h3>
+        <ul>
+          <li><strong>Process dies:</strong> its OS closes the TCP socket (FIN/RST) → DB rolls back and frees row locks in ms.</li>
+          <li><strong>Machine or network dies:</strong> silence. Caught by TCP keepalives (tune down from the ~2 h OS default) or Postgres <code>idle_in_transaction_session_timeout</code>.</li>
+          <li>The hold is committed data, so it survives and expires through <code>held_until</code>.</li>
+        </ul>
+
+        <h3>HTTP status</h3>
+        <table>
+          <tr><th>Code</th><th>Booking example</th></tr>
+          <tr><td>400 Bad Request</td><td>Malformed request: missing <code>seat_ids</code></td></tr>
+          <tr><td>404 Not Found</td><td>Show doesn't exist</td></tr>
+          <tr><td><strong>409 Conflict</strong></td><td>Valid request, but the state changed: seat just taken → refresh the seat map</td></tr>
+        </table>
+
+        <h3>Alternatives</h3>
+        <ul>
+          <li><code>SELECT … FOR UPDATE</code>: pessimistic; lock the row, check in app code, then update, all in one transaction.</li>
+          <li>Redis <code>SET seat:{show}:{seat} {user} NX PX 600000</code>: NX = only if absent, PX = auto-expire. Fast under spikes; the DB stays the source of truth on confirm.</li>
+        </ul>
+        <p class="note"><strong>Interview line:</strong> "Each seat per show is a row. Hold it with a conditional update; the DB row lock makes it atomic, so one request wins and the other gets 409. The hold belongs to the user, has a TTL, and no instance owns anything, so a crash can't strand a seat."</p>
+        </details>
+      </section>
       <section class="full" id="interview-learnings">
         <details class="card"><summary><h2>Learnings from past interviews</h2></summary>
 
