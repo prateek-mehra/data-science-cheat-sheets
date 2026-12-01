@@ -51,6 +51,55 @@
     <p><a href="../index.html">← Back to cheat sheets</a></p>
 
     <div class="grid">
+      <section class="full">
+        <details class="card"><summary><h2>The delivery framework</h2></summary>
+        <p>Interviews are failed by not delivering a working system, not by working slowly. Follow a fixed order, keep it simple, and narrate. Running example: Twitter.</p>
+        <table>
+          <tr><th>Step (time)</th><th>Do</th></tr>
+          <tr><td>1. Requirements (~5 min)</td><td>Functional + non-functional; skip capacity math unless it changes the design.</td></tr>
+          <tr><td>2. Core entities (~2 min)</td><td>Bullet the nouns the requirements need: <code>User</code>, <code>Tweet</code>, <code>Follow</code>. A first draft; full schema comes later.</td></tr>
+          <tr><td>3. API (~5 min)</td><td>One endpoint per functional requirement. Default to REST, plural nouns.</td></tr>
+          <tr><td>4. Data flow (~5 min, optional)</td><td>Only for pipeline-style systems (crawler: fetch → parse → extract URLs → store → repeat).</td></tr>
+          <tr><td>5. High-level design (~10–15 min)</td><td>Boxes and arrows that satisfy each endpoint in turn. Only note caches/queues; save them for deep dives.</td></tr>
+          <tr><td>6. Deep dives (~10 min)</td><td>Meet each non-functional requirement, fix bottlenecks, handle edge cases and probes.</td></tr>
+        </table>
+
+        <h3>1a. Functional requirements</h3>
+        <p><strong>Definition:</strong> what the system must let its users do, i.e. its core features, written as <em>"Users should be able to…"</em> (my definition: the features of the system).</p>
+        <ul>
+          <li>Ask PM-style questions ("does it need X?", "what if Y?") to reach a prioritized list.</li>
+          <li>Keep the <strong>top ~3</strong>. Focus is graded; a long list hurts.</li>
+          <li>Twitter: post tweets · follow users · see a feed of followed users' tweets.</li>
+        </ul>
+
+        <h3>1b. Non-functional requirements</h3>
+        <p><strong>Definition:</strong> qualities of the system, written as <em>"The system should be…"</em>. Pick 3–5, quantified and tied to a flow ("feed renders in &lt; 200 ms", not "low latency").</p>
+        <ul>
+          <li>Checklist: CAP (consistency or availability?), environment limits (battery, bandwidth), scale and read/write ratio, latency, durability, security, fault tolerance, compliance.</li>
+          <li>Twitter: availability over consistency · 100M+ DAU · feed &lt; 200 ms.</li>
+        </ul>
+
+        <h3>1c. Capacity estimation</h3>
+        <p>Do math only when the result changes the design (top-K topics: does one heap fit, or must you shard?). Otherwise say you'll estimate while designing.</p>
+
+        <h3>3. API (Twitter)</h3>
+        <pre><code>POST /v1/tweets        { text }
+GET  /v1/tweets/{id}   → Tweet
+POST /v1/follows       { followee_id }
+GET  /v1/feed          → Tweet[]</code></pre>
+        <ul>
+          <li>Take the current user from the auth token, never from the body or path.</li>
+          <li>GraphQL for varied clients' data needs; gRPC for internal service calls; WebSockets/SSE for real-time.</li>
+        </ul>
+
+        <h3>5–6. Design and deep dives</h3>
+        <ul>
+          <li>Walk each request end to end; say what changes in each DB, cache or queue. Label only the DB fields that matter.</li>
+          <li>Twitter deep dives: sharding + caching for 100M DAU; fan-out on write vs. on read for feed latency.</li>
+          <li>Senior signal: you find the bottlenecks yourself. Don't talk over the interviewer.</li>
+        </ul>
+        </details>
+      </section>
       <section>
         <details class="card"><summary><h2>Core building blocks</h2></summary>
         <table>
