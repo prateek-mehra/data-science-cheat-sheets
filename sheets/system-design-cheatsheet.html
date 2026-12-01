@@ -197,7 +197,7 @@ POST /v1/bookings   { hold_id, payment_ref }  (idempotent) → Booking</code></p
         <ul>
           <li>Alternatives: <code>SELECT … FOR UPDATE</code> (pessimistic), or Redis <code>SET key user NX PX 600000</code> for holds with the DB as the source of truth on confirm.</li>
           <li>Confirm: <code>SET status='BOOKED' WHERE held_by=:user AND held_until &gt; now()</code>.</li>
-          <li>Schema check: "Can one X have many Y, and one Y many X?" If yes to both, you need a join table.</li>
+          <li><strong>Rule of thumb:</strong> if X can have many Y <em>and</em> Y can have many X, add a table in between (movie ↔ theater → <code>show</code>). Anything that changes per screening, like seat status or price, lives at that in-between level (<code>show_seat</code>), not on the seat or the theater.</li>
         </ul>
         </details>
       </section>
