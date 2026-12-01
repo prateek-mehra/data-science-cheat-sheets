@@ -148,6 +148,23 @@ GET  /v1/feed          → Tweet[]</code></pre>
         </ul>
         </details>
       </section>
+      <section class="full" id="acid">
+        <details class="card"><summary><h2>ACID transactions</h2></summary>
+        <p>A <strong>transaction</strong> is a group of reads and writes that the DB treats as one unit. ACID is what it guarantees.</p>
+        <table>
+          <tr><th>Property</th><th>Meaning</th><th>Booking example · how the DB does it</th></tr>
+          <tr><td><strong>A</strong>tomicity</td><td>All or nothing</td><td>Hold A5 + A6; A6 fails → A5 rolls back too · undo log</td></tr>
+          <tr><td><strong>C</strong>onsistency</td><td>Rules (constraints) always hold</td><td><code>UNIQUE (show_id, seat_id)</code> rejects a second booking of A5 · constraints, FKs, checks</td></tr>
+          <tr><td><strong>I</strong>solation</td><td>Concurrent transactions don't see each other's half-done work</td><td>Two users racing for A5 run as if one after the other · row locks, MVCC</td></tr>
+          <tr><td><strong>D</strong>urability</td><td>Committed means it survives a crash</td><td>Booking confirmed, server dies 1 s later → still booked · write-ahead log flushed to disk</td></tr>
+        </table>
+        <ul>
+          <li><strong>Isolation levels:</strong> Read Committed (Postgres default) · Repeatable Read · Serializable (safest, slowest). Default plus a conditional update is enough for booking.</li>
+          <li><strong>ACID's C ≠ CAP's C:</strong> ACID C means "rules stay valid"; CAP C means "all replicas agree".</li>
+          <li><strong>NoSQL:</strong> has most of this (Mongo multi-doc transactions, DynamoDB conditional writes and <code>TransactWriteItems</code>), but opt-in, with limits, and often eventual reads by default. SQL gives it by default.</li>
+        </ul>
+        </details>
+      </section>
       <section class="full" id="locks">
         <details class="card"><summary><h2>Locks &amp; conditional updates (no double booking)</h2></summary>
         <p><strong>Shared state:</strong> data every instance reads and writes in one place (DB, Redis). A lock in one instance's memory is invisible to the others and dies with it, so locks must live in shared state.</p>
@@ -200,6 +217,30 @@ GET  /v1/feed          → Tweet[]</code></pre>
           <li>Redis <code>SET seat:{show}:{seat} {user} NX PX 600000</code>: NX = only if absent, PX = auto-expire. Fast under spikes; the DB stays the source of truth on confirm.</li>
         </ul>
         <p class="note"><strong>Interview line:</strong> "Each seat per show is a row. Hold it with a conditional update; the DB row lock makes it atomic, so one request wins and the other gets 409. The hold belongs to the user, has a TTL, and no instance owns anything, so a crash can't strand a seat."</p>
+        </details>
+      </section>
+      <section class="full" id="idempotency">
+        <details class="card"><summary><h2>Idempotent writes (upsert on a deterministic key)</h2></summary>
+        <p><strong>Idempotent:</strong> running it twice leaves the same result as once. Retries, backfills and duplicate triggers happen (e.g. Airflow running a task twice), so make re-runs harmless instead of deduping afterwards.</p>
+        <table>
+          <tr><th>Rule</th><th>Why</th></tr>
+          <tr><td>Use the run's logical date (<code>ds</code>), not <code>now()</code></td><td>A re-run of Monday processes Monday, even on Wednesday.</td></tr>
+          <tr><td>Deterministic key from the data (<code>image_id</code>, <code>(run_date, id)</code>), enforced by <code>UNIQUE</code></td><td>Same input → same key every run; never a random ID.</td></tr>
+          <tr><td>Upsert, not insert</td><td>Same key → overwrite, so 10k rows stay 10k after a re-run.</td></tr>
+        </table>
+        <pre><code>INSERT INTO match_results (image_id, score, run_date)
+VALUES (%s, %s, %s)
+ON CONFLICT (image_id) DO UPDATE            -- Postgres upsert
+   SET score = EXCLUDED.score, run_date = EXCLUDED.run_date;</code></pre>
+        <table>
+          <tr><th>Store / action</th><th>Idempotent form</th></tr>
+          <tr><td>Elasticsearch</td><td><code>es.index(index=…, id=image_id, document=…)</code>: explicit <code>_id</code> overwrites; without it, each run adds a new doc.</td></tr>
+          <tr><td>S3 / data lake</td><td>Overwrite the partition <code>…/dt={{ ds }}/</code>, never append.</td></tr>
+          <tr><td>SQL batch</td><td><code>DELETE WHERE run_date = ds</code> + <code>INSERT</code> in one transaction.</td></tr>
+          <tr><td>Side effects (K8s job, email, payment)</td><td>Deterministic name or idempotency key (<code>match-{{ ds_nodash }}</code>) → a second create fails with AlreadyExists; record "done for run X" and check first.</td></tr>
+          <tr><td>API (payments, bookings)</td><td>Client sends an <code>Idempotency-Key</code>; the server stores it under a <code>UNIQUE</code> constraint and returns the first result on retry.</td></tr>
+        </table>
+        <p class="note"><strong>Interview line:</strong> "Process by the run's logical date and write with a deterministic key: <code>ON CONFLICT DO UPDATE</code>, an explicit ES <code>_id</code>, or a partition overwrite. Retries then overwrite instead of duplicating, so no cleanup job is needed."</p>
         </details>
       </section>
       <section class="full" id="interview-learnings">
