@@ -293,7 +293,13 @@ POST /v1/bookings   { hold_id, payment_ref }  (idempotent) → Booking</code></p
         <ul>
           <li>Alternatives: <code>SELECT … FOR UPDATE</code> (pessimistic), or Redis <code>SET key user NX PX 600000</code> for holds with the DB as the source of truth on confirm.</li>
           <li>Confirm: <code>SET status='BOOKED' WHERE held_by=:user AND held_until &gt; now()</code>.</li>
-          <li><strong>Rule of thumb:</strong> if X can have many Y <em>and</em> Y can have many X, add a table in between (movie ↔ theater → <code>show</code>). Anything that changes per screening, like seat status or price, lives at that in-between level (<code>show_seat</code>), not on the seat or the theater.</li>
+          <li><strong>Rule of thumb, where the foreign key goes:</strong>
+            <ul>
+              <li><strong>One-to-many:</strong> the FK goes on the "many" side (<code>seat.theater_id</code>, <code>theater.city_id</code>, <code>booking.user_id</code>, <code>show_seat.booking_id</code>). Test: does each X row point to exactly one Y? Then X gets <code>y_id</code>. Never a list of IDs in a column.</li>
+              <li><strong>Many-to-many:</strong> if X can have many Y <em>and</em> Y can have many X, add a table in between holding both FKs (movie ↔ theater → <code>show</code>; show ↔ seat → <code>show_seat</code>). Anything that changes per pair, like seat status or price, lives in that table, not on the seat or the theater.</li>
+              <li><strong>One-to-one:</strong> the FK goes on the dependent table, with <code>UNIQUE</code> to keep it one-to-one (<code>profile.user_id UNIQUE</code>).</li>
+            </ul>
+          </li>
         </ul>
         </details>
       </section>
