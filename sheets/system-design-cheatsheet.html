@@ -100,6 +100,42 @@ GET  /v1/feed          → Tweet[]</code></pre>
         </ul>
         </details>
       </section>
+      <section class="full">
+        <details class="card"><summary><h2>CAP theorem (deep dive)</h2></summary>
+        <p><strong>Statement (Brewer's theorem):</strong> a distributed data store can guarantee at most two of <strong>C</strong>onsistency, <strong>A</strong>vailability and <strong>P</strong>artition tolerance at once. In practice: <em>when a partition happens, choose C or A.</em></p>
+        <table>
+          <tr><th>Property</th><th>Meaning</th></tr>
+          <tr><td>Consistency (C)</td><td>Every read gets the latest write or an error. All nodes show the same data at the same time.</td></tr>
+          <tr><td>Availability (A)</td><td>Every request to a live node gets a non-error response, possibly stale.</td></tr>
+          <tr><td>Partition tolerance (P)</td><td>The system keeps working when messages between nodes are dropped or delayed.</td></tr>
+        </table>
+
+        <h3>Partition, from first principles</h3>
+        <ul>
+          <li><strong>Partition</strong> = a communication break between servers. Each node is up and serving, but A can't send messages to B (cut cable, crashed router, network lag).</li>
+          <li><strong>Partition tolerance</strong> = the whole system doesn't shut down because of that break.</li>
+          <li>Networks fail all the time, so any real distributed system must tolerate partitions. <strong>P is not optional</strong>; the real choice is C vs. A.</li>
+          <li>Analogy: two cashiers sync sales over walkie-talkies, which lose signal. Both can still serve customers but can't talk. Not to be confused with <em>data partitioning</em> (sharding), which is a different idea.</li>
+        </ul>
+
+        <h3>The choice during a partition</h3>
+        <table>
+          <tr><th>Mode</th><th>Behaviour</th><th>Use when / examples</th></tr>
+          <tr><td>CP</td><td>Rejects or delays requests that can't stay consistent. Cashier stops selling the last item until the signal returns: accurate, but customers wait.</td><td>Wrong data is worse than downtime: banking, inventory, locks/leader election. ZooKeeper, HBase, MongoDB (majority writes).</td></tr>
+          <tr><td>AP</td><td>Keeps serving reads and writes; replicas diverge and reconcile later (eventual consistency). Both cashiers keep notebooks and fix clashes later.</td><td>Uptime matters most: social feeds, likes, shopping carts. Cassandra, DynamoDB.</td></tr>
+          <tr><td>CA</td><td>Only possible with no partitions at all.</td><td>Single-node / non-distributed DB (one Postgres box). Not a real option for a cluster.</td></tr>
+        </table>
+
+        <h3>Related ideas worth saying aloud</h3>
+        <ul>
+          <li><strong>Choose per flow, not per system:</strong> e.g. ticket booking is CP for seat reservation, AP for browsing events.</li>
+          <li><strong>PACELC:</strong> if <strong>P</strong>artition → A or C; <strong>E</strong>lse (normal operation) → <strong>L</strong>atency or <strong>C</strong>onsistency. Strong consistency costs latency even without failures.</li>
+          <li><strong>Tunable consistency (quorums):</strong> with N replicas, R + W &gt; N gives read-your-latest-write; smaller R/W favours availability and latency.</li>
+          <li><strong>CAP's C ≠ ACID's C:</strong> CAP C is linearizability (all replicas agree); ACID C is "constraints stay valid".</li>
+          <li><strong>Interview line:</strong> "P is a given, so for X I prefer availability over consistency, because stale-for-seconds is fine; for Y I need consistency, because double-booking is not."</li>
+        </ul>
+        </details>
+      </section>
       <section>
         <details class="card"><summary><h2>Core building blocks</h2></summary>
         <table>
