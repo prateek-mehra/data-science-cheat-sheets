@@ -1,2 +1,4 @@
 assessments/attempts/
 __pycache__/
+interviews/
+tools/.venv-whisper/

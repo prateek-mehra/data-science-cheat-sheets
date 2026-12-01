@@ -74,8 +74,19 @@
 
         <h3>1b. Non-functional requirements</h3>
         <p><strong>Definition:</strong> qualities of the system, written as <em>"The system should be…"</em>. Pick 3–5, quantified and tied to a flow ("feed renders in &lt; 200 ms", not "low latency").</p>
+        <p><strong>Checklist mnemonic: DEF CLASS</strong> (like defining a Python class). Run through it in your head, then name only the 3–5 that matter, each with a number.</p>
+        <table>
+          <tr><th>Letter · requirement</th><th>Ask</th></tr>
+          <tr><td><strong>D</strong> · Durability</td><td>How much data loss is OK? (likes vs. bank balances)</td></tr>
+          <tr><td><strong>E</strong> · Environment</td><td>Device or network limits: battery, memory, bandwidth (video on 3G)?</td></tr>
+          <tr><td><strong>F</strong> · Fault tolerance</td><td>Redundancy, failover, recovery?</td></tr>
+          <tr><td><strong>C</strong> · Compliance</td><td>Legal, regulatory, data-protection rules?</td></tr>
+          <tr><td><strong>L</strong> · Latency</td><td>Which flow must be fast, and how fast? ("feed &lt; 200 ms")</td></tr>
+          <tr><td><strong>A</strong> · Availability vs. consistency (CAP)</td><td>During a partition, stay up or stay correct?</td></tr>
+          <tr><td><strong>S</strong> · Scalability</td><td>DAU, bursts and spikes, read/write ratio?</td></tr>
+          <tr><td><strong>S</strong> · Security</td><td>Auth, access control, encryption?</td></tr>
+        </table>
         <ul>
-          <li>Checklist: CAP (consistency or availability?), environment limits (battery, bandwidth), scale and read/write ratio, latency, durability, security, fault tolerance, compliance.</li>
           <li>Twitter: availability over consistency · 100M+ DAU · feed &lt; 200 ms.</li>
         </ul>
 
@@ -133,6 +144,60 @@ GET  /v1/feed          → Tweet[]</code></pre>
           <li><strong>Tunable consistency (quorums):</strong> with N replicas, R + W &gt; N gives read-your-latest-write; smaller R/W favours availability and latency.</li>
           <li><strong>CAP's C ≠ ACID's C:</strong> CAP C is linearizability (all replicas agree); ACID C is "constraints stay valid".</li>
           <li><strong>Interview line:</strong> "P is a given, so for X I prefer availability over consistency, because stale-for-seconds is fine; for Y I need consistency, because double-booking is not."</li>
+        </ul>
+        </details>
+      </section>
+      <section class="full" id="interview-learnings">
+        <details class="card"><summary><h2>Learnings from past interviews</h2></summary>
+
+        <h3>Design a movie-ticket booking service (BookMyShow-style)</h3>
+        <p class="note">Expected DSA/SQL, got backend design. ~60 min: project deep dive, then ~36 min design focused on seat reservation and double booking.</p>
+
+        <p><strong>Top 3 fixes</strong></p>
+        <ol>
+          <li><strong>Never opt out.</strong> Not "this isn't my experience" but "I haven't built this, so let me reason it out." Then run the delivery framework aloud: FRs → entities → APIs → design → the hard part.</li>
+          <li><strong>Find the join entity.</strong> Movie ↔ theater is many-to-many through <code>Show</code>, and seat status lives per show (<code>show_seat</code>), not per theater.</li>
+          <li><strong>Name the lock mechanism.</strong> Not "a transactional lock" but an atomic conditional <code>UPDATE</code> in the shared DB with a hold expiry.</li>
+        </ol>
+
+        <table>
+          <tr><th>Asked</th><th>Ideal answer</th></tr>
+          <tr><td>Requirements?</td><td>FR: search shows by city/movie · view seat map · hold seats · confirm after payment. NFR: <strong>no double booking</strong> (C for booking) · browsing may be stale (A) · release-day spikes.</td></tr>
+          <tr><td>Why many instances of a service?</td><td>Throughput beyond one box, <strong>availability</strong> (one dies, others serve) and rolling deploys. Not just latency.</td></tr>
+          <tr><td>Who routes a request to an instance?</td><td>A load balancer: round robin / least connections plus health checks.</td></tr>
+          <tr><td>Two users, two instances, same seat?</td><td>The lock must live in <strong>shared state</strong> (DB/Redis), never in instance memory. A conditional update lets exactly one win; the loser gets 409.</td></tr>
+          <tr><td>Instance holding the lock crashes?</td><td>The hold is a row with <code>held_until</code> (or a Redis TTL), so it expires by itself. Use a ~5–10 min hold, not seconds; payment takes time.</td></tr>
+          <tr><td>Why SQL?</td><td><strong>ACID transactions + row locks + unique constraints</strong> guarantee no double booking. Joins are a bonus.</td></tr>
+          <tr><td>Seat categories vary by theater</td><td>A <code>category</code> column on each <code>seat</code> row, not one column per category.</td></tr>
+          <tr><td>Airflow task ran twice → duplicates</td><td>Make the task <strong>idempotent</strong> (upsert on a deterministic key) instead of deduping afterwards.</td></tr>
+          <tr><td>How do you validate a non-deterministic agent?</td><td>Lead with the eval (N scenarios, 93% correct), then guardrails (report-only, human on low confidence), then value (<strong>time saved</strong> per incident).</td></tr>
+        </table>
+
+        <h3>Schema</h3>
+        <pre><code>movie     (id, title, duration_min, language, release_date)
+theater   (id, city_id, name)
+seat      (id, theater_id, row, number, category)
+show      (id, movie_id, theater_id, starts_at)      -- the many-to-many link
+show_seat (show_id, seat_id, status, held_by, held_until, booking_id, price)
+          PRIMARY KEY (show_id, seat_id)
+booking   (id, user_id, show_id, status, amount)</code></pre>
+
+        <h3>APIs</h3>
+        <pre><code>GET  /v1/shows?city_id=&amp;movie_id=&amp;date=   → Show[]
+GET  /v1/shows/{id}/seats                  → seat map with status
+POST /v1/shows/{id}/holds   { seat_ids }   → { hold_id, expires_at } | 409
+POST /v1/bookings   { hold_id, payment_ref }  (idempotent) → Booking</code></pre>
+
+        <h3>Hold seats atomically</h3>
+        <pre><code>UPDATE show_seat
+   SET status = 'HELD', held_by = :user, held_until = now() + interval '10 min'
+ WHERE show_id = :show AND seat_id = ANY(:seats)
+   AND (status = 'AVAILABLE' OR held_until &lt; now());
+-- rows updated ≠ seats requested → ROLLBACK, return 409</code></pre>
+        <ul>
+          <li>Alternatives: <code>SELECT … FOR UPDATE</code> (pessimistic), or Redis <code>SET key user NX PX 600000</code> for holds with the DB as the source of truth on confirm.</li>
+          <li>Confirm: <code>SET status='BOOKED' WHERE held_by=:user AND held_until &gt; now()</code>.</li>
+          <li>Schema check: "Can one X have many Y, and one Y many X?" If yes to both, you need a join table.</li>
         </ul>
         </details>
       </section>
