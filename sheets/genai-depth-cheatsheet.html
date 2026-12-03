@@ -142,9 +142,10 @@ def chunk_python(source, path, max_chars=3000):
     <section id="ivfflat-probes">
       <details class="card"><summary><h2>Vector indexes: IVFFlat lists and probes</h2></summary>
       <p><strong>The problem.</strong> Exact nearest-neighbour search compares the query with every vector: fine for thousands, slow for millions. An approximate (ANN) index trades a little recall for a lot of speed.</p>
+      <p><strong>Full forms.</strong> <strong>IVFFlat</strong> = <em>Inverted File</em> index with <em>Flat</em> (uncompressed) vectors. <strong>HNSW</strong> = <em>Hierarchical Navigable Small World</em> graph. <strong>ANN</strong> = <em>Approximate Nearest Neighbour</em>.</p>
       <p><strong>How IVFFlat works, from first principles.</strong></p>
       <ol>
-        <li><strong>Build:</strong> run k-means on the vectors to get <code>lists</code> centroids. Each vector goes into the list (bucket) of its nearest centroid. This is an <em>inverted file</em>: centroid → the vectors near it. "Flat" means vectors are stored as-is, not compressed.</li>
+        <li><strong>Build:</strong> run <a href="classical-ml-cheatsheet.html#k-means">k-means</a> on the vectors to get <code>lists</code> centroids. Each vector goes into the list (bucket) of its nearest centroid. This is an <em>inverted file</em>: centroid → the vectors near it. "Flat" means vectors are stored as-is, not compressed.</li>
         <li><strong>Query:</strong> compare the query with the centroids only, pick the <code>probes</code> nearest ones, and compare exactly against the vectors in just those lists.</li>
         <li><strong>The catch:</strong> with <code>probes = 1</code> (pgvector's default) a true neighbour that sits just across a cluster boundary, in the second-nearest list, is never looked at. More probes → higher recall, more vectors scanned, more latency. <code>probes = lists</code> is an exact search.</li>
       </ol>
