@@ -148,9 +148,9 @@
       <div class="note">A p-value is not the probability that \(H_0\) is true, and a small p-value says nothing about how large or useful the effect is.</div>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
-          <li><strong>Is a coin biased if it shows 60 heads in 100 tosses?</strong> H0: p = 0.5. z = (60 − 50)/√(100·0.25) = 2.0, two-sided p ≈ 0.046: reject at 5%, not at 1%. The exact binomial gives ≈ 0.057, so say it's borderline.</li>
+          <li><strong>Is a coin biased if it shows 60 heads in 100 tosses?</strong> \(H_0: p = 0.5\). \(z = \dfrac{60 - 50}{\sqrt{100 \cdot 0.25}} = 2.0\), two-sided \(p \approx 0.046\): reject at 5%, not at 1%. The exact binomial gives \(\approx 0.057\), so say it's borderline.</li>
           <li><strong>Is a p-value a number? A probability?</strong> Both: P(data at least this extreme | H0 true). It is <em>not</em> P(H0 true) or the chance the result is a fluke.</li>
-          <li><strong>What is a significance test?</strong> Fix α before looking, compute a test statistic under H0, reject if p &lt; α. It controls the false-positive rate (Type I) at α; power controls misses.</li>
+          <li><strong>What is a significance test?</strong> Fix \(\alpha\) before looking, compute a test statistic under \(H_0\), reject if \(p &lt; \alpha\). It controls the false-positive rate (Type I) at \(\alpha\); power controls misses.</li>
         </ul>
       </details>
     </section>
@@ -230,7 +230,7 @@
       <div class="note">More complexity lowers bias and raises variance. Regularization, more data and bagging cut variance.</div>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
-          <li><strong>How do you quantify bias and variance?</strong> In practice: learning curves. High train error = bias; a big train–validation gap = variance. Formally: bootstrap-train many models; bias² = (mean prediction − truth)², variance = spread of predictions across models.</li>
+          <li><strong>How do you quantify bias and variance?</strong> In practice: learning curves. High train error = bias; a big train–validation gap = variance. Formally: bootstrap-train many models; \(\text{bias}^2 = (\text{mean prediction} - \text{truth})^2\), variance = spread of predictions across models.</li>
         </ul>
       </details>
     </section>

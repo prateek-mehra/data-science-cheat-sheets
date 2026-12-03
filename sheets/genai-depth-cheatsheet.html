@@ -32,7 +32,10 @@
     @media (max-width: 600px) { main { padding: 16px; } td:first-child, th:first-child { width: 34%; } }
       pre { margin: 10px 0 0; padding: 12px; overflow-x: auto; background: var(--soft); border: 1px solid var(--line); border-radius: 6px; }
     pre code { font-size: 12.5px; }
+    mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width: 100%; }
   </style>
+  <script>window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] } };</script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js"></script>
 </head>
 <body>
   <main>
@@ -158,8 +161,8 @@ def chunk_python(source, path, max_chars=3000):
       <p class="note">A query looks up its nearest <code>probes</code> centroids, the way a text query looks up its words. "Flat" says the vectors in each list are uncompressed; IVFPQ stores them compressed with product quantisation.</p>
       <table>
         <tr><th>Knob</th><th>Key points</th></tr>
-        <tr><td><code>lists</code> (build time)</td><td>pgvector suggests rows / 1000 up to 1M rows, √rows above that. Build the index after loading data, since centroids come from the data present.</td></tr>
-        <tr><td><code>probes</code> (query time)</td><td>Start near √lists and tune on a labelled eval set: plot recall@k / Hit@k and p95 latency against probes and take the knee. <code>SET ivfflat.probes = 13;</code></td></tr>
+        <tr><td><code>lists</code> (build time)</td><td>pgvector suggests \(\text{rows}/1000\) up to 1M rows, \(\sqrt{\text{rows}}\) above that. Build the index after loading data, since centroids come from the data present.</td></tr>
+        <tr><td><code>probes</code> (query time)</td><td>Start near \(\sqrt{\text{lists}}\) and tune on a labelled eval set: plot recall@k / Hit@k and p95 latency against probes and take the knee. <code>SET ivfflat.probes = 13;</code></td></tr>
         <tr><td>Filtering pitfall</td><td>A <code>WHERE</code> filter is applied after the index scan, so with few probes a filtered query can return fewer than k rows. Raise probes, or use iterative index scans in newer pgvector.</td></tr>
         <tr><td>IVFFlat vs. HNSW</td><td>IVFFlat: faster to build, less memory, needs data before building, recall depends on probes. HNSW: a layered graph, better speed/recall trade-off, slower build and more memory, tuned with <code>ef_search</code>. Details: <a href="#hnsw">HNSW card</a>.</td></tr>
       </table>
@@ -180,33 +183,33 @@ SELECT id, path FROM chunks ORDER BY embedding &lt;=&gt; :query_vec LIMIT 30;</c
       <p><strong>From first principles: three intuitions, one formula.</strong></p>
       <ol>
         <li><strong>Rare words matter more (IDF).</strong> Matching "retry" says more than matching "the" or a word in every file. Weight each query term by how few documents contain it.</li>
-        <li><strong>More occurrences help, with diminishing returns (saturation).</strong> A term appearing 10 times isn't 10× as relevant as once. BM25's term-frequency part rises quickly, then flattens towards a ceiling of k1 + 1.</li>
+        <li><strong>More occurrences help, with diminishing returns (saturation).</strong> A term appearing 10 times isn't 10× as relevant as once. BM25's term-frequency part rises quickly, then flattens towards a ceiling of \(k_1 + 1\).</li>
         <li><strong>Long documents get no free pass (length normalisation).</strong> A long file contains more words by chance, so the same count counts for less in a document longer than average.</li>
       </ol>
-      <pre><code>score(D, Q) = Σ over query terms t:  IDF(t) · f(t,D)·(k1 + 1) / ( f(t,D) + k1·(1 − b + b·|D| / avgdl) )
-
-IDF(t) = ln( 1 + (N − n(t) + 0.5) / (n(t) + 0.5) )
-
-f(t,D)  = times t appears in D        |D| = length of D (in tokens)
-N       = number of documents         avgdl = average document length
-n(t)    = documents containing t      k1 ≈ 1.2 (saturation), b = 0.75 (length normalisation)</code></pre>
+      <p>\[ \text{score}(D,Q) = \sum_{t \in Q} \text{IDF}(t)\cdot\frac{f(t,D)\,(k_1+1)}{f(t,D) + k_1\left(1 - b + b\,\dfrac{|D|}{\text{avgdl}}\right)} \]
+      \[ \text{IDF}(t) = \ln\!\left(1 + \frac{N - n(t) + 0.5}{n(t) + 0.5}\right) \]</p>
+      <ul>
+        <li>\(f(t,D)\): times \(t\) appears in \(D\); \(|D|\): length of \(D\) in tokens; \(\text{avgdl}\): average document length.</li>
+        <li>\(N\): number of documents; \(n(t)\): documents containing \(t\).</li>
+        <li>\(k_1 \approx 1.2\) (saturation), \(b = 0.75\) (length normalisation).</li>
+      </ul>
       <table>
         <tr><th>Knob</th><th>Effect</th></tr>
-        <tr><td><code>k1</code> (1.2–2.0)</td><td>How fast term frequency saturates. With k1 = 1.2 and an average-length document, tf 1 → 1.0, 2 → 1.38, 5 → 1.77, 100 → 2.17 (ceiling 2.2). k1 = 0 ignores frequency entirely.</td></tr>
-        <tr><td><code>b</code> (0–1)</td><td>How much length matters. b = 0: none; b = 1: fully divide by relative length. 0.75 is the usual default.</td></tr>
+        <tr><td>\(k_1\) (1.2–2.0)</td><td>How fast term frequency saturates. With \(k_1 = 1.2\) and an average-length document, \(\text{tf}\) 1 → 1.0, 2 → 1.38, 5 → 1.77, 100 → 2.17 (ceiling 2.2). \(k_1 = 0\) ignores frequency entirely.</td></tr>
+        <tr><td>\(b\) (0–1)</td><td>How much length matters. \(b = 0\): none; \(b = 1\): fully divide by relative length. 0.75 is the usual default.</td></tr>
       </table>
-      <p><strong>Worked example.</strong> Four tiny code chunks (already tokenised), query <code>retry payment</code>, k1 = 1.2, b = 0.75. N = 4, avgdl = 18 / 4 = 4.5.</p>
+      <p><strong>Worked example.</strong> Four tiny code chunks (already tokenised), query <code>retry payment</code>, \(k_1 = 1.2\), \(b = 0.75\), \(N = 4\), \(\text{avgdl} = 18/4 = 4.5\).</p>
       <table>
         <tr><th>Term</th><th>In how many chunks</th><th>IDF</th></tr>
-        <tr><td>retry</td><td>2 (D1, D3)</td><td>ln(1 + 2.5/2.5) = 0.69</td></tr>
-        <tr><td>payment</td><td>3 (D1, D2, D4)</td><td>ln(1 + 1.5/3.5) = 0.36</td></tr>
+        <tr><td>retry</td><td>2 (D1, D3)</td><td>\(\ln\left(1 + \frac{2.5}{2.5}\right) = 0.69\)</td></tr>
+        <tr><td>payment</td><td>3 (D1, D2, D4)</td><td>\(\ln\left(1 + \frac{1.5}{3.5}\right) = 0.36\)</td></tr>
       </table>
       <table>
         <tr><th>Chunk (tokens)</th><th>retry</th><th>payment</th><th>BM25</th></tr>
-        <tr><td>D1: retry payment timeout retry (4)</td><td>tf 2 → 0.69 × 1.42 = 0.98</td><td>tf 1 → 0.36 × 1.05 = 0.37</td><td><strong>1.36</strong> (1st)</td></tr>
-        <tr><td>D3: login session retry (3)</td><td>tf 1 → 0.69 × 1.16 = 0.80</td><td>0</td><td><strong>0.80</strong> (2nd)</td></tr>
-        <tr><td>D2: payment refund ledger payment invoice total (6)</td><td>0</td><td>tf 2 → 0.36 × 1.26 = 0.45</td><td>0.45 (3rd)</td></tr>
-        <tr><td>D4: payment user profile email update (5)</td><td>0</td><td>tf 1 → 0.36 × 0.96 = 0.34</td><td>0.34 (4th)</td></tr>
+        <tr><td>D1: retry payment timeout retry (4)</td><td>tf 2 → \(0.69 \times 1.42 = 0.98\)</td><td>tf 1 → \(0.36 \times 1.05 = 0.37\)</td><td><strong>1.36</strong> (1st)</td></tr>
+        <tr><td>D3: login session retry (3)</td><td>tf 1 → \(0.69 \times 1.16 = 0.80\)</td><td>0</td><td><strong>0.80</strong> (2nd)</td></tr>
+        <tr><td>D2: payment refund ledger payment invoice total (6)</td><td>0</td><td>tf 2 → \(0.36 \times 1.26 = 0.45\)</td><td>0.45 (3rd)</td></tr>
+        <tr><td>D4: payment user profile email update (5)</td><td>0</td><td>tf 1 → \(0.36 \times 0.96 = 0.34\)</td><td>0.34 (4th)</td></tr>
       </table>
       <p class="note">Read it: D1 wins because it has both terms. D3 beats D2 even though D2 says "payment" twice, because "retry" is the rarer, more informative word. D2's second "payment" adds only a little (saturation), and D4's single "payment" is worth less than D1's because D4 is longer than average.</p>
       <table>
@@ -214,10 +217,10 @@ n(t)    = documents containing t      k1 ≈ 1.2 (saturation), b = 0.75 (length 
         <tr><td>Strengths</td><td>Exact identifiers, error codes, rare jargon; no training; explainable; fast with an inverted index (term → documents containing it).</td></tr>
         <tr><td>Weaknesses</td><td>No synonyms or paraphrase ("charge" ≠ "payment"); depends on tokenisation (split <code>retryPayment</code> / <code>retry_payment</code> into words for code); scores are unbounded and their range changes per query.</td></tr>
         <tr><td>BM25 vs. TF-IDF</td><td>Same idea, but TF-IDF grows linearly with term count and has no length normalisation; BM25 saturates and normalises.</td></tr>
-        <tr><td>Combining with vectors</td><td><strong>Weighted score</strong>: normalise both (e.g. min-max per query), then α·cosine + (1 − α)·BM25. <strong>RRF</strong>: Σ 1 / (60 + rank) over the two ranked lists; needs no normalisation. Either way, follow with a cross-encoder reranker if latency allows.</td></tr>
+        <tr><td>Combining with vectors</td><td><strong>Weighted score</strong>: normalise both (e.g. min-max per query), then \(\alpha \cdot \text{cosine} + (1-\alpha)\cdot \text{BM25}\). <strong>RRF</strong>: \(\sum_r \frac{1}{60 + \text{rank}_r}\) over the two ranked lists; needs no normalisation. Either way, follow with a cross-encoder reranker if latency allows.</td></tr>
         <tr><td>In Postgres</td><td>Built-in full-text search (<code>tsvector</code> + <code>ts_rank</code>) is not BM25 (no IDF over the corpus, no saturation); use an extension or compute BM25 in the application over the candidates.</td></tr>
       </table>
-      <div class="mine">Used in the codebase RAG assistant on the <a href="project-discussion.html#ecpedia">project discussion page</a>: vector search fetches the top 30, then 0.6 × cosine + 0.4 × BM25 (both normalised) re-ranks them and the top 8 go to the LLM.</div>
+      <div class="mine">Used in the codebase RAG assistant on the <a href="project-discussion.html#ecpedia">project discussion page</a>: vector search fetches the top 30, then \(0.6 \cdot \text{cosine} + 0.4 \cdot \text{BM25}\) (both normalised) re-ranks them and the top 8 go to the LLM.</div>
       </details>
     </section>
 
@@ -228,7 +231,7 @@ n(t)    = documents containing t      k1 ≈ 1.2 (saturation), b = 0.75 (length 
       <ol>
         <li><strong>Greedy walk on a graph.</strong> Link every vector to a few of its nearest neighbours. To search, start anywhere and keep stepping to whichever neighbour is closer to the query; stop when no neighbour is closer. Like asking for directions: each person points you somewhere nearer.</li>
         <li><strong>The flaw: long walks.</strong> With only short links, crossing a million points takes many hops, and the walk can stall in a local dead end.</li>
-        <li><strong>The fix: add express layers.</strong> Every vector lives in layer 0. A random few also go up to layer 1, fewer still to layer 2, and so on (each layer roughly 1/M of the one below). Upper layers are sparse, so their links are long. Search starts at the top, takes big jumps, then drops a layer and refines, like taking the motorway, then main roads, then side streets.</li>
+        <li><strong>The fix: add express layers.</strong> Every vector lives in layer 0. A random few also go up to layer 1, fewer still to layer 2, and so on (each layer roughly \(1/M\) of the one below). Upper layers are sparse, so their links are long. Search starts at the top, takes big jumps, then drops a layer and refines, like taking the motorway, then main roads, then side streets.</li>
         <li><strong>Beam, not one path, at the bottom.</strong> In layer 0 the search keeps the <code>ef_search</code> best candidates found so far and explores their neighbours, which avoids most dead ends. Bigger ef_search → higher recall, slower.</li>
         <li><strong>Building it.</strong> Insert vectors one at a time: pick the new vector's top layer at random, search down to find its nearest neighbours (keeping <code>ef_construction</code> candidates), and link it to up to <code>M</code> of them per layer, preferring neighbours in different directions so the graph stays navigable.</li>
       </ol>
@@ -239,11 +242,11 @@ n(t)    = documents containing t      k1 ≈ 1.2 (saturation), b = 0.75 (length 
         <tr><td>1</td><td>stay at 60 (13)</td><td>neighbours 35 (38) and 90 (17) are both farther</td></tr>
         <tr><td>0</td><td>60 → 65 (8) → 70 (3) → 75 (2)</td><td>80 (7) is farther, so 75 is the answer</td></tr>
       </table>
-      <p class="note">4 hops instead of checking 21 points. At scale, search cost grows roughly with log n instead of n.</p>
+      <p class="note">4 hops instead of checking 21 points. At scale, search cost grows roughly with \(\log n\) instead of \(n\).</p>
       <table>
         <tr><th>Knob (pgvector)</th><th>Key points</th></tr>
-        <tr><td><code>m</code> (build, default 16)</td><td>Links per node per layer (layer 0 gets 2·m). More → better recall and more memory, slower build.</td></tr>
-        <tr><td><code>ef_construction</code> (build, default 64)</td><td>Candidate list size while inserting. Higher → better graph, slower build. Must be ≥ 2·m.</td></tr>
+        <tr><td><code>m</code> (build, default 16)</td><td>Links per node per layer (layer 0 gets \(2m\)). More → better recall and more memory, slower build.</td></tr>
+        <tr><td><code>ef_construction</code> (build, default 64)</td><td>Candidate list size while inserting. Higher → better graph, slower build. Must be \(\ge 2m\).</td></tr>
         <tr><td><code>hnsw.ef_search</code> (query, default 40)</td><td>Candidate list size while searching: the recall/latency dial, like IVFFlat's probes. It also caps how many rows the index returns, so keep it ≥ your LIMIT (e.g. ≥ 30 for a top-30).</td></tr>
       </table>
       <table>

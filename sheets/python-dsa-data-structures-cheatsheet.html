@@ -48,7 +48,10 @@
     .hot { color: #b42318; font-weight: 700; }
     td pre { margin: 0; padding: 8px 10px; }
     .cell-note { margin: 4px 0 0; color: var(--muted); }
+    mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width: 100%; }
   </style>
+  <script>window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] } };</script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js"></script>
 </head>
 <body>
   <main id="sheet">
@@ -131,7 +134,7 @@
         <div class="note">Python 3.7+ preserves insertion order. Keys must be hashable.</div>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
-          <li><strong>Two Sum: return indices of two numbers adding to target.</strong> Brute force: two loops, O(n²) time, O(1) space. Optimal: one pass with a dict value → index; for each <code>x</code>, if <code>target − x</code> is already in the dict, return both indices, else store <code>x</code>. O(n) time, O(n) space. Check before inserting so an element isn't used twice. If the array is sorted: two pointers in O(1) space.
+          <li><strong>Two Sum: return indices of two numbers adding to target.</strong> Brute force: two loops, \(O(n^2)\) time, \(O(1)\) space. Optimal: one pass with a dict value → index; for each <code>x</code>, if <code>target − x</code> is already in the dict, return both indices, else store <code>x</code>. O(n) time, O(n) space. Check before inserting so an element isn't used twice. If the array is sorted: two pointers in O(1) space.
 <pre><code>def two_sum(nums, target):
     seen = {}
     for i, x in enumerate(nums):
@@ -198,19 +201,19 @@
           <tr><td>Char to int</td><td><code class="py"><span class="nb">ord</span><span class="p">(</span><span class="n">c</span><span class="p">)</span></code>, <code class="py"><span class="nb">ord</span><span class="p">(</span><span class="n">c</span><span class="p">)</span><span class="o">-</span><span class="nb">ord</span><span class="p">(</span><span class="s2">"a"</span><span class="p">)</span></code></td><td>ASCII / 0-index</td></tr>
           <tr><td>Int to char</td><td><code class="py"><span class="nb">chr</span><span class="p">(</span><span class="n">x</span><span class="p">)</span></code>, <code class="py"><span class="nb">chr</span><span class="p">(</span><span class="n">i</span><span class="o">+</span><span class="nb">ord</span><span class="p">(</span><span class="s2">"a"</span><span class="p">))</span></code></td><td>code / letter</td></tr>
           <tr><td>Floor log2</td><td><code class="py"><span class="n">x</span><span class="o">.</span><span class="n">bit_length</span><span class="p">()</span> <span class="o">-</span> <span class="mi">1</span></code></td><td>x &gt; 0</td></tr>
-          <tr><td>Power of 2</td><td><code class="py"><span class="mi">1</span> <span class="o">&lt;&lt;</span> <span class="n">k</span></code></td><td>2^k</td></tr>
+          <tr><td>Power of 2</td><td><code class="py"><span class="mi">1</span> <span class="o">&lt;&lt;</span> <span class="n">k</span></code></td><td>\(2^k\)</td></tr>
           <tr><td>Test bit k</td><td><code class="py"><span class="n">x</span> <span class="o">&amp;</span> <span class="p">(</span><span class="mi">1</span> <span class="o">&lt;&lt;</span> <span class="n">k</span><span class="p">)</span></code></td><td>nonzero if set</td></tr>
           <tr><td>Set / clear bit</td><td><code class="py"><span class="n">x</span> <span class="o">|=</span> <span class="mi">1</span> <span class="o">&lt;&lt;</span> <span class="n">k</span></code>, <code class="py"><span class="n">x</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="mi">1</span> <span class="o">&lt;&lt;</span> <span class="n">k</span><span class="p">)</span></code></td><td>mask edit</td></tr>
           <tr><td>Toggle bit</td><td><code class="py"><span class="n">x</span> <span class="o">^=</span> <span class="mi">1</span> <span class="o">&lt;&lt;</span> <span class="n">k</span></code></td><td>flip</td></tr>
           <tr><td>Keep low k bits</td><td><code class="py"><span class="n">x</span> <span class="o">&amp;</span> <span class="p">((</span><span class="mi">1</span> <span class="o">&lt;&lt;</span> <span class="n">k</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span></code></td><td>mask</td></tr>
           <tr><td>GCD</td><td><code class="py"><span class="kn">from</span><span class="w"> </span><span class="nn">math</span><span class="w"> </span><span class="kn">import</span> <span class="n">gcd</span></code></td><td><code class="py"><span class="n">gcd</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span></code></td></tr>
-          <tr><td>Distance, 2D cross</td><td><code>math.dist(p, q)</code>, <code>(bx-ax)*(cy-ay) - (by-ay)*(cx-ax)</code></td><td>cross = 2 × signed triangle area; 0 means collinear</td></tr>
+          <tr><td>Distance, 2D cross</td><td><code>math.dist(p, q)</code>, <code>(bx-ax)*(cy-ay) - (by-ay)*(cx-ax)</code></td><td>\(\text{cross} = 2 \times\) signed triangle area; 0 means collinear</td></tr>
         </table>
         <div class="note"><code class="py"><span class="n">g</span> <span class="o">=</span> <span class="mi">0</span></code> is a clean rolling default because <code class="py"><span class="n">gcd</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span> <span class="o">=</span> <span class="n">x</span></code>.</div>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
           <li><strong>Use digits 0–9 once each to make two numbers with the largest product.</strong> Greedy: go from 9 down to 0 and append each digit to whichever number is currently smaller, so the two stay balanced (for a fixed sum, a product is largest when the factors are close): 96420 × 87531. Check the idea on digits 1–4 first.</li>
-          <li><strong>Radius of the circle through three points?</strong> Circumradius <code>R = abc / (4·Area)</code>, side lengths from <code>math.dist</code>, area = |cross product| / 2. Collinear points (area 0) have no circle: return None or raise.</li>
+          <li><strong>Radius of the circle through three points?</strong> Circumradius \(R = \dfrac{abc}{4\,\text{Area}}\), side lengths from <code>math.dist</code>, \(\text{Area} = \frac{|\text{cross product}|}{2}\). Collinear points (area 0) have no circle: return None or raise.</li>
         </ul>
         </details>
       </section>
@@ -333,7 +336,7 @@
         <div class="note">Traps: just reading <code class="py"><span class="n">graph</span><span class="p">[</span><span class="n">x</span><span class="p">]</span></code> inserts <code class="py">x</code>, and doing it while looping over <code class="py">graph</code> raises <code class="py">RuntimeError</code>. Isolated nodes never appear as keys, so loop over <code class="py"><span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">)</span></code> when n is known.</div>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
-          <li><strong>Write an algorithm to solve a Rubik's cube.</strong> They want the modelling: state = cubie positions + orientations, edges = the 18 face turns, goal = solved state. Plain BFS is infeasible (~4.3×10<sup>19</sup> states), so use bidirectional BFS or IDA* with a pattern-database heuristic, or a rule-based layer-by-layer method.</li>
+          <li><strong>Write an algorithm to solve a Rubik's cube.</strong> They want the modelling: state = cubie positions + orientations, edges = the 18 face turns, goal = solved state. Plain BFS is infeasible (\(\approx 4.3 \times 10^{19}\) states), so use bidirectional BFS or IDA* with a pattern-database heuristic, or a rule-based layer-by-layer method.</li>
         </ul>
         </details>
       </section>
@@ -413,8 +416,8 @@
         <details class="card"><summary><h2>Sparse table: static range min/max/gcd</h2></summary>
         <div class="split">
           <ul>
-            <li>Precompute answers for every block length <code class="py"><span class="mi">2</span><span class="o">^</span><span class="n">k</span></code>.</li>
-            <li>Query <code class="py"><span class="p">[</span><span class="n">l</span><span class="p">,</span> <span class="n">r</span><span class="p">]</span></code> by combining two overlapping blocks of length <code class="py"><span class="mi">2</span><span class="o">^</span><span class="n">k</span></code>.</li>
+            <li>Precompute answers for every block length \(2^k\).</li>
+            <li>Query <code class="py"><span class="p">[</span><span class="n">l</span><span class="p">,</span> <span class="n">r</span><span class="p">]</span></code> by combining two overlapping blocks of length \(2^k\).</li>
             <li>Works in O(1) for idempotent ops: <code class="py"><span class="nb">min</span></code>, <code class="py"><span class="nb">max</span></code>, <code class="py"><span class="n">gcd</span></code>.</li>
             <li>Build O(n log n), memory O(n log n). No updates.</li>
           </ul>
@@ -459,7 +462,7 @@
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
           <li><strong>Climb n stairs taking 1 or 2 steps: how many ways?</strong> Fibonacci: <code>ways(n) = ways(n−1) + ways(n−2)</code>, ways(1)=1, ways(2)=2. Keep two variables: O(n) time, O(1) space.</li>
-          <li><strong>0/1 knapsack?</strong> <code>dp[w]</code> = best value within capacity w. For each item loop w <strong>downwards</strong> from W to its weight: <code>dp[w] = max(dp[w], dp[w-wt] + v)</code>. O(N·W) time, O(W) space. Looping upwards = unbounded knapsack (item reused), a classic bug.</li>
+          <li><strong>0/1 knapsack?</strong> <code>dp[w]</code> = best value within capacity w. For each item loop w <strong>downwards</strong> from W to its weight: <code>dp[w] = max(dp[w], dp[w-wt] + v)</code>. \(O(N \cdot W)\) time, \(O(W)\) space. Looping upwards = unbounded knapsack (item reused), a classic bug.</li>
         </ul>
         </details>
       </section>
@@ -604,8 +607,8 @@
         </ol>
         <table>
           <tr><th>Asked</th><th>Ideal answer</th><th>Cost</th></tr>
-          <tr><td>Use digits 0–9 once each to make two numbers with the largest product</td><td>Go from 9 down to 0 and append each digit to the currently smaller number (equal factors maximise a product): 96420 × 87531</td><td>O(10)</td></tr>
-          <tr><td>Radius of the circle through three points</td><td>Circumradius <code>R = abc / (4·Area)</code>, area from the cross product; reject collinear points</td><td>O(1)</td></tr>
+          <tr><td>Use digits 0–9 once each to make two numbers with the largest product</td><td>Go from 9 down to 0 and append each digit to the currently smaller number (equal factors maximise a product): \(96420 \times 87531\)</td><td>O(10)</td></tr>
+          <tr><td>Radius of the circle through three points</td><td>Circumradius \(R = \dfrac{abc}{4\,\text{Area}}\), area from the cross product; reject collinear points</td><td>O(1)</td></tr>
         </table>
         <pre><code>import math
 def circumradius(p1, p2, p3):

@@ -44,7 +44,12 @@
     #gap-list a { color: var(--gap-ink); }
     @media (max-width: 600px) { main { padding: 16px; } details.qa > .a { padding-left: 8px; } }
     @media print { .toolbar { display: none; } details { display: block; } }
+    mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width: 100%; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line, #d7dee4); vertical-align: top; overflow-wrap: anywhere; }
   </style>
+  <script>window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] } };</script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js"></script>
 </head>
 <body>
   <main>
@@ -150,7 +155,7 @@
           <p><span class="gap" data-n="">Confirm: the eval set size for 99.8%, and the false-reject rate / fallback path when someone isn't recognised.</span></p>
         </div></details>
         <details class="qa"><summary>How is a face matched exactly? Which distance and threshold? (asked in interviews)</summary><div class="a">
-          <p>Detect the face → align it with landmarks → dlib's ResNet gives a <strong>128-dimensional</strong> embedding → compare with the employee's enrolled embeddings by <strong>Euclidean distance</strong>; below the threshold (dlib's default is 0.6) is a match. Say "128-d, Euclidean", not cosine: an interviewer caught this once. For L2-normalised vectors the two agree, since ‖a − b‖² = 2 − 2·cos(a, b), so they rank identically.</p>
+          <p>Detect the face → align it with landmarks → dlib's ResNet gives a <strong>128-dimensional</strong> embedding → compare with the employee's enrolled embeddings by <strong>Euclidean distance</strong>; below the threshold (dlib's default is 0.6) is a match. Say "128-d, Euclidean", not cosine: an interviewer caught this once. For L2-normalised vectors the two agree, since \(\lVert a - b\rVert^2 = 2 - 2\cos(a, b)\), so they rank identically.</p>
           <p class="tip">Know your own numbers: embedding size, metric, threshold, enrolment photos per person, and the FAR/FRR at that threshold.</p>
         </div></details>
         <details class="qa"><summary>How do the checks combine in one check-in? (asked in interviews)</summary><div class="a">
@@ -234,7 +239,7 @@
         </div></details>
         <details class="qa"><summary>Why hybrid search (embeddings + BM25)?</summary><div class="a">
           <p>Code questions mix intent ("where do we retry failed payments") with exact identifiers (<code>retry_payment_v2</code>, env var names). Dense embeddings capture intent; <a href="genai-depth-cheatsheet.html#bm25">BM25</a> nails exact tokens that embeddings blur. Combining them lifts recall on both kinds of query.</p>
-          <p><strong>How it's wired (two stages):</strong> (1) <strong>Vector search</strong> retrieves the top <strong>30</strong> chunks: broad, semantic recall. (2) Those 30 are <strong>re-ranked with a weighted score</strong>, 0.6 × embedding similarity + 0.4 × BM25, and the top <strong>8</strong> go to the LLM as context.</p>
+          <p><strong>How it's wired (two stages):</strong> (1) <strong>Vector search</strong> retrieves the top <strong>30</strong> chunks: broad, semantic recall. (2) Those 30 are <strong>re-ranked with a weighted score</strong>, \(0.6 \cdot \text{cosine} + 0.4 \cdot \text{BM25}\), and the top <strong>8</strong> go to the LLM as context.</p>
           <pre><code>question → embed → pgvector top-30 (cosine similarity)
          → normalise both scores → score = 0.6 · cosine + 0.4 · BM25
          → top-8 chunks → Gemini → answer with citations</code></pre>
@@ -286,13 +291,15 @@
           </ol>
           <p class="tip">Why three and not one: each source can carry the risk on its own. The user can paste a secret or an attack, the repos can contain committed credentials or planted instructions, and the model can still reproduce something sensitive. Checking the output is the backstop.</p>
           <p><strong>How secrets are detected: Shannon entropy.</strong> At all three checkpoints (questions, retrieved code, answers), each token is scored by how random its characters look. Keys and tokens are generated randomly, so they look much more random than identifiers or English.</p>
-          <pre><code>H(s) = − Σ p(c) · log2 p(c)     p(c) = share of the string's characters that are c
-       (bits per character; higher = more random)
-
-get_user_by_id                      H ≈ 3.32  normal identifier
-connection_timeout                  H ≈ 3.04  normal identifier
-q9fQ2xLmP7vR4tZ8kW1bN3cY6hJ         H ≈ 4.75  looks like a key → mask</code></pre>
-          <p class="tip">Expect the follow-ups. <strong>Threshold:</strong> tuned so normal code isn't flagged; a string of n characters can't score above log2(n), so pair it with a minimum length (about 20). <strong>Misses and false alarms:</strong> entropy misses weak, human-chosen passwords ("admin123") and flags hashes, UUIDs and base64 test data, so it's usually combined with known key patterns (prefixes like <code>AKIA</code> or <code>sk_live_</code>, <code>password=</code> assignments) and an allow-list.</p>
+          <p>\[ H(s) = -\sum_{c} p(c)\,\log_2 p(c) \]</p>
+          <p>where \(p(c)\) is the share of the string's characters that are \(c\). \(H\) is in bits per character; higher means more random.</p>
+          <table>
+            <tr><th>String</th><th>Entropy</th><th>Verdict</th></tr>
+            <tr><td><code>get_user_by_id</code></td><td>\(H \approx 3.32\)</td><td>normal identifier</td></tr>
+            <tr><td><code>connection_timeout</code></td><td>\(H \approx 3.04\)</td><td>normal identifier</td></tr>
+            <tr><td><code>q9fQ2xLmP7vR4tZ8kW1bN3cY6hJ</code></td><td>\(H \approx 4.75\)</td><td>looks like a key → mask</td></tr>
+          </table>
+          <p class="tip">Expect the follow-ups. <strong>Threshold:</strong> tuned so normal code isn't flagged; a string of \(n\) characters can't score above \(\log_2 n\), so pair it with a minimum length (about 20). <strong>Misses and false alarms:</strong> entropy misses weak, human-chosen passwords ("admin123") and flags hashes, UUIDs and base64 test data, so it's usually combined with known key patterns (prefixes like <code>AKIA</code> or <code>sk_live_</code>, <code>password=</code> assignments) and an allow-list.</p>
           <p><span class="gap" data-n="">Fill in: the entropy threshold and minimum length you used, how injection attempts were detected, and what happens on a hit (mask, refuse, or log).</span></p>
         </div></details>
         <details class="qa"><summary>How do you know engineers find it useful?</summary><div class="a">
@@ -323,7 +330,7 @@ q9fQ2xLmP7vR4tZ8kW1bN3cY6hJ         H ≈ 4.75  looks like a key → mask</code>
           <p>It was enough to decide go/no-go, not to claim a precise number. With 147 calls a 95% confidence interval is several points wide, so I'd present it as "about 96–98%" and keep evaluating on production samples.</p>
         </div></details>
         <details class="qa"><summary>Is it in production? What does it cost?</summary><div class="a">
-          <p>Derive the cost, don't quote it: cost per audio-minute = GPU cost per hour ÷ (60 × real-time factor × concurrency). For scale: hosted APIs run about USD 0.003–0.006/min; a ~USD 1/hr GPU at 50× real time is about USD 0.0003/min. See ML System Design → "risk signals from collection call recordings" for a worked estimate.</p>
+          <p>Derive the cost, don't quote it: \(\text{cost per audio-minute} = \dfrac{\text{GPU cost per hour}}{60 \times \text{real-time factor} \times \text{concurrency}}\). For scale: hosted APIs run about USD 0.003–0.006/min; a ~USD 1/hr GPU at 50× real time is about USD 0.0003/min. See ML System Design → "risk signals from collection call recordings" for a worked estimate.</p>
           <p><span class="gap" data-n="">Fill in: production status, daily call volume, and g4dn cost (always-on vs batch/spot).</span></p>
         </div></details>
         <details class="qa"><summary>Why self-host Whisper instead of a speech-to-text API? (asked in interviews)</summary><div class="a">
@@ -741,7 +748,7 @@ q9fQ2xLmP7vR4tZ8kW1bN3cY6hJ         H ≈ 4.75  looks like a key → mask</code>
           <span class="gap" data-n="">Fill in: what was forecast (orders per outlet per hour/day?), horizon, number of series, and who used the forecast. From interviews: Prophet with day-of-week and is-weekend regressors, peaks defined by a z-score threshold, and MAPE at peaks under 10%.</span>
         </div>
         <details class="qa"><summary>How does Prophet work? (asked in interviews)</summary><div class="a">
-          <p>Don't answer with "we tuned hyperparameters". Give the model: an additive decomposition y(t) = g(t) + s(t) + h(t) + βᵀx(t) + ε. <strong>g</strong>: piecewise-linear (or logistic) trend with automatic changepoints (<code>changepoint_prior_scale</code> sets flexibility). <strong>s</strong>: seasonality as a Fourier series (<code>fourier_order</code> = number of sine/cosine pairs). <strong>h</strong>: holidays. <strong>x</strong>: extra regressors, whose future values must be known or precomputed for the horizon (you got this right).</p>
+          <p>Don't answer with "we tuned hyperparameters". Give the model: an additive decomposition \(y(t) = g(t) + s(t) + h(t) + \beta^\top x(t) + \varepsilon\). <strong>\(g\)</strong>: piecewise-linear (or logistic) trend with automatic changepoints (<code>changepoint_prior_scale</code> sets flexibility). <strong>\(s\)</strong>: seasonality as a Fourier series (<code>fourier_order</code> = number of sine/cosine pairs). <strong>\(h\)</strong>: holidays. <strong>\(x\)</strong>: extra regressors, whose future values must be known or precomputed for the horizon (you got this right).</p>
         </div></details>
         <details class="qa"><summary>Why measure MAPE only at peaks?</summary><div class="a">
           <p>Peaks drive staffing and stock-outs, so error there is what costs money; average MAPE is dominated by quiet hours and blows up near zero demand. Mention WAPE or a cost-weighted error as alternatives.</p>
@@ -781,7 +788,7 @@ q9fQ2xLmP7vR4tZ8kW1bN3cY6hJ         H ≈ 4.75  looks like a key → mask</code>
           <p><span class="gap" data-n="">Fill in: Shapely / GeoPandas / H3 / PostGIS? Coordinate reference systems used? Be ready to explain point-in-polygon and spatial indexes (R-tree).</span></p>
         </div></details>
         <details class="qa"><summary>Why DBSCAN for clustering delivery addresses? (asked in interviews)</summary><div class="a">
-          <p>Lead with the technical fit, not "it was faster": no K to choose (the number of societies is unknown), clusters of any shape, and stray pins are labelled <strong>noise</strong> instead of being forced into a cluster. On latitude/longitude use <code>metric="haversine"</code> with coordinates in radians and <code>eps = metres / 6,371,000</code>. Mention HDBSCAN when density varies (dense city core vs. suburbs), and how you handled intersecting polygons (geometry union/difference with Shapely).</p>
+          <p>Lead with the technical fit, not "it was faster": no K to choose (the number of societies is unknown), clusters of any shape, and stray pins are labelled <strong>noise</strong> instead of being forced into a cluster. On latitude/longitude use <code>metric="haversine"</code> with coordinates in radians and \(\text{eps} = \dfrac{\text{metres}}{6{,}371{,}000}\) (Earth\'s radius in metres). Mention HDBSCAN when density varies (dense city core vs. suburbs), and how you handled intersecting polygons (geometry union/difference with Shapely).</p>
           <p><strong>Follow-up: "two buildings end up in one cluster?"</strong> Tune <code>eps</code> in metres, use HDBSCAN for varying density, add address-text similarity as a feature, and snap to OpenStreetMap building footprints, splitting clusters that cross footprint boundaries.</p>
         </div></details>
         <details class="qa"><summary>How is RoBERTa pre-trained? (asked about this project)</summary><div class="a">

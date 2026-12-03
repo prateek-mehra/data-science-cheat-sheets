@@ -83,7 +83,7 @@
         <div class="note">Read as: among cases where B happened, what fraction also have A?</div>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
-          <li><strong>Intuition for conditional probability?</strong> Shrink the sample space to the cases where B happened, then ask what share of those also have A: P(A|B) = P(A∩B)/P(B).</li>
+          <li><strong>Intuition for conditional probability?</strong> Shrink the sample space to the cases where B happened, then ask what share of those also have A: \(P(A \mid B) = \dfrac{P(A \cap B)}{P(B)}\).</li>
         </ul>
         </details>
       </section>
@@ -115,7 +115,7 @@
         <div class="note">\(\text{Posterior} = \dfrac{\text{likelihood} \times \text{prior}}{\text{evidence}}\)</div>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
-          <li><strong>Prevalence 10%, sensitivity 95%, false-positive rate 5%: is P(disease | positive) above or below 10%?</strong> Above: 0.95·0.10 / (0.95·0.10 + 0.05·0.90) = 0.095/0.14 ≈ <strong>0.68</strong>. At 1% prevalence it drops to ≈ 0.16, because false positives from the healthy majority dominate.</li>
+          <li><strong>Prevalence 10%, sensitivity 95%, false-positive rate 5%: is P(disease | positive) above or below 10%?</strong> Above: \(\dfrac{0.95 \cdot 0.10}{0.95 \cdot 0.10 + 0.05 \cdot 0.90} = \dfrac{0.095}{0.14} \approx \mathbf{0.68}\). At 1% prevalence it drops to \(\approx 0.16\), because false positives from the healthy majority dominate.</li>
         </ul>
         </details>
       </section>
@@ -178,7 +178,7 @@
         <div class="note">Continuous, so \(p(x)\) is a density: probabilities are areas under it, and \(P(X = x) = 0\).</div>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
-          <li><strong>Write the normal distribution. How do you sample from it?</strong> PDF: f(x) = 1/(σ√(2π)) · exp(−(x − μ)² / (2σ²)), fully described by μ and σ. Sample: <code>np.random.normal(μ, σ)</code>; from scratch, <strong>Box–Muller</strong> (z = √(−2 ln u₁)·cos(2πu₂) for uniforms u₁, u₂) or the inverse CDF; then x = μ + σ·z.</li>
+          <li><strong>Write the normal distribution. How do you sample from it?</strong> PDF: \(f(x) = \dfrac{1}{\sigma\sqrt{2\pi}} \exp\!\left(-\dfrac{(x - \mu)^2}{2\sigma^2}\right)\), fully described by \(\mu\) and \(\sigma\). Sample: <code>np.random.normal(μ, σ)</code>; from scratch, <strong>Box–Muller</strong> (\(z = \sqrt{-2\ln u_1}\,\cos(2\pi u_2)\) for uniforms \(u_1, u_2\)) or the inverse CDF; then \(x = \mu + \sigma z\).</li>
         </ul>
         </details>
       </section>
@@ -187,9 +187,9 @@
         <p>P(at least two of \(n\) share a birthday) \(= 1-\dfrac{365}{365}\cdot\dfrac{364}{365}\cdots\dfrac{365-n+1}{365}\approx 1-e^{-n(n-1)/(2\cdot365)}\).</p>
         <table>
           <tr><th>\(n\)</th><th>P(shared)</th></tr>
-          <tr><td>23</td><td>≈ 0.51</td></tr>
-          <tr><td>50</td><td>≈ 0.97</td></tr>
-          <tr><td>70</td><td>≈ 0.999</td></tr>
+          <tr><td>23</td><td>\(\approx 0.51\)</td></tr>
+          <tr><td>50</td><td>\(\approx 0.97\)</td></tr>
+          <tr><td>70</td><td>\(\approx 0.999\)</td></tr>
         </table>
         <div class="note">The intuition trap is \(n/365\). What matters is the number of <strong>pairs</strong>, \(\binom{50}{2}=1225\), each matching with probability 1/365. For any "at least one" question, compute 1 − P(none).</div>
         </details>

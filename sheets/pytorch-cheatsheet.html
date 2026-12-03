@@ -142,7 +142,7 @@ for x in (a, b, c):
             <h3>Mini-batch GD</h3>
             <table>
               <tr><th>Data per update</th><td>B samples, e.g. 32-256</td></tr>
-              <tr><th>Updates / epoch</th><td>ceil(N / B) - the last batch can be partial; <code>drop_last=True</code> makes it floor(N / B)</td></tr>
+              <tr><th>Updates / epoch</th><td>\(\lceil N/B \rceil\): the last batch can be partial; <code>drop_last=True</code> makes it \(\lfloor N/B \rfloor\)</td></tr>
               <tr><th>Gradient</th><td>Average over B samples - less noisy than one sample, cheaper than the full set; the practical default</td></tr>
               <tr><th>In PyTorch</th><td><code>DataLoader(ds, batch_size=B, shuffle=True)</code></td></tr>
             </table>
@@ -262,7 +262,7 @@ print(count_parameters(block))  # 5,088
 # Conv 16-&gt;32: 3*3*16*32 + 32 = 4,640
 # ReLU and MaxPool2d: 0 each
 # Total: 448 + 4,640 = 5,088</code></pre>
-        <div class="note">Shape tracing is a quick way to catch mismatches before the classifier: after flattening, <code>(N, C, H, W)</code> becomes <code>(N, C·H·W)</code>. For a convolution, track N unchanged, Cout from the layer, then compute Hout and Wout separately. The parameter formula above assumes groups=1; grouped convolutions use fewer weights.</div>
+        <div class="note">Shape tracing is a quick way to catch mismatches before the classifier: after flattening, <code>(N, C, H, W)</code> becomes \((N,\ C \cdot H \cdot W)\). For a convolution, track N unchanged, Cout from the layer, then compute Hout and Wout separately. The parameter formula above assumes groups=1; grouped convolutions use fewer weights.</div>
         </details>
       </section>
       <section class="full">
