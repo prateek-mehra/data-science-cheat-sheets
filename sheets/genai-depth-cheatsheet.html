@@ -145,10 +145,17 @@ def chunk_python(source, path, max_chars=3000):
       <p><strong>Full forms.</strong> <strong>IVFFlat</strong> = <em>Inverted File</em> index with <em>Flat</em> (uncompressed) vectors. <strong>HNSW</strong> = <em>Hierarchical Navigable Small World</em> graph. <strong>ANN</strong> = <em>Approximate Nearest Neighbour</em>.</p>
       <p><strong>How IVFFlat works, from first principles.</strong></p>
       <ol>
-        <li><strong>Build:</strong> run <a href="classical-ml-cheatsheet.html#k-means">k-means</a> on the vectors to get <code>lists</code> centroids. Each vector goes into the list (bucket) of its nearest centroid. This is an <em>inverted file</em>: centroid → the vectors near it. "Flat" means vectors are stored as-is, not compressed.</li>
+        <li><strong>Build:</strong> run <a href="classical-ml-cheatsheet.html#k-means">k-means</a> on the vectors to get <code>lists</code> centroids. Each vector goes into the list (bucket) of its nearest centroid. This is an <em>inverted file</em>: centroid → the vectors near it (see below for the name). "Flat" means vectors are stored as-is, not compressed.</li>
         <li><strong>Query:</strong> compare the query with the centroids only, pick the <code>probes</code> nearest ones, and compare exactly against the vectors in just those lists.</li>
         <li><strong>The catch:</strong> with <code>probes = 1</code> (pgvector's default) a true neighbour that sits just across a cluster boundary, in the second-nearest list, is never looked at. More probes → higher recall, more vectors scanned, more latency. <code>probes = lists</code> is an exact search.</li>
       </ol>
+      <p><strong>Why "inverted file"?</strong> The name comes from text search. A <em>forward</em> file maps each item to what it contains; an <em>inverted</em> file flips it, so each key points to the items that have it, and a query reads only the lists for its keys instead of scanning everything.</p>
+      <table>
+        <tr><th></th><th>Forward file (scan everything)</th><th>Inverted file (look up a few lists)</th></tr>
+        <tr><td>Text search (BM25, Elasticsearch)</td><td>doc1 → cat, sat, mat<br>doc2 → dog, sat</td><td>sat → doc1, doc2<br>cat → doc1<br>(a word's <em>posting list</em>)</td></tr>
+        <tr><td>IVF vector index</td><td>vec 12 → [0.13, −0.82, …]<br>vec 98 → [0.11, −0.79, …]</td><td>centroid 7 → vec 12, vec 98, vec 3041<br>centroid 8 → vec 5, vec 77<br>(the k-means centroids act as the "words")</td></tr>
+      </table>
+      <p class="note">A query looks up its nearest <code>probes</code> centroids, the way a text query looks up its words. "Flat" says the vectors in each list are uncompressed; IVFPQ stores them compressed with product quantisation.</p>
       <table>
         <tr><th>Knob</th><th>Key points</th></tr>
         <tr><td><code>lists</code> (build time)</td><td>pgvector suggests rows / 1000 up to 1M rows, √rows above that. Build the index after loading data, since centroids come from the data present.</td></tr>
