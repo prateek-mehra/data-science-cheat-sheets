@@ -333,12 +333,12 @@ NaN        0.208    197</code></pre><p class="why">Same idea with group sizes, s
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
           <li><strong>What is a confusion matrix?</strong> A table of actual vs. predicted classes: for binary, TP, FP, FN, TN. Every threshold metric comes from it (precision, recall, specificity \(= \frac{TN}{TN+FP}\), accuracy). For multi-class it's \(K \times K\); read the off-diagonal cells to see which classes get confused, and normalise rows to compare per-class recall.</li>
-          <li><strong>How do you handle an imbalanced classification problem?</strong> Stratified split, then a metric that reflects the rare class (PR-AUC, recall at a fixed precision, per-class F1), then class weights or resampling on the training fold only, and finally pick the threshold from the cost of each error, not 0.5. See the classical ML sheet's imbalance card.</li>
+          <li><strong>How do you handle an imbalanced classification problem?</strong> Stratified split, then a metric that reflects the rare class (PR-AUC, recall at a fixed precision, per-class F1), then class weights or resampling on the training fold only, and finally pick the threshold from the cost of each error, not 0.5. See the classical ML sheet's <a href="classical-ml-cheatsheet.html#imbalance">Imbalance, thresholds and calibration</a> card.</li>
           <li><strong>Each example can have several labels. How do you model and evaluate it?</strong> Multi-label: one <strong>sigmoid per label</strong> (one-vs-rest) trained with binary cross-entropy summed over labels, and a threshold tuned per label. Not softmax, which forces labels to compete. Evaluate per-label precision/recall, then micro-average (pools all decisions, dominated by frequent labels) or macro-average (mean over labels, weights rare ones equally).</li>
         </ul>
     </details></section>
 
-    <section class="step"><details><summary><h2>K-means</h2></summary>
+    <section id="k-means" class="step"><details><summary><h2>K-means</h2></summary>
       <ul>
         <li><strong>Algorithm:</strong> pick K random centroids → assign each point to the nearest (L2) → move each centroid to its cluster mean → repeat the last two steps until assignments stop changing.</li>
         <li><strong>Choose K:</strong> run several K and keep the highest mean silhouette <span class="formula">\(s=\dfrac{b-a}{\max(a,b)}\)</span>, where \(a\) is mean distance to own cluster and \(b\) to the nearest other cluster. Range [−1, 1].</li>
@@ -433,7 +433,7 @@ NaN        0.208    197</code></pre><p class="why">Same idea with group sizes, s
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
           <li><strong>How did you handle special days in Prophet?</strong> A <code>holidays</code> dataframe with <code>lower_window</code>/<code>upper_window</code> for the days around them, extra regressors for promotions or weather, and a check of residuals on those dates.</li>
-          <li><strong>How would you forecast product demand (never done it)?</strong> Sketch it anyway: granularity (SKU × store × day), baselines, GBM on lags/calendar/promo/weather or Prophet per series, WAPE + bias, asymmetric stockout vs. spoilage cost, rolling-origin backtests. See the ML system design sheet's routing &amp; forecasting example.</li>
+          <li><strong>How would you forecast product demand (never done it)?</strong> Sketch it anyway: granularity (SKU × store × day), baselines, GBM on lags/calendar/promo/weather or Prophet per series, WAPE + bias, asymmetric stockout vs. spoilage cost, rolling-origin backtests. See the ML system design sheet's <a href="ml-system-design-cheatsheet.html#routing-forecasting">routing &amp; forecasting example</a>.</li>
           <li><strong>What seasonalities did you see, and how do you find them?</strong> For retail/delivery demand: daily (meal peaks), weekly (weekends), monthly (paydays, month-end) and yearly (festivals, weather). Find them with a seasonal decomposition (STL), ACF peaks at lags 7, 30, 365, and plots by hour/weekday; model them as Prophet seasonalities (custom ones via <code>add_seasonality</code>) or as calendar features.</li>
           <li><strong>MAPE fell 10% but cost fell only 5%. Why?</strong> MAPE is unweighted and symmetric; cost is volume-weighted and asymmetric. If the gains came on low-volume items, or on errors that were cheap (e.g. small over-forecasts), cost moves less; some cost is fixed. Track WAPE and bias, and evaluate on a cost-weighted metric (stockout cost vs. waste cost).</li>
         </ul>
@@ -565,6 +565,19 @@ break-even incentive x:  extra_subscribers × price = recipients × x</code></pr
       window.addEventListener("afterprint", function () {
         opened.forEach(function (d) { d.open = false; }); opened = [];
       });
+    })();
+  </script>
+  <script>
+    (function () {
+      function revealHash() {
+        var el = location.hash && document.getElementById(location.hash.slice(1));
+        if (!el) return;
+        var d = el.tagName === 'SECTION' ? el.querySelector('details') : el.closest('details');
+        while (d) { d.open = true; d = d.parentElement && d.parentElement.closest('details'); }
+        el.scrollIntoView({ block: 'start' });
+      }
+      window.addEventListener('hashchange', revealHash);
+      revealHash();
     })();
   </script>
 </body>

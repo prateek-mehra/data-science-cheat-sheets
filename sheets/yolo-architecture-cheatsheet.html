@@ -48,7 +48,7 @@
     </header>
     <p><a href="../index.html">← Back to cheat sheets</a></p>
     <div class="grid">
-      <section>
+      <section id="detector">
         <details class="card"><summary><h2>The detector in three parts</h2></summary>
         <table><tr><th>Stage</th><th>Job</th></tr>
           <tr><td>Backbone</td><td>Extract visual features at several resolutions (coarse to fine).</td></tr>
@@ -128,7 +128,7 @@
         </ul>
         </details>
       </section>
-      <section>
+      <section id="neck">
         <details class="card"><summary><h2>Neck: FPN vs PAN</h2></summary>
         <table><tr><th>Layer</th><th>Resolution</th><th>Captures</th><th>Good for</th></tr>
           <tr><td>Deep</td><td>Low</td><td>Semantics ("that looks like a cat")</td><td>Classification, large objects</td></tr>
@@ -140,7 +140,7 @@
         </table>
         </details>
       </section>
-      <section>
+      <section id="thresholds">
         <details class="card"><summary><h2>Thresholds, IoU and mAP</h2></summary>
         <table><tr><th>Confidence threshold</th><th>Effect</th></tr>
           <tr><td>High</td><td>Fewer boxes kept → more false negatives (missed objects).</td></tr>
@@ -180,7 +180,7 @@ def nms(boxes, scores, thr=0.5):
         </ul>
         </details>
       </section>
-      <section>
+      <section id="tracking">
         <details class="card"><summary><h2>Tracking: SORT vs DeepSORT</h2></summary>
         <table><tr><th>Piece</th><th>What it does</th></tr>
           <tr><td>Kalman filter</td><td>Predicts each track's next box from position + velocity; updated by the matched detection.</td></tr>
@@ -193,7 +193,7 @@ def nms(boxes, scores, thr=0.5):
         </ul>
         </details>
       </section>
-      <section>
+      <section id="resnet">
         <details class="card"><summary><h2>ResNet skip connections</h2></summary>
         <table><tr><th>Item</th><th>Detail</th></tr>
           <tr><td>Problem</td><td>In very deep nets the input signal (and gradient) fades as it passes through many non-linear layers; deeper can train worse.</td></tr>
@@ -204,7 +204,7 @@ def nms(boxes, scores, thr=0.5):
         </table>
         </details>
       </section>
-      <section>
+      <section id="face-embeddings">
         <details class="card"><summary><h2>Face recognition embeddings</h2></summary>
         <p>A ResNet maps each face to a 128-d embedding; faces match when their embeddings are close (dlib / face_recognition style).</p>
         <table><tr><th>Distance</th><th>Use</th></tr>
@@ -243,6 +243,19 @@ def nms(boxes, scores, thr=0.5):
       window.addEventListener("afterprint", function () {
         opened.forEach(function (d) { d.open = false; }); opened = [];
       });
+    })();
+  </script>
+  <script>
+    (function () {
+      function revealHash() {
+        var el = location.hash && document.getElementById(location.hash.slice(1));
+        if (!el) return;
+        var d = el.tagName === 'SECTION' ? el.querySelector('details') : el.closest('details');
+        while (d) { d.open = true; d = d.parentElement && d.parentElement.closest('details'); }
+        el.scrollIntoView({ block: 'start' });
+      }
+      window.addEventListener('hashchange', revealHash);
+      revealHash();
     })();
   </script>
 </body>

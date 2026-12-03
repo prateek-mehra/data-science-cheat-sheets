@@ -328,7 +328,7 @@ POST /v1/bookings   { hold_id, payment_ref }  (idempotent) → Booking</code></p
           <tr><td>How do you validate a non-deterministic agent?</td><td>Lead with the eval (N scenarios, 93% correct), then guardrails (report-only, human on low confidence), then value (<strong>time saved</strong> per incident).</td></tr>
         </table>
 
-        <p class="note">Full design (schema, APIs, atomic seat hold): see the card "Worked example: movie-ticket booking (no double booking)".</p>
+        <p class="note">Full design (schema, APIs, atomic seat hold): see the card <a href="#ticket-booking">Worked example: movie-ticket booking (no double booking)</a>.</p>
         </details>
       </section>
       <section>
@@ -522,6 +522,19 @@ POST /v1/bookings   { hold_id, payment_ref }  (idempotent) → Booking</code></p
       window.addEventListener("afterprint", function () {
         opened.forEach(function (d) { d.open = false; }); opened = [];
       });
+    })();
+  </script>
+  <script>
+    (function () {
+      function revealHash() {
+        var el = location.hash && document.getElementById(location.hash.slice(1));
+        if (!el) return;
+        var d = el.tagName === 'SECTION' ? el.querySelector('details') : el.closest('details');
+        while (d) { d.open = true; d = d.parentElement && d.parentElement.closest('details'); }
+        el.scrollIntoView({ block: 'start' });
+      }
+      window.addEventListener('hashchange', revealHash);
+      revealHash();
     })();
   </script>
 </body>

@@ -53,7 +53,7 @@
     <p><a href="../index.html">← Back to cheat sheets</a></p>
     <p class="note">Covered elsewhere: IoU, mAP, FPN/PAN, tracking and face embeddings in <a href="yolo-architecture-cheatsheet.html">YOLO Architecture</a>; detection losses and focal loss in <a href="ml-losses-cheatsheet.html">ML Losses</a>.</p>
 
-    <section>
+    <section id="cnn-basics">
       <details class="card" open><summary><h2>CNN basics</h2></summary>
       <table>
         <tr><th>Idea</th><th>Key points</th></tr>
@@ -211,7 +211,7 @@
         <tr><td>GPU memory in training</td><td>Weights + gradients + optimizer state (Adam \(\approx 2\times\) weights) + <strong>activations</strong> (\(\propto\) batch \(\times\) resolution \(\times\) depth). Dropout/regularisation ≈ nothing. Levers: AMP, gradient checkpointing, accumulation, freezing. Per conv layer, saved activations = \(B \cdot H_{out} \cdot W_{out} \cdot C_{out} \times\) bytes per value. Example: batch 32, 112x112x64 in fp32 = \(32 \cdot 112 \cdot 112 \cdot 64 \cdot 4\) B ≈ 103 MB for one layer.<div class="legend"><strong>Where:</strong> \(B\) = batch size, \(H_{out}, W_{out}, C_{out}\) = that layer's output shape, bytes per value = 4 (fp32) or 2 (fp16/bf16).</div></td></tr>
         <tr><td>Where dropout goes</td><td><code>Conv → BN → ReLU → Pool → Dropout(0.1–0.25)</code>; prefer <strong>SpatialDropout2D / Dropout2d</strong> (drops whole channels, because neighbouring pixels are correlated). Biggest effect after <code>Flatten</code> and around dense layers (p 0.3–0.5), where most parameters are. Before max-pool it's weak: the max just picks a neighbour.</td></tr>
         <tr><td>Depthwise separable conv</td><td>Depthwise (one \(k \times k\) filter per input channel, no summing across channels) then 1x1 pointwise (mixes channels). Params: \(k^2 C_{in} + C_{in} C_{out}\) vs \(k^2 C_{in} C_{out}\) for a standard conv; ratio \(= \dfrac{1}{C_{out}} + \dfrac{1}{k^2}\). With \(k = 3\) and many channels that is about 8–9x fewer params and operations; the basis of MobileNet.<div class="legend"><strong>Where:</strong> \(k\) = kernel size, \(C_{in}\) = input channels, \(C_{out}\) = output channels; the same ratio holds for MACs (multiply both by \(H_{out} W_{out}\)).</div></td></tr>
-        <tr><td>Residual connections</td><td>Let gradients flow through very deep networks. See ResNet in the YOLO sheet.</td></tr>
+        <tr><td>Residual connections</td><td>Let gradients flow through very deep networks. See <a href="yolo-architecture-cheatsheet.html#resnet">ResNet skip connections</a> on the YOLO sheet.</td></tr>
       </table>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
@@ -274,7 +274,7 @@
       </details>
     </section>
 
-    <section>
+    <section id="making-it-fast">
       <details class="card"><summary><h2>Making it fast: quantization and serving</h2></summary>
       <table>
         <tr><th>Topic</th><th>Key points</th></tr>
@@ -339,7 +339,7 @@
       </details>
     </section>
 
-    <section>
+    <section id="classical-cv">
       <details class="card"><summary><h2>Classical CV: OpenCV, registration, 3D, pose</h2></summary>
       <table>
         <tr><th>Asked</th><th>Ideal answer</th></tr>
@@ -347,7 +347,7 @@
         <tr><td>Image registration?</td><td>Align two images into one frame: detect + match features (SIFT/ORB) → estimate an affine/homography with RANSAC → warp. Or intensity-based optimisation; deep nets for deformable cases.</td></tr>
         <tr><td>3D reconstruction?</td><td>Structure-from-motion: match features across views → camera poses → triangulate → bundle adjustment; then multi-view stereo for dense depth. Stereo depth from disparity; NeRF / Gaussian splatting today.</td></tr>
         <tr><td>How does OpenPose work? What was it trained on?</td><td>Bottom-up: a CNN predicts keypoint <strong>confidence maps</strong> and <strong>Part Affinity Fields</strong> (limb direction vectors) over several refinement stages; keypoints are grouped into people by matching on PAF scores. Separate models were trained on COCO keypoints and MPII; the default BODY_25 model was trained on COCO plus a foot-keypoint dataset.</td></tr>
-        <tr><td>LSTM vs. time-series transformer?</td><td>See the ML pipeline sheet's embeddings card: gated sequential memory vs. attention over the window.</td></tr>
+        <tr><td>LSTM vs. time-series transformer?</td><td>See the ML pipeline sheet's <a href="ml-pipeline-cheatsheet.html#embeddings-transformers">Embeddings &amp; transformers</a> card: gated sequential memory vs. attention over the window.</td></tr>
       </table>
       <div class="note">For every pre-trained model in a project, know: architecture in two lines, training data, why you chose it, how you validated it on your domain.</div>
         <p><strong>Asked in interviews</strong></p>
@@ -426,7 +426,7 @@ model.compile("adam", "sparse_categorical_crossentropy", metrics=["accuracy"])</
         <tr><td>How did you remove duplicates? How did you split?</td><td>Perceptual hash / embedding similarity; split by outlet or day so near-duplicate frames don't leak.</td></tr>
         <tr><td>Why only flips and brightness? Why not mosaic or CutMix?</td><td>Mosaic tiles 4 images and moves the boxes with them; it's on by default in YOLO. CutMix and MixUp mix labels by area or weight. Use what matches real conditions; watch colour jitter if colour carries the class.</td></tr>
         <tr><td>Why YOLOv8n? What else did you try?</td><td>Latency/compute on the target hardware + accuracy that met the bar. Compare on the same split: mAP, ms/frame and model size vs. SSD-MobileNet and Faster R-CNN.</td></tr>
-        <tr><td>Losses, NMS, 1×1 convs, why YOLO is fast and accurate</td><td>See the YOLO sheet's "detector in three parts" card.</td></tr>
+        <tr><td>Losses, NMS, 1×1 convs, why YOLO is fast and accurate</td><td>See the YOLO sheet's <a href="yolo-architecture-cheatsheet.html#detector">detector in three parts</a> card.</td></tr>
         <tr><td>~90% of predictions are background: how is training kept sane?</td><td>Focal loss down-weights easy negatives; hard-negative mining / OHEM; the assigner picks few positives. Not "crop ROIs" or "vary backgrounds" (that fixes context bias, a different problem).</td></tr>
       </table>
 
@@ -482,7 +482,7 @@ model.compile("adam", "sparse_categorical_crossentropy", metrics=["accuracy"])</
         <tr><td>How does dlib face recognition work?</td><td>Detect face (HOG/CNN) → 68 landmarks → align → ResNet → 128-d embedding → distance to the enrolled embedding vs. a threshold (~0.6 L2).</td></tr>
         <tr><td>How do you detect a blink?</td><td><strong>Eye aspect ratio</strong> from the 6 eye landmarks \(p_1 \dots p_6\): \(\text{EAR} = \dfrac{\lVert p_2 - p_6\rVert + \lVert p_3 - p_5\rVert}{2\,\lVert p_1 - p_4\rVert}\). It dips below ~0.2 for a few frames, then recovers.</td></tr>
         <tr><td>How do the three models work together?</td><td>Same person over consecutive frames → blink seen → face box's IoU with any detected phone/screen box below a threshold → accept.</td></tr>
-        <tr><td>Feature pyramid in YOLO?</td><td>Deep maps = strong semantics, low resolution; shallow = the reverse. FPN goes top-down (upsample + concat), PAN adds bottom-up; heads at P3/P4/P5 for small/medium/large objects. See the YOLO sheet's neck card.</td></tr>
+        <tr><td>Feature pyramid in YOLO?</td><td>Deep maps = strong semantics, low resolution; shallow = the reverse. FPN goes top-down (upsample + concat), PAN adds bottom-up; heads at P3/P4/P5 for small/medium/large objects. See the YOLO sheet's <a href="yolo-architecture-cheatsheet.html#neck">Neck: FPN vs PAN</a> card.</td></tr>
         <tr><td>YOLOv8 backbone?</td><td>CSP-Darknet with <strong>C2f</strong> blocks and <strong>SPPF</strong>; outputs strides 8/16/32. Anchor-free, decoupled head.</td></tr>
         <tr><td>Single- vs. two-stage; where's YOLO?</td><td>Two-stage (Faster R-CNN): RPN proposals → classify + refine, more accurate, slower. Single-stage (YOLO, SSD, RetinaNet): dense predictions in one pass, fast. YOLO and SSD-MobileNet are both single-stage.</td></tr>
         <tr><td>Stationarity: do we want it?</td><td>Classical models (ARIMA) assume it: constant mean/variance/autocovariance. Make the series stationary with differencing/log, test with ADF/KPSS. Prophet models trend and seasonality directly.</td></tr>
@@ -504,20 +504,33 @@ model.compile("adam", "sparse_categorical_crossentropy", metrics=["accuracy"])</
       </ol>
       <table>
         <tr><th>Topic asked</th><th>Where the ideal answer lives</th></tr>
-        <tr><td>Detection = classification + regression; threshold choice; precision vs. AP vs. mAP</td><td>YOLO sheet → Thresholds, IoU and mAP</td></tr>
-        <tr><td>Tracker ID switches in crowds</td><td>YOLO sheet → Tracking: SORT vs DeepSORT</td></tr>
-        <tr><td>Face embedding distance; cosine = Euclidean when normalised; open-set false positives</td><td>YOLO sheet → Face recognition embeddings</td></tr>
-        <tr><td>K-means failure on rings; choosing K</td><td>ML pipeline → K-means</td></tr>
-        <tr><td>Non-linear separability, kernel trick; PCA and eigenvectors</td><td>Classical ML → SVM; Dimensionality reduction</td></tr>
-        <tr><td>Why small weights reduce overfitting; optimizer evolution; Adam adapts what</td><td>ML optimizers → Regularization; Timeline</td></tr>
-        <tr><td>Activation properties; tanh vs. sigmoid</td><td>CNN basics (this sheet)</td></tr>
-        <tr><td>Normal distribution PDF and sampling</td><td>Probability → Gaussian</td></tr>
-        <tr><td>Edge hardware/runtimes; accuracy at fixed model size (distillation)</td><td>Making it fast (this sheet)</td></tr>
-        <tr><td>3D → pixel projection; panorama stitching; Canny</td><td>Classical CV (this sheet)</td></tr>
-        <tr><td>Transformer block and attention computation</td><td>ML pipeline → Embeddings &amp; transformers</td></tr>
+        <tr><td>Detection = classification + regression; threshold choice; precision vs. AP vs. mAP</td><td><a href="yolo-architecture-cheatsheet.html#thresholds">YOLO sheet → Thresholds, IoU and mAP</a></td></tr>
+        <tr><td>Tracker ID switches in crowds</td><td><a href="yolo-architecture-cheatsheet.html#tracking">YOLO sheet → Tracking: SORT vs DeepSORT</a></td></tr>
+        <tr><td>Face embedding distance; cosine = Euclidean when normalised; open-set false positives</td><td><a href="yolo-architecture-cheatsheet.html#face-embeddings">YOLO sheet → Face recognition embeddings</a></td></tr>
+        <tr><td>K-means failure on rings; choosing K</td><td><a href="ml-pipeline-cheatsheet.html#k-means">ML pipeline → K-means</a> (also <a href="classical-ml-cheatsheet.html#k-means">Classical ML → K-means</a>)</td></tr>
+        <tr><td>Non-linear separability, kernel trick; PCA and eigenvectors</td><td>Classical ML → <a href="classical-ml-cheatsheet.html#svm">SVM</a>; <a href="classical-ml-cheatsheet.html#dimensionality-reduction">Dimensionality reduction</a></td></tr>
+        <tr><td>Why small weights reduce overfitting; optimizer evolution; Adam adapts what</td><td>ML optimizers → <a href="ml-optimizers-cheatsheet.html#regularization">Regularization</a>; <a href="ml-optimizers-cheatsheet.html#timeline">Timeline</a></td></tr>
+        <tr><td>Activation properties; tanh vs. sigmoid</td><td><a href="#cnn-basics">CNN basics</a> (this sheet)</td></tr>
+        <tr><td>Normal distribution PDF and sampling</td><td><a href="probability-cheatsheet.html#gaussian">Probability → Gaussian</a></td></tr>
+        <tr><td>Edge hardware/runtimes; accuracy at fixed model size (distillation)</td><td><a href="#making-it-fast">Making it fast</a> (this sheet)</td></tr>
+        <tr><td>3D → pixel projection; panorama stitching; Canny</td><td><a href="#classical-cv">Classical CV</a> (this sheet)</td></tr>
+        <tr><td>Transformer block and attention computation</td><td><a href="ml-pipeline-cheatsheet.html#embeddings-transformers">ML pipeline → Embeddings &amp; transformers</a></td></tr>
       </table>
       </details>
     </section>
   </main>
+  <script>
+    (function () {
+      function revealHash() {
+        var el = location.hash && document.getElementById(location.hash.slice(1));
+        if (!el) return;
+        var d = el.tagName === 'SECTION' ? el.querySelector('details') : el.closest('details');
+        while (d) { d.open = true; d = d.parentElement && d.parentElement.closest('details'); }
+        el.scrollIntoView({ block: 'start' });
+      }
+      window.addEventListener('hashchange', revealHash);
+      revealHash();
+    })();
+  </script>
 </body>
 </html>
