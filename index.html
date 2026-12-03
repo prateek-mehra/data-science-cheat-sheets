@@ -19,6 +19,9 @@
     ul.sheets a:hover { text-decoration: underline; }
     details.stage-grp > summary { cursor: pointer; list-style: none; }
     details.stage-grp > summary::-webkit-details-marker { display: none; }
+    details.reports > summary { cursor: pointer; padding: 12px 2px; color: var(--blue); font-size: 15px; font-weight: 700; }
+    ul.sheets.sub { margin: 0 0 6px 16px; border-left: 2px solid var(--line); padding-left: 10px; }
+    ul.sheets.sub a { padding: 8px 2px; font-size: 14px; }
     @media (max-width: 700px) { main { padding: 14px; } }
   </style>
 </head>
@@ -28,54 +31,65 @@
       <h1>Cheat Sheet Index</h1>
       <div class="subtitle">A small, printable collection for quick revision.</div>
     </header>
-    <details class="stage-grp"><summary><h2 class="stage">Python fundamentals</h2></summary>
+    <details class="stage-grp"><summary><h2 class="stage">Assessment / Coding round</h2></summary>
     <ul class="sheets">
-      <li><a href="sheets/python-fundamentals.html">Overview</a></li>
-      <li><a href="quizzes/python-rapid-fire-quiz.html">Python Rapid Fire Quiz</a></li>
+      <li><a href="sheets/python-fundamentals.html">Python Fundamentals</a></li>
+      <li><a href="sheets/sql-cheatsheet.html">SQL</a></li>
+      <li><details class="reports"><summary>DSA</summary>
+        <ul class="sheets sub">
+          <li><a href="sheets/python-dsa-data-structures-cheatsheet.html">Python DSA</a></li>
+        </ul>
+      </details></li>
+      <li><details class="reports"><summary>Data science</summary>
+        <ul class="sheets sub">
+          <li><a href="sheets/numpy-basics-cheatsheet.html">NumPy</a></li>
+          <li><a href="sheets/pandas-cheatsheet.html">Pandas</a></li>
+          <li><a href="sheets/ml-pipeline-cheatsheet.html">ML Pipeline (EDA → Model)</a></li>
+          <li><a href="assessments/ds-framework.html">Data Science Framework Practice (timed notebook tests)</a></li>
+        </ul>
+      </details></li>
     </ul>
     </details>
-    <details class="stage-grp"><summary><h2 class="stage">Coding round</h2></summary>
-    <ul class="sheets">
-      <li><a href="sheets/python-dsa-data-structures-cheatsheet.html">Python DSA</a></li>
-      <li><a href="sheets/numpy-basics-cheatsheet.html">NumPy</a></li>
-      <li><a href="sheets/pandas-cheatsheet.html">Pandas</a></li>
-      <li><a href="quizzes/pandas-rapid-fire-quiz.html">Pandas Rapid Fire Quiz</a></li>
-      <li><a href="sheets/ml-pipeline-cheatsheet.html">ML Pipeline (EDA → Model)</a></li>
-      <li><a href="assessments/ds-framework.html">Data Science Framework Practice (timed notebook tests)</a></li>
-    </ul>
+    <details class="stage-grp"><summary><h2 class="stage">Project discussion</h2></summary>
+    <ul class="sheets"><li><a href="sheets/project-discussion.html">Resume Q&amp;A</a></li></ul>
     </details>
-    <details class="stage-grp"><summary><h2 class="stage">SQL</h2></summary>
-    <ul class="sheets"><li><a href="sheets/sql-cheatsheet.html">Overview</a></li></ul>
-    </details>
-    <details class="stage-grp"><summary><h2 class="stage">ML fundamentals</h2></summary>
+    <details class="stage-grp"><summary><h2 class="stage">ML breadth</h2></summary>
     <ul class="sheets">
       <li><a href="sheets/probability-cheatsheet.html">Probability</a></li>
       <li><a href="sheets/statistics-cheatsheet.html">Statistics</a></li>
       <li><a href="sheets/ml-optimizers-cheatsheet.html">ML Optimizers</a></li>
       <li><a href="sheets/ml-losses-cheatsheet.html">ML Losses</a></li>
+      <li><a href="sheets/classical-ml-cheatsheet.html">Classical ML (algorithms, validation, imbalance)</a></li>
     </ul>
     </details>
-    <details class="stage-grp"><summary><h2 class="stage">Deep learning</h2></summary>
+    <details class="stage-grp"><summary><h2 class="stage">ML depth (Computer vision)</h2></summary>
     <ul class="sheets">
       <li><a href="sheets/pytorch-cheatsheet.html">PyTorch</a></li>
       <li><a href="sheets/yolo-architecture-cheatsheet.html">YOLO Architecture</a></li>
       <li><a href="sheets/yolo-architecture-evolution.html">YOLO Evolution (interactive timeline)</a></li>
+      <li><a href="sheets/cv-depth-cheatsheet.html">Computer Vision Depth (training, quantization, OCR, VLMs)</a></li>
     </ul>
     </details>
     <details class="stage-grp"><summary><h2 class="stage">System design round</h2></summary>
-    <ul class="sheets"><li><a href="sheets/system-design-cheatsheet.html">System Design</a></li></ul>
-    </details>
-    <details class="stage-grp"><summary><h2 class="stage">Interview prep</h2></summary>
-    <ul class="sheets"><li><a href="sheets/project-discussion.html">Project Discussion (resume Q&amp;A)</a></li></ul>
+    <ul class="sheets">
+      <li><a href="sheets/system-design-cheatsheet.html">Backend System Design</a></li>
+      <li><a href="sheets/ml-system-design-cheatsheet.html">ML System Design</a></li>
+    </ul>
     </details>
     <details class="stage-grp"><summary><h2 class="stage">Behavioral</h2></summary>
     <ul class="sheets"><li><a href="sheets/leadership-principles.html">Leadership Principles</a></li></ul>
     </details>
-    <details class="stage-grp"><summary><h2 class="stage">Quiz reports</h2></summary>
+    <details class="stage-grp"><summary><h2 class="stage">Quiz</h2></summary>
     <ul class="sheets">
-      <li><a href="quizzes/quiz-reports.html">Python MCQ Quiz Reports</a></li>
-      <li><a href="quizzes/python-quiz-reports.html">Python Rapid Fire Quiz Reports</a></li>
-      <li><a href="quizzes/pandas-quiz-reports.html">Pandas Rapid Fire Quiz Reports</a></li>
+      <li><a href="quizzes/python-rapid-fire-quiz.html">Python Rapid Fire Quiz</a></li>
+      <li><a href="quizzes/pandas-rapid-fire-quiz.html">Pandas Rapid Fire Quiz</a></li>
+      <li><details class="reports"><summary>View reports</summary>
+        <ul class="sheets sub">
+          <li><a href="quizzes/python-quiz-reports.html">Python Rapid Fire Quiz Reports</a></li>
+          <li><a href="quizzes/pandas-quiz-reports.html">Pandas Rapid Fire Quiz Reports</a></li>
+          <li><a href="quizzes/quiz-reports.html">Python MCQ Quiz Reports</a></li>
+        </ul>
+      </details></li>
     </ul>
     </details>
   </main>

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Classical ML Cheat Sheet</title>
+  <style>
+    :root { --ink: #172026; --muted: #52616b; --line: #d7dee4; --soft: #f5f7f9; --blue: #0b67b2; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: #fff; font: 14px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    main { max-width: 900px; margin: 0 auto; padding: 24px; }
+    header { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 2px solid var(--ink); }
+    h1 { margin: 0 0 5px; font-size: 30px; line-height: 1.1; }
+    .subtitle { color: var(--muted); }
+    a { color: var(--blue); }
+    section { margin: 16px 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; }
+    h2 { margin: 0 0 10px; font-size: 18px; }
+    h3 { margin: 14px 0 4px; font-size: 14px; }
+    p { margin: 10px 0 0; }
+    pre { overflow-x: auto; margin: 10px 0 0; padding: 14px; border-radius: 6px; background: var(--soft); }
+    code { font: 13px/1.55 "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+    pre code { font-size: 12.5px; }
+    ul, ol { margin: 8px 0 0; padding-left: 20px; }
+    li { margin: 3px 0; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; table-layout: fixed; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+    th { color: var(--muted); font-weight: 600; }
+    td:first-child, th:first-child { width: 26%; }
+    .note { margin-top: 10px; color: var(--muted); }
+    details.card > summary { cursor: pointer; list-style: none; }
+    details.card > summary::-webkit-details-marker { display: none; }
+    details.card:not([open]) > summary h2 { margin-bottom: 0; }
+    @media (max-width: 600px) { main { padding: 16px; } td:first-child, th:first-child { width: 34%; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Classical ML Cheat Sheet</h1>
+      <div class="subtitle">The algorithms, validation and evaluation questions that come up in an ML breadth round.</div>
+    </header>
+    <p><a href="../index.html">← Back to cheat sheets</a></p>
+    <p class="note">Covered elsewhere: bias–variance in <a href="statistics-cheatsheet.html">Statistics</a>, precision/recall/ROC in <a href="ml-pipeline-cheatsheet.html">ML Pipeline</a>, and loss formulas in <a href="ml-losses-cheatsheet.html">ML Losses</a>.</p>
+
+    <section>
+      <details class="card" open><summary><h2>Pick a model in 30 seconds</h2></summary>
+      <table>
+        <tr><th>Situation</th><th>Start with</th></tr>
+        <tr><td>Tabular data, mixed types</td><td>Gradient-boosted trees (LightGBM, XGBoost). Strong default, handles non-linearity and missing values.</td></tr>
+        <tr><td>Need a baseline or explanation</td><td>Linear or logistic regression with regularization. Coefficients are readable.</td></tr>
+        <tr><td>Small data, many features</td><td>Regularized linear model or linear SVM.</td></tr>
+        <tr><td>Text, bag of words</td><td>Logistic regression or naive Bayes on TF-IDF.</td></tr>
+        <tr><td>Images, audio, raw text</td><td>Deep learning or pretrained embeddings plus a linear head.</td></tr>
+        <tr><td>No labels</td><td>K-means, DBSCAN, or PCA to explore.</td></tr>
+      </table>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Linear and logistic regression</h2></summary>
+      <table>
+        <tr><th>Idea</th><th>Key points</th></tr>
+        <tr><td>Linear regression</td><td>Minimises squared error. Closed form <code>w = (XᵀX)⁻¹Xᵀy</code>, or gradient descent when data is large.</td></tr>
+        <tr><td>Assumptions</td><td>Linear relationship, independent errors, constant variance, little multicollinearity. Normal errors matter only for confidence intervals.</td></tr>
+        <tr><td>Logistic regression</td><td>Linear score passed through a sigmoid: <code>p = σ(wᵀx + b)</code>. Trained with log loss. Output is a calibrated-ish probability.</td></tr>
+        <tr><td>Coefficient meaning</td><td>Logistic: a one-unit increase multiplies the odds by <code>e^w</code>.</td></tr>
+        <tr><td>Multicollinearity</td><td>Coefficients become unstable and hard to read, but predictions can still be fine. Check VIF; fix with L2 or by dropping features.</td></tr>
+        <tr><td>Scaling</td><td>Needed for regularized and gradient-based models, not for trees.</td></tr>
+      </table>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Regularization</h2></summary>
+      <table>
+        <tr><th>Type</th><th>Effect</th></tr>
+        <tr><td>L1 (Lasso)</td><td>Adds <code>λΣ|w|</code>. Pushes weights to exactly zero, so it selects features.</td></tr>
+        <tr><td>L2 (Ridge)</td><td>Adds <code>λΣw²</code>. Shrinks weights smoothly; good with correlated features.</td></tr>
+        <tr><td>Elastic net</td><td>Both. Selects features but keeps groups of correlated ones together.</td></tr>
+        <tr><td>Larger λ</td><td>More bias, less variance. Tune λ with cross-validation.</td></tr>
+        <tr><td>Other forms</td><td>Early stopping, dropout, tree depth limits, min samples per leaf, data augmentation.</td></tr>
+      </table>
+      <div class="note">Why L1 gives zeros: its penalty has corners on the axes, so the loss contour usually touches it at a point where some weights are 0.</div>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Trees, random forests and boosting</h2></summary>
+      <table>
+        <tr><th>Model</th><th>Key points</th></tr>
+        <tr><td>Decision tree</td><td>Greedy splits that reduce Gini impurity or entropy (classification) or variance (regression). Deep trees overfit.</td></tr>
+        <tr><td>Random forest</td><td>Bagging: many deep trees on bootstrap samples with a random subset of features per split. Averaging cuts <strong>variance</strong>. Few hyperparameters, hard to overfit by adding trees.</td></tr>
+        <tr><td>Gradient boosting</td><td>Trees added one at a time, each fitting the gradient of the loss (residuals for squared error). Cuts <strong>bias</strong>. Needs learning rate, number of trees and depth tuned, with early stopping.</td></tr>
+        <tr><td>XGBoost / LightGBM</td><td>Regularized boosting with second-order gradients. LightGBM grows leaf-wise with histogram bins, so it's faster on big data.</td></tr>
+        <tr><td>Feature importance</td><td>Split-based importance is biased towards high-cardinality features. Prefer permutation importance or SHAP.</td></tr>
+      </table>
+      <div class="note">Bagging vs boosting in one line: bagging trains strong learners in parallel to reduce variance; boosting trains weak learners in sequence to reduce bias.</div>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>SVM, kNN and naive Bayes</h2></summary>
+      <table>
+        <tr><th>Model</th><th>Key points</th></tr>
+        <tr><td>SVM</td><td>Maximises the margin between classes. Only support vectors matter. <code>C</code> trades margin width for training errors. Kernels (RBF, polynomial) give non-linear boundaries without computing the features.</td></tr>
+        <tr><td>kNN</td><td>No training; predicts from the k nearest points. Needs scaling; slow at prediction time; suffers in high dimensions.</td></tr>
+        <tr><td>Naive Bayes</td><td>Assumes features are independent given the class. Fast, strong on text, poorly calibrated probabilities.</td></tr>
+      </table>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Dimensionality reduction</h2></summary>
+      <table>
+        <tr><th>Method</th><th>Key points</th></tr>
+        <tr><td>PCA</td><td>Projects onto directions of largest variance (eigenvectors of the covariance matrix). Linear. Scale features first. Choose k from explained variance (e.g. 95%).</td></tr>
+        <tr><td>t-SNE / UMAP</td><td>Non-linear, for visualisation. Distances between clusters aren't meaningful. UMAP is faster and keeps more global structure.</td></tr>
+        <tr><td>When to use</td><td>Too many correlated features, visualising embeddings, speeding up kNN or clustering.</td></tr>
+      </table>
+      <div class="note">Clustering (K-means, DBSCAN) is in the <a href="ml-pipeline-cheatsheet.html">ML Pipeline</a> sheet.</div>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Validation and leakage</h2></summary>
+      <table>
+        <tr><th>Topic</th><th>Key points</th></tr>
+        <tr><td>Train / validation / test</td><td>Tune on validation, report once on test. Never tune on test.</td></tr>
+        <tr><td>k-fold CV</td><td>Average over k splits for a stabler estimate. Use stratified folds for classification.</td></tr>
+        <tr><td>Group k-fold</td><td>Keep all rows from one entity (user, store, camera) in the same fold. Otherwise the model memorises the entity.</td></tr>
+        <tr><td>Time series</td><td>Split by time (train on the past, validate on the future). Never shuffle.</td></tr>
+        <tr><td>Leakage</td><td>A feature that wouldn't be known at prediction time, or preprocessing (scaling, imputation, target encoding) fitted on all data before the split. Fit inside the pipeline, per fold.</td></tr>
+        <tr><td>Hyperparameter search</td><td>Random search beats grid search for the same budget. Bayesian optimisation (Optuna) for expensive models.</td></tr>
+      </table>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Imbalance, thresholds and calibration</h2></summary>
+      <table>
+        <tr><th>Topic</th><th>Key points</th></tr>
+        <tr><td>Metric first</td><td>Accuracy misleads on imbalanced data. Use PR-AUC, recall at a fixed precision, or F1.</td></tr>
+        <tr><td>Fixes</td><td>Class weights, undersample the majority, oversample or SMOTE the minority (on the training fold only), focal loss.</td></tr>
+        <tr><td>Threshold</td><td>Pick it from the cost of each error, not 0.5. A false accusation costs more than a miss, so tune for precision.</td></tr>
+        <tr><td>Calibration</td><td>Check with a reliability curve. Fix with Platt scaling or isotonic regression on held-out data. Matters when probabilities drive decisions.</td></tr>
+        <tr><td>ROC vs PR</td><td>ROC-AUC looks good on heavy imbalance because true negatives are plentiful. PR-AUC shows the real trade-off on the rare class.</td></tr>
+      </table>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Common breadth questions</h2></summary>
+      <ul>
+        <li><strong>Your model does well in training and badly in production. Why?</strong> Leakage, train/serve skew in features, distribution drift, or a different threshold or class balance.</li>
+        <li><strong>Random forest or gradient boosting?</strong> Boosting is usually more accurate after tuning; a forest is a safer default with little tuning and parallel training.</li>
+        <li><strong>How do you handle missing values?</strong> Understand why they're missing first. Impute with median or mode plus a missing indicator; trees in LightGBM handle them natively.</li>
+        <li><strong>How do you handle high-cardinality categories?</strong> Target encoding with out-of-fold means, hashing, or learned embeddings.</li>
+        <li><strong>Generative vs discriminative?</strong> Generative models learn <code>p(x, y)</code> (naive Bayes); discriminative models learn <code>p(y | x)</code> (logistic regression).</li>
+        <li><strong>How do you know more data will help?</strong> Plot a learning curve. If validation error is still falling as data grows, more data helps; if train and validation errors are both high and close, add capacity instead.</li>
+      </ul>
+      </details>
+    </section>
+  </main>
+</body>
+</html>
