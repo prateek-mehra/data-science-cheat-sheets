@@ -131,11 +131,40 @@
         <tr><td>t-SNE / UMAP</td><td>Non-linear, for visualisation. Distances between clusters aren't meaningful. UMAP is faster and keeps more global structure.</td></tr>
         <tr><td>When to use</td><td>Too many correlated features, visualising embeddings, speeding up kNN or clustering.</td></tr>
       </table>
-      <div class="note">Clustering (K-means, DBSCAN) is in the <a href="ml-pipeline-cheatsheet.html">ML Pipeline</a> sheet.</div>
+      <div class="note">Clustering: <a href="#k-means">K-means</a> below; DBSCAN is in the <a href="ml-pipeline-cheatsheet.html">ML Pipeline</a> sheet.</div>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
           <li><strong>What is a principal component? Eigenvectors?</strong> PCA finds orthogonal directions of maximum variance: the <strong>eigenvectors of the covariance matrix</strong> of centred data, ordered by eigenvalue (the variance along each). An eigenvector v of A satisfies A·v = λ·v: A only stretches it by λ. Project onto the top k to keep most variance; check the explained-variance ratio. Standardise features first.</li>
         </ul>
+      </details>
+    </section>
+
+    <section id="k-means">
+      <details class="card"><summary><h2>K-means clustering</h2></summary>
+      <p><strong>The goal.</strong> Split unlabelled points into K groups so that each point is close to its group's centre. "Close" is squared Euclidean distance, so K-means minimises the <strong>inertia</strong> (within-cluster sum of squares): Σ over points of ‖x − μ<sub>c(x)</sub>‖², where μ<sub>c(x)</sub> is the centroid of the point's cluster.</p>
+      <p><strong>Why the algorithm works, from first principles.</strong> You can't solve for the best clusters and centres at once, but each half is easy if the other is fixed:</p>
+      <ol>
+        <li><strong>Centres fixed → best assignment:</strong> send each point to its nearest centre. Any other choice adds distance.</li>
+        <li><strong>Assignments fixed → best centres:</strong> the point that minimises the summed squared distance to a group is its <strong>mean</strong>. So move each centre to the mean of its points.</li>
+        <li>Alternate the two (<strong>Lloyd's algorithm</strong>). Each step can only lower inertia, and there are finitely many assignments, so it stops, at a <em>local</em> minimum. That's why initialisation matters.</li>
+      </ol>
+      <p><strong>Worked example (1-D, K = 2).</strong> Points 1, 2, 3, 10, 11, 12; start the centres at 1 and 2 (a bad start on purpose).</p>
+      <table>
+        <tr><th>Iteration</th><th>Assign (nearest centre)</th><th>Update (mean)</th></tr>
+        <tr><td>1 (centres 1, 2)</td><td>{1} · {2, 3, 10, 11, 12}</td><td>1 and 38/5 = 7.6</td></tr>
+        <tr><td>2 (centres 1, 7.6)</td><td>{1, 2, 3} · {10, 11, 12}</td><td>2 and 11</td></tr>
+        <tr><td>3 (centres 2, 11)</td><td>same as iteration 2</td><td>no change → stop. Inertia = (1+0+1) + (1+0+1) = 4</td></tr>
+      </table>
+      <table>
+        <tr><th>Topic</th><th>Key points</th></tr>
+        <tr><td>Initialisation</td><td><strong>k-means++</strong>: first centre at random, each next one picked with probability ∝ squared distance to the nearest centre chosen so far, so centres start spread out. Run several restarts (<code>n_init</code>) and keep the lowest inertia.</td></tr>
+        <tr><td>Choosing K</td><td>Elbow on inertia vs. K; highest mean silhouette s = (b − a) / max(a, b); or whatever K the downstream use needs.</td></tr>
+        <tr><td>Cost</td><td>O(n · K · d) per iteration; usually converges in tens of iterations. Mini-batch K-means for very large n.</td></tr>
+        <tr><td>Assumptions / failures</td><td>Convex, roughly spherical, similar-size clusters. Fails on rings, moons, very different densities. Sensitive to outliers (means get pulled) and to feature scale, so standardise first. K is fixed up front.</td></tr>
+        <tr><td>Alternatives</td><td>DBSCAN / HDBSCAN (arbitrary shapes, noise, no K), GMM (soft, elliptical clusters), hierarchical (a dendrogram, no K up front), K-medoids (robust to outliers).</td></tr>
+        <tr><td>Where it shows up</td><td>Customer segmentation, colour quantisation, and vector search: an <a href="genai-depth-cheatsheet.html#ivfflat-probes">IVFFlat index</a> runs K-means with K = <code>lists</code> to build its buckets.</td></tr>
+      </table>
+      <div class="note">From-scratch NumPy code, DBSCAN and interview questions are on the <a href="ml-pipeline-cheatsheet.html">ML Pipeline</a> sheet (K-means card).</div>
       </details>
     </section>
 
@@ -188,5 +217,18 @@
       </details>
     </section>
   </main>
+  <script>
+    (function () {
+      function revealHash() {
+        var el = location.hash && document.getElementById(location.hash.slice(1));
+        if (!el) return;
+        var d = el.tagName === 'SECTION' ? el.querySelector('details') : el.closest('details');
+        while (d) { d.open = true; d = d.parentElement && d.parentElement.closest('details'); }
+        el.scrollIntoView({ block: 'start' });
+      }
+      window.addEventListener('hashchange', revealHash);
+      revealHash();
+    })();
+  </script>
 </body>
 </html>
