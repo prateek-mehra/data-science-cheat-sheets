@@ -258,32 +258,15 @@ ON CONFLICT (image_id) DO UPDATE            -- Postgres upsert
         <p class="note"><strong>Interview line:</strong> "Process by the run's logical date and write with a deterministic key: <code>ON CONFLICT DO UPDATE</code>, an explicit ES <code>_id</code>, or a partition overwrite. Retries then overwrite instead of duplicating, so no cleanup job is needed."</p>
         </details>
       </section>
-      <section class="full" id="interview-learnings">
-        <details class="card"><summary><h2>Learnings from past interviews</h2></summary>
-
-        <h3>Design a movie-ticket booking service (BookMyShow-style)</h3>
-        <p class="note">Expected DSA/SQL, got backend design. ~60 min: project deep dive, then ~36 min design focused on seat reservation and double booking.</p>
-
-        <p><strong>Top 3 fixes</strong></p>
-        <ol>
-          <li><strong>Never opt out.</strong> Not "this isn't my experience" but "I haven't built this, so let me reason it out." Then run the delivery framework aloud: FRs → entities → APIs → design → the hard part.</li>
-          <li><strong>Find the join entity.</strong> Movie ↔ theater is many-to-many through <code>Show</code>, and seat status lives per show (<code>show_seat</code>), not per theater.</li>
-          <li><strong>Name the lock mechanism.</strong> Not "a transactional lock" but an atomic conditional <code>UPDATE</code> in the shared DB with a hold expiry.</li>
-        </ol>
-
-        <table>
-          <tr><th>Asked</th><th>Ideal answer</th></tr>
-          <tr><td>Requirements?</td><td>FR: search shows by city/movie · view seat map · hold seats · confirm after payment. NFR: <strong>no double booking</strong> (C for booking) · browsing may be stale (A) · release-day spikes.</td></tr>
-          <tr><td>Why many instances of a service?</td><td>Throughput beyond one box, <strong>availability</strong> (one dies, others serve) and rolling deploys. Not just latency.</td></tr>
-          <tr><td>Who routes a request to an instance?</td><td>A load balancer: round robin / least connections plus health checks.</td></tr>
-          <tr><td>Two users, two instances, same seat?</td><td>The lock must live in <strong>shared state</strong> (DB/Redis), never in instance memory. A conditional update lets exactly one win; the loser gets 409.</td></tr>
-          <tr><td>Instance holding the lock crashes?</td><td>The hold is a row with <code>held_until</code> (or a Redis TTL), so it expires by itself. Use a ~5–10 min hold, not seconds; payment takes time.</td></tr>
-          <tr><td>Why SQL?</td><td><strong>ACID transactions + row locks + unique constraints</strong> guarantee no double booking. Joins are a bonus.</td></tr>
-          <tr><td>Seat categories vary by theater</td><td>A <code>category</code> column on each <code>seat</code> row, not one column per category.</td></tr>
-          <tr><td>Airflow task ran twice → duplicates</td><td>Make the task <strong>idempotent</strong> (upsert on a deterministic key) instead of deduping afterwards.</td></tr>
-          <tr><td>How do you validate a non-deterministic agent?</td><td>Lead with the eval (N scenarios, 93% correct), then guardrails (report-only, human on low confidence), then value (<strong>time saved</strong> per incident).</td></tr>
-        </table>
-
+      <section class="full" id="ticket-booking">
+        <details class="card"><summary><h2>Worked example: movie-ticket booking (no double booking)</h2></summary>
+        <p>"Design a BookMyShow-style service." The hard part is seat reservation under concurrency.</p>
+        <ul>
+          <li><strong>Functional:</strong> search shows by city/movie · view the seat map for a show · hold seats · confirm after payment.</li>
+          <li><strong>Non-functional:</strong> <strong>no double booking</strong> (consistency for booking) · browsing may be slightly stale (availability) · release-day spikes.</li>
+          <li><strong>Key entity:</strong> movie ↔ theater is many-to-many through <code>show</code>; seat status lives per show in <code>show_seat</code>, not per theater.</li>
+          <li><strong>Mechanism:</strong> an atomic conditional <code>UPDATE</code> in the shared DB with a hold expiry (5–10 min, payment takes time); the lock never lives in instance memory. See "Locks &amp; conditional updates" and "Idempotent writes".</li>
+        </ul>
         <h3>Schema</h3>
         <pre><code>movie     (id, title, duration_min, language, release_date)
 theater   (id, city_id, name)
@@ -317,6 +300,35 @@ POST /v1/bookings   { hold_id, payment_ref }  (idempotent) → Booking</code></p
             </ul>
           </li>
         </ul>
+        </details>
+      </section>
+      <section class="full" id="interview-learnings">
+        <details class="card"><summary><h2>Learnings from past interviews</h2></summary>
+
+        <h3>Design a movie-ticket booking service (BookMyShow-style)</h3>
+        <p class="note">Expected DSA/SQL, got backend design. ~60 min: project deep dive, then ~36 min design focused on seat reservation and double booking.</p>
+
+        <p><strong>Top 3 fixes</strong></p>
+        <ol>
+          <li><strong>Never opt out.</strong> Not "this isn't my experience" but "I haven't built this, so let me reason it out." Then run the delivery framework aloud: FRs → entities → APIs → design → the hard part.</li>
+          <li><strong>Find the join entity.</strong> Movie ↔ theater is many-to-many through <code>Show</code>, and seat status lives per show (<code>show_seat</code>), not per theater.</li>
+          <li><strong>Name the lock mechanism.</strong> Not "a transactional lock" but an atomic conditional <code>UPDATE</code> in the shared DB with a hold expiry.</li>
+        </ol>
+
+        <table>
+          <tr><th>Asked</th><th>Ideal answer</th></tr>
+          <tr><td>Requirements?</td><td>FR: search shows by city/movie · view seat map · hold seats · confirm after payment. NFR: <strong>no double booking</strong> (C for booking) · browsing may be stale (A) · release-day spikes.</td></tr>
+          <tr><td>Why many instances of a service?</td><td>Throughput beyond one box, <strong>availability</strong> (one dies, others serve) and rolling deploys. Not just latency.</td></tr>
+          <tr><td>Who routes a request to an instance?</td><td>A load balancer: round robin / least connections plus health checks.</td></tr>
+          <tr><td>Two users, two instances, same seat?</td><td>The lock must live in <strong>shared state</strong> (DB/Redis), never in instance memory. A conditional update lets exactly one win; the loser gets 409.</td></tr>
+          <tr><td>Instance holding the lock crashes?</td><td>The hold is a row with <code>held_until</code> (or a Redis TTL), so it expires by itself. Use a ~5–10 min hold, not seconds; payment takes time.</td></tr>
+          <tr><td>Why SQL?</td><td><strong>ACID transactions + row locks + unique constraints</strong> guarantee no double booking. Joins are a bonus.</td></tr>
+          <tr><td>Seat categories vary by theater</td><td>A <code>category</code> column on each <code>seat</code> row, not one column per category.</td></tr>
+          <tr><td>Airflow task ran twice → duplicates</td><td>Make the task <strong>idempotent</strong> (upsert on a deterministic key) instead of deduping afterwards.</td></tr>
+          <tr><td>How do you validate a non-deterministic agent?</td><td>Lead with the eval (N scenarios, 93% correct), then guardrails (report-only, human on low confidence), then value (<strong>time saved</strong> per incident).</td></tr>
+        </table>
+
+        <p class="note">Full design (schema, APIs, atomic seat hold): see the card "Worked example: movie-ticket booking (no double booking)".</p>
         </details>
       </section>
       <section>
@@ -384,6 +396,7 @@ POST /v1/bookings   { hold_id, payment_ref }  (idempotent) → Booking</code></p
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
           <li><strong>When use a graph database, and how do you build the relations?</strong> When queries are about relationships several hops deep (who-knows-whom, fraud rings, recommendations, knowledge graphs), which need many self-joins in SQL. Model entities as nodes and relations as typed edges, both with properties; load by extracting entities, de-duplicating them to one ID, then <code>MERGE</code> nodes and edges. Cypher (Neo4j) matches patterns: <code>MATCH (u:User)-[:BOUGHT]-&gt;(p:Product)&lt;-[:BOUGHT]-(o:User) RETURN o</code>. Index the lookup keys.</li>
+          <li><strong>Which databases does GCP offer, and when?</strong> Cloud SQL (managed Postgres/MySQL) and AlloyDB for relational; <strong>Spanner</strong> for globally consistent relational at scale; Firestore (document); Bigtable (wide-column, time series, high write throughput); Memorystore (Redis cache); <strong>BigQuery</strong> (analytics warehouse); Vertex AI Vector Search for embeddings.</li>
         </ul>
         </details>
       </section>

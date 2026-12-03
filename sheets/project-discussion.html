@@ -122,11 +122,14 @@
 
         <h3>Problem &amp; impact</h3>
         <details class="qa"><summary>How did you measure proxy attendance at 22% before and 2% after?</summary><div class="a">
+          <p>The old system was <strong>QR check-in</strong>, which can't tell who scanned: a colleague's phone gets used for an absent person. That's the failure mode this replaced.</p>
           <p><span class="gap" data-n="">Fill in: how the 22% baseline was established (manual audit of a sample of check-ins vs footage?), sample size, and how the 2% is measured now.</span></p>
+          <p class="tip">If asked "you have a budget to prove impact, what do you do?", spend it on ground truth: a stratified random sample of outlets, paid CCTV audits at check-in times → proxy rate before vs. after with a 95% confidence interval, then a staggered rollout / difference-in-differences on delays and cancellations, converted to money. See ML System Design → Launch.</p>
           <p class="tip">Interviewers like hearing that the baseline came from a labelled audit sample, not a guess.</p>
         </div></details>
         <details class="qa"><summary>How did you arrive at USD 20k saved? Over what period?</summary><div class="a">
-          <p><span class="gap" data-n="">Fill in: the calculation (wages paid for proxy shifts avoided? per month or per year?).</span></p>
+          <p>In interviews you've framed it as <strong>camera-vendor cost avoided</strong> by building in-house on the existing CCTV instead of buying a vendor attendance system.</p>
+          <p><span class="gap" data-n="">Confirm: the vendor quote it's based on and the period (one-off or per year).</span></p>
         </div></details>
         <details class="qa"><summary>How many check-ins does it handle?</summary><div class="a">
           <p>About 11,200 check-ins a day, with 2–3 s median completion per check-in.</p>
@@ -139,11 +142,32 @@
         </div></details>
         <details class="qa"><summary>Why dlib for face recognition rather than ArcFace / InsightFace?</summary><div class="a">
           <p>Suggested framing: dlib's ResNet face embedding is mature, CPU-friendly and easy to deploy, and on a closed set (only that outlet's staff) it reached 99.8% authorization precision, so a heavier model wasn't worth the latency on an iGPU. Since the gallery per outlet is small, the problem is closer to verification than open-set identification.</p>
-          <p><span class="gap" data-n="">Confirm: whether you benchmarked alternatives (ArcFace, FaceNet), your matching threshold, and how many enrolment photos per employee.</span></p>
+          <p>In an interview you said FaceNet didn't suit the outlet PC configurations; say what that meant (CPU-only, latency, dependencies).</p>
+          <p><span class="gap" data-n="">Confirm: whether you benchmarked ArcFace, your matching threshold, and how many enrolment photos per employee.</span></p>
         </div></details>
         <details class="qa"><summary>What does "authorization precision 99.8%" mean exactly?</summary><div class="a">
           <p>Of the check-ins the system accepted as person X, 99.8% really were person X. That's the number that matters for fraud: a wrong accept is a proxy getting through. Wrong rejects just mean the person retries or falls back.</p>
           <p><span class="gap" data-n="">Confirm: the eval set size for 99.8%, and the false-reject rate / fallback path when someone isn't recognised.</span></p>
+        </div></details>
+        <details class="qa"><summary>How is a face matched exactly? Which distance and threshold? (asked in interviews)</summary><div class="a">
+          <p>Detect the face → align it with landmarks → dlib's ResNet gives a <strong>128-dimensional</strong> embedding → compare with the employee's enrolled embeddings by <strong>Euclidean distance</strong>; below the threshold (dlib's default is 0.6) is a match. Say "128-d, Euclidean", not cosine: an interviewer caught this once. For L2-normalised vectors the two agree, since ‖a − b‖² = 2 − 2·cos(a, b), so they rank identically.</p>
+          <p class="tip">Know your own numbers: embedding size, metric, threshold, enrolment photos per person, and the FAR/FRR at that threshold.</p>
+        </div></details>
+        <details class="qa"><summary>How do the checks combine in one check-in? (asked in interviews)</summary><div class="a">
+          <p>Over a short window of frames (you've described ~300 frames, ~12 s): the same identity must be recognised consistently across frames → a blink must be seen (EAR dips and recovers) → any face box overlapping a detected phone/screen box above an IoU threshold rejects the check-in. Only then is attendance marked, with a 1 fps clip kept as evidence.</p>
+        </div></details>
+        <details class="qa"><summary>How did you evaluate verification and anti-spoofing? (asked in interviews)</summary><div class="a">
+          <p><strong>Verification:</strong> FAR (impostor accepted) and FRR (genuine employee rejected) at the chosen threshold, with the ROC/DET curve and EER to justify it. <strong>Anti-spoofing:</strong> APCER (attack accepted as real) and BPCER (real person rejected as an attack). <strong>Operational:</strong> first-try success rate, retries, median time to check in. Map your 99.8% authorization precision and 100% P / 69.8% R spoof numbers onto these terms.</p>
+        </div></details>
+        <details class="qa"><summary>How does attendance link to delivery delays and cancellations? (asked in interviews)</summary><div class="a">
+          <p>The staffing estimate drives how many orders each outlet's riders are assigned. Proxy check-ins inflate it, so real riders get more orders each, which means multi-order trips and delays. Fixing attendance fixes the staffing input. In interviews you've cited cancellations + delays down 16%, about 3 minutes less delay per outlet per day from an A/B, and rejected orders from manpower shortage falling from 93 to 37 a day.</p>
+          <p><span class="gap" data-n="">Confirm: the 16%, ~3 min/outlet/day and 93 → 37 rejected orders/day figures, the comparison period, and how the A/B was set up.</span></p>
+        </div></details>
+        <details class="qa"><summary>Why build it in-house instead of buying a vendor system? (asked in interviews)</summary><div class="a">
+          <p>Cost (no vendor licence or new cameras: it runs on the existing CCTV and outlet PCs), plus control: custom anti-spoof checks for the cheat patterns staff actually used, fast iteration on the models, data staying in-house, and integration with the ops app and staffing metrics.</p>
+        </div></details>
+        <details class="qa"><summary>How did you build the dataset for the spoof (phone/photo) detector? (asked in interviews)</summary><div class="a">
+          <p>A self-built dataset, collected by <strong>simulating the outlet CCTV angle in the office</strong> (people holding phones and photos up to a camera mounted like the outlet ones), then fine-tuning YOLOv8n. Mention domain shift: real outlets differ in lighting and angle, so add real outlet frames as they come in.</p>
         </div></details>
         <details class="qa"><summary>Explain the blink liveness check. Can't a video replay beat it?</summary><div class="a">
           <p>Eye aspect ratio (EAR) is the ratio of vertical to horizontal distances between the six eye landmarks. It drops sharply when the eye closes, so a dip below a threshold for a few consecutive frames counts as a blink. A printed photo can't blink. A video replay on a phone <em>can</em>, which is exactly why there's a second layer: the YOLOv8n detector looks for the phone or screen itself. Defence in depth: each layer covers a different attack.</p>
@@ -164,8 +188,8 @@
           <p><span class="gap" data-n="">Confirm: FP32/FP16 latency before quantisation, calibration set size, and how much accuracy INT8 cost.</span></p>
         </div></details>
         <details class="qa"><summary>What was the "async FIFO capture" and why did broken streams drop from 1% to 0.1%?</summary><div class="a">
-          <p>Suggested framing: RTSP with OpenCV is fragile. If you read frames in the same loop that runs inference, the decoder buffer backs up, frames go stale and streams drop. Capture moved to its own asynchronous reader that pushes frames into a bounded FIFO queue, with reconnect logic, while inference consumes from the queue. Slow inference no longer stalls the stream, and broken streams fell tenfold.</p>
-          <p><span class="gap" data-n="">Confirm: thread vs process, queue size, reconnect/backoff behaviour.</span></p>
+          <p>Suggested framing: RTSP with OpenCV is fragile. If you read frames in the same loop that runs inference, the decoder buffer backs up, frames go stale and streams drop. On low-resource outlet PCs, capture and processing shared one loop and the buffer overflowed. The fix split them into <strong>separate threads</strong>: a capture thread keeps reading the stream, and inference pulls the <strong>latest frame</strong> on demand instead of working through a backlog. Rule out the wrong hypotheses first when telling it (e.g. the camera vendor). Slow inference no longer stalls the stream, and broken streams fell tenfold.</p>
+          <p><span class="gap" data-n="">Confirm: queue size (or single latest-frame slot) and reconnect/backoff behaviour.</span></p>
         </div></details>
         <details class="qa"><summary>How did a 1 fps AVI cut S3 costs from ~USD 12/day to under USD 1/day?</summary><div class="a">
           <p>Evidence used to be uploaded as many separate frames or higher-frame-rate clips, so we paid for a lot of S3 PUT requests and storage. A single 1 fps AVI per check-in keeps enough evidence for an auditor with a fraction of the objects and bytes.</p>
@@ -177,6 +201,7 @@
           <p><span class="gap" data-n="">Fill in: how you handled multiple faces (largest face? face nearest the device?), low light, and caps or masks in kitchens.</span></p>
         </div></details>
         <details class="qa"><summary>How do you enrol new employees and handle appearance changes (beard, glasses)?</summary><div class="a">
+          <p>One fact from interviews: the system prompts <strong>automatic re-enrolment</strong> when the enrolment lighting differs from the outlet's.</p>
           <p><span class="gap" data-n="">Fill in: the enrolment flow and whether the gallery is refreshed from confirmed check-ins.</span></p>
         </div></details>
         <details class="qa"><summary>Privacy and consent: did anyone raise concerns?</summary><div class="a">
@@ -184,7 +209,8 @@
           <p><span class="gap" data-n="">Confirm: consent process, retention period, who can access the clips.</span></p>
         </div></details>
         <details class="qa"><summary>How do you monitor it in production and deploy updates to the outlet PCs?</summary><div class="a">
-          <p><span class="gap" data-n="">Fill in: update mechanism for edge devices, health monitoring (stream status dashboards?), alerting.</span></p>
+          <p>From interviews: success rate per employee and per attempt, the retry-count distribution (0/1/2/2+) per outlet per day, false positives tracked by device model, and re-enrolment prompts when lighting differs.</p>
+          <p><span class="gap" data-n="">Fill in: update mechanism for edge devices and alerting.</span></p>
         </div></details>
         <details class="qa"><summary>What would you do differently?</summary><div class="a">
           <p>Suggested: a learned face-anti-spoofing model (depth or texture cues) instead of relying only on blink plus phone detection, temporal aggregation across frames to lift spoof recall, and a proper active-learning loop from audited misses.</p>
@@ -201,14 +227,19 @@
 
         <h3>Retrieval</h3>
         <details class="qa"><summary>How did you chunk code?</summary><div class="a">
-          <p>Syntax-aware chunking with the <strong>AST</strong>: each file is parsed and split at function and class boundaries, so a chunk is a complete unit of code rather than an arbitrary window of tokens that cuts a function in half. Each chunk row in pgvector also stores the <strong>class header</strong> and the <strong>file path</strong> as separate columns. A method keeps the context of the class it belongs to, the answer can cite exactly where the code lives, and those columns can be filtered or keyword-searched on their own.</p>
+          <p>Syntax-aware chunking with the <strong><a href="genai-depth-cheatsheet.html#ast-chunking">AST</a></strong>: each file is parsed and split at function and class boundaries, so a chunk is a complete unit of code rather than an arbitrary window of tokens that cuts a function in half. Each chunk row in pgvector also stores the <strong>class header</strong> and the <strong>file path</strong> as separate columns. A method keeps the context of the class it belongs to, the answer can cite exactly where the code lives, and those columns can be filtered or keyword-searched on their own.</p>
           <p class="tip">Why not fixed-size chunks: they split functions mid-body, so the embedding mixes two unrelated pieces of logic and the retrieved snippet is missing its signature. AST chunks match how engineers ask questions ("where is X handled?" → a function).</p>
           <p>Chunks were capped at <strong>3,000 characters</strong>, and that turned out to be a limitation: anything longer was cut. A question like "list all the error codes of service X" failed because the error-code definitions ran past 3,000 characters, so the truncated chunk never held the full list.</p>
           <p class="tip">Fix to offer when asked "what would you change?": split oversized AST nodes into sub-chunks that each repeat the class header and file path (instead of truncating), keep a parent/child link so retrieval can pull the whole definition back, and handle "list all X" questions with a structured index (e.g. a table of error codes per service) rather than top-k chunks.</p>
         </div></details>
         <details class="qa"><summary>Why hybrid search (embeddings + BM25)?</summary><div class="a">
           <p>Code questions mix intent ("where do we retry failed payments") with exact identifiers (<code>retry_payment_v2</code>, env var names). Dense embeddings capture intent; BM25 nails exact tokens that embeddings blur. Combining them lifts recall on both kinds of query.</p>
-          <p><span class="gap" data-n="">Confirm: how results are fused (reciprocal rank fusion? weighted scores?) and whether there's a reranker.</span></p>
+          <p><strong>How it's wired (two stages):</strong> (1) <strong>Vector search</strong> retrieves the top <strong>30</strong> chunks: broad, semantic recall. (2) Those 30 are <strong>re-ranked with a weighted score</strong>, 0.6 × embedding similarity + 0.4 × BM25, and the top <strong>8</strong> go to the LLM as context.</p>
+          <pre><code>question → embed → pgvector top-30
+         → score = 0.6 · vector score + 0.4 · BM25
+         → top-8 chunks → Gemini → answer with citations</code></pre>
+          <p class="tip">Expect follow-ups. <strong>Why 0.6/0.4?</strong> Say how it was chosen (tuned on the eval set by Hit@10/MRR, or a sensible default) and that both scores must be on the same scale (min-max per query) before mixing. <strong>Why not RRF?</strong> Weighted scores let you lean on semantics while still boosting exact identifiers; RRF uses only ranks and needs no normalisation, so it's the next thing to try. <strong>Limitation:</strong> BM25 only re-scores what vector search already found, so a chunk that matches an exact identifier but ranks outside the top 30 is never seen; running BM25 as a parallel retriever fixes that. <strong>Next step:</strong> a cross-encoder reranker on the top 30.</p>
+          <p><span class="gap" data-n="">Confirm: the vector similarity metric (cosine?) and whether both scores were normalised (e.g. min-max per query) before weighting.</span></p>
         </div></details>
         <details class="qa"><summary>Why Jina code embeddings? (asked twice in interviews)</summary><div class="a">
           <p>Never answer "I didn't pick it". Own the reason: it's trained on code and natural language together (so a question in English lands near the function that does it), has a long context (8k tokens, so whole functions fit), and the open weights could be self-hosted, so code never left our infra. It was already the org's embedding in pgvector, so reusing it kept one index. Then say how you'd validate or replace it: compare Hit@10 / MRR on the eval set against 1–2 alternatives (a general text embedding, a newer code model).</p>
@@ -217,7 +248,7 @@
           <p>123k vectors is small. Postgres was already in the stack, pgvector gives ANN indexes (HNSW / IVFFlat), and keeping vectors next to metadata (file path and class header in their own columns) allows filtering and BM25 / full-text in one database. No new service to run.</p>
         </div></details>
         <details class="qa"><summary>Explain Hit@10 and MRR.</summary><div class="a">
-          <p><strong>Hit@10</strong>: share of questions where a correct chunk appears in the top 10 retrieved. 0.90 means the generator has the right context 90% of the time. <strong>MRR</strong>: mean of 1/rank of the first correct chunk. 0.78 means the right chunk is usually ranked first or second.</p>
+          <p><strong>Hit@10</strong>: share of questions where a correct chunk appears in the top 10 retrieved. 0.90 means a correct chunk is in the top 10 for 90% of questions. Only the top 8 reach Gemini, so quote Hit@8 if asked what the LLM actually sees. <strong>MRR</strong>: mean of 1/rank of the first correct chunk. 0.78 means the right chunk is usually ranked first or second.</p>
         </div></details>
         <details class="qa"><summary>How big was the evaluation set?</summary><div class="a">
           <p><span class="gap" data-n="">Resolve: the sources disagree (130 vs 10 questions). Don't quote a size until you confirm. If it's 10, call the metrics "early" and say how you'd build a bigger set (mine Slack questions engineers already asked and resolved).</span></p>
@@ -266,7 +297,12 @@
           <p>It was enough to decide go/no-go, not to claim a precise number. With 147 calls a 95% confidence interval is several points wide, so I'd present it as "about 96–98%" and keep evaluating on production samples.</p>
         </div></details>
         <details class="qa"><summary>Is it in production? What does it cost?</summary><div class="a">
+          <p>Derive the cost, don't quote it: cost per audio-minute = GPU cost per hour ÷ (60 × real-time factor × concurrency). For scale: hosted APIs run about USD 0.003–0.006/min; a ~USD 1/hr GPU at 50× real time is about USD 0.0003/min. See ML System Design → "risk signals from collection call recordings" for a worked estimate.</p>
           <p><span class="gap" data-n="">Fill in: production status, daily call volume, and g4dn cost (always-on vs batch/spot).</span></p>
+        </div></details>
+        <details class="qa"><summary>Why self-host Whisper instead of a speech-to-text API? (asked in interviews)</summary><div class="a">
+          <p>Answer with a table and a decision: <strong>accuracy</strong> (word error rate on your own calls, especially alphanumeric order IDs and Hindi/English code-switching; self-hosting allows fine-tuning), <strong>cost at your volume</strong> (above some minutes/day a GPU beats per-minute pricing; give the break-even), <strong>latency/control</strong>, and <strong>privacy</strong> (customer audio and PII stay in your cloud).</p>
+          <p><span class="gap" data-n="">Fill in: did you benchmark an API's WER on the same 147 calls?</span></p>
         </div></details>
       </details>
     </section>
@@ -285,7 +321,7 @@
         </div></details>
         <details class="qa"><summary>How did you build the benchmark fairly?</summary><div class="a">
           <p>Same prompt template and label definitions for every model, a fixed hand-labelled eval set, structured JSON output with an allowed label list, temperature 0, and measured precision, recall, latency and cost per 10k texts together, so the choice is a trade-off, not just accuracy.</p>
-          <p><span class="gap" data-n="">Confirm: eval set size, number of labels, and whether "25k items" is the eval set or production volume.</span></p>
+          <p><span class="gap" data-n="">Confirm: eval set size and whether "25k items" is the eval set or production volume. In an interview you described 18 label questions per feedback and about USD 0.44/day for ~20k feedbacks; the card says USD 0.44 per 10k texts. Reconcile the two before quoting either.</span></p>
         </div></details>
         <details class="qa"><summary>How do you compute precision and recall for multi-label?</summary><div class="a">
           <p>Per label, then micro-average (pool all label decisions, so frequent labels dominate) or macro-average (mean over labels, so rare labels count equally). Quote which one you used, and mention per-label recall for the rare but important categories, such as food safety.</p>
@@ -311,6 +347,10 @@
         </div></details>
         <details class="qa"><summary>Walk me through the Airflow RCA flow.</summary><div class="a">
           <p><span class="gap" data-n="">Fill in: trigger (on failure callback? on request?), what the agent reads (task logs, DAG code, recent commits, upstream table freshness), and output (Slack summary? suggested fix?).</span></p>
+        </div></details>
+        <details class="qa"><summary>How do you validate a non-deterministic agent? (asked in interviews)</summary><div class="a">
+          <p>Lead with the evaluation: "We ran it on N simulated incidents across outlets: 93% pointed to the right root cause; the rest go to a human." Then the guardrails: it only reports and never acts. Then the value: time to triage an incident, not incident volume (it checks every log source at once).</p>
+          <p><span class="gap" data-n="">Fill in: N, and triage time before vs. after.</span></p>
         </div></details>
         <details class="qa"><summary>How do you keep an agent safe around production?</summary><div class="a">
           <p>Read-only credentials for diagnosis, human approval before any deploy or destructive action, deterministic scripts for risky steps, and logs of every action.</p>
@@ -376,6 +416,9 @@
         </div></details>
         <details class="qa"><summary>OpenPose is old and heavy. Why not MediaPipe or YOLOv8-pose?</summary><div class="a">
           <p><span class="gap" data-n="">Fill in: why OpenPose (existing code, BODY_25 foot points, accuracy?) and whether you'd switch to YOLOv8-pose today. A good honest answer: "I'd move to YOLO-pose now to share one runtime with the other models."</span></p>
+        </div></details>
+        <details class="qa"><summary>How does OpenPose work, and what was it trained on? (asked in interviews)</summary><div class="a">
+          <p>Bottom-up: a CNN predicts keypoint <strong>confidence maps</strong> and <strong>Part Affinity Fields</strong> (2D vectors along each limb) over several refinement stages; keypoints are then grouped into people by matching on PAF scores, so cost doesn't grow with the number of people. Separate models were trained on COCO keypoints and on MPII; BODY_25 (the default) was trained on COCO plus a foot-keypoint dataset, which adds the foot points.</p>
         </div></details>
       </details>
     </section>
@@ -468,6 +511,29 @@
       </details>
     </section>
 
+    <section id="pizza-ingredients">
+      <details class="card"><summary><h2>Pizza ingredient detection (YOLOv8n, discussed in interviews)</h2>
+        <div class="meta">~8k outlet images/day · Android → Firebase → Airflow / Cloud Run · rare pizzas oversampled via menu data · mAP 0.78 vs 0.43 baseline</div></summary>
+        <div class="pitch"><b>Pitch</b>
+          <span class="gap" data-n="">Fill in the one-paragraph pitch (what's checked, for whom, what it changed). From an interview walkthrough: ~8k images/day from outlets, last 7–14 days collected; Android app → Firebase → metadata → Airflow (batch) or Cloud Run (real time); blurry, dark, duplicate and empty images removed; rare pizzas oversampled using the ordered items; YOLOv8n mAP 0.78 vs 0.43, compared with SSD-MobileNet.</span>
+        </div>
+        <details class="qa"><summary>How much data, and how was it collected? (asked in interviews)</summary><div class="a">
+          <p>Give the funnel in numbers: "≈8k images/day × 14 days ≈ 110k raw → N after cleaning; M boxes across K ingredient classes, rarest class R boxes." Then the plumbing: Android app → Firebase → metadata → Airflow for batch, Cloud Run for real time.</p>
+          <p><span class="gap" data-n="">Fill in N, M, K, R.</span></p>
+        </div></details>
+        <details class="qa"><summary>Doesn't removing blurry or dark images hurt robustness? (asked in interviews)</summary><div class="a">
+          <p>"Only unusable ones are removed: Laplacian variance below a threshold, too dark, or the target not visible. Moderately hard images stay, and augmentation adds more." Duplicates found with a perceptual hash, and the split is <strong>by outlet or day</strong>, not random, so near-duplicate frames can't leak between train and test.</p>
+        </div></details>
+        <details class="qa"><summary>Which metric, and compared to what? (asked in interviews)</summary><div class="a">
+          <p>Not "accuracy": detection uses mAP. Say which one (mAP@0.5 or mAP@0.5:0.95), on which held-out split, and per class for rare toppings. Present one table: model × mAP × ms/frame × size, e.g. YOLOv8n 0.78 vs. the 0.43 baseline, with SSD-MobileNet and Faster R-CNN on the same split.</p>
+          <p><span class="gap" data-n="">Confirm: is 0.78 mAP@0.5 or mAP@0.5:0.95, and what was the 0.43 baseline?</span></p>
+        </div></details>
+        <details class="qa"><summary>How did you handle class imbalance? (asked in interviews)</summary><div class="a">
+          <p>Mapped each image to the ordered menu item, oversampled under-represented pizzas, and reported per-class AP so rare toppings aren't hidden by the overall mAP. For the foreground/background imbalance inside the detector, see focal loss and YOLOv8's task-aligned assigner on the YOLO sheet.</p>
+        </div></details>
+      </details>
+    </section>
+
     <section id="aioc">
       <details class="card"><summary><h2>AIOC meal-tray check (paused)</h2>
         <div class="meta">5 YOLOv8 models on Cloud Run · 16k images/day · 94–100% per-item accuracy</div></summary>
@@ -504,7 +570,8 @@
           <p>Suggested: cost at our volume, keeping outlet and staff images in-house, and the ability to plug our own models in as auto-annotators via CVAT's serverless functions.</p>
         </div></details>
         <details class="qa"><summary>"Weeks to days": can you quantify it?</summary><div class="a">
-          <p><span class="gap" data-n="">Fill in a concrete before/after (e.g. images labelled per annotator-hour, or calendar time for a specific model).</span></p>
+          <p>From an interview: <strong>human labelling time went from 100% to 20%</strong> of images (people review the model's pre-labels instead of drawing every box), so a new model iterates about <strong>5× faster</strong>. That's also the answer to "then what's the point of automating?".</p>
+          <p><span class="gap" data-n="">Fill in a calendar example (e.g. days to train a new detector before vs. after).</span></p>
         </div></details>
       </details>
     </section>
@@ -623,6 +690,9 @@
           <p>Airflow 3 brings a new task execution API (tasks no longer talk to the metadata DB directly), removed deprecated imports and operators, <code>schedule</code> replacing <code>schedule_interval</code>, changed context variables (e.g. <code>execution_date</code> gone in favour of logical date), and a new UI.</p>
           <p><span class="gap" data-n="">Fill in: what actually broke for you, and how you staged the migration (parallel environment? DAG-by-DAG?).</span></p>
         </div></details>
+        <details class="qa"><summary>A task ran twice and wrote duplicates. How did you fix it? (asked in interviews)</summary><div class="a">
+          <p>The quick patch was a cleanup job that deleted duplicates afterwards. The stronger fix is to make the task <strong>idempotent</strong>: write with a deterministic key (run ID or data ID) using an upsert (<code>INSERT … ON CONFLICT DO UPDATE</code> / <code>MERGE</code>), so a retry overwrites instead of duplicating. See Backend System Design → Idempotent writes.</p>
+        </div></details>
         <details class="qa"><summary>Explain your CDC pipeline end to end.</summary><div class="a">
           <p>Debezium reads the source database's change log (binlog / WAL) and publishes row-level insert/update/delete events to Kafka topics. A consumer or connector lands them in S3/staging, and Airflow DAGs merge them into Redshift tables (upsert by primary key, apply deletes).</p>
           <p><span class="gap" data-n="">Confirm: source DB (MySQL/Postgres), the sink (Kafka Connect Redshift sink vs S3 + COPY + MERGE), and latency.</span></p>
@@ -638,6 +708,34 @@
       </details>
     </section>
 
+    <section id="forecasting">
+      <details class="card"><summary><h2>Demand forecasting with Prophet (discussed in interviews)</h2>
+        <div class="meta">Prophet with day-of-week and weekend regressors · MAPE measured at demand peaks</div></summary>
+        <div class="pitch"><b>Pitch</b>
+          <span class="gap" data-n="">Fill in: what was forecast (orders per outlet per hour/day?), horizon, number of series, and who used the forecast. From interviews: Prophet with day-of-week and is-weekend regressors, peaks defined by a z-score threshold, and MAPE at peaks under 10%.</span>
+        </div>
+        <details class="qa"><summary>How does Prophet work? (asked in interviews)</summary><div class="a">
+          <p>Don't answer with "we tuned hyperparameters". Give the model: an additive decomposition y(t) = g(t) + s(t) + h(t) + βᵀx(t) + ε. <strong>g</strong>: piecewise-linear (or logistic) trend with automatic changepoints (<code>changepoint_prior_scale</code> sets flexibility). <strong>s</strong>: seasonality as a Fourier series (<code>fourier_order</code> = number of sine/cosine pairs). <strong>h</strong>: holidays. <strong>x</strong>: extra regressors, whose future values must be known or precomputed for the horizon (you got this right).</p>
+        </div></details>
+        <details class="qa"><summary>Why measure MAPE only at peaks?</summary><div class="a">
+          <p>Peaks drive staffing and stock-outs, so error there is what costs money; average MAPE is dominated by quiet hours and blows up near zero demand. Mention WAPE or a cost-weighted error as alternatives.</p>
+        </div></details>
+        <details class="qa"><summary>Which seasonalities did you see, and how did you handle special days? (asked in interviews)</summary><div class="a">
+          <p>Daily meal peaks, weekly (weekends), monthly (paydays) and yearly (festivals, weather); find them with STL decomposition and ACF peaks at lags 7/30/365. Special days go in Prophet's <code>holidays</code> dataframe with <code>lower_window</code>/<code>upper_window</code>; promotions or weather as extra regressors.</p>
+                  <p><span class="gap" data-n="">Confirm which seasonalities and special days your data actually showed; the above is the generic pattern.</span></p>
+</div></details>
+        <details class="qa"><summary>MAPE fell 10% but cost fell only 5%. Why? (asked in interviews)</summary><div class="a">
+          <p>MAPE is unweighted and symmetric; cost is volume-weighted and asymmetric. Gains on low-volume items, or on cheap errors, move cost less, and some cost is fixed. Track WAPE and bias, and evaluate on a cost-weighted metric (stock-out vs. waste).</p>
+        </div></details>
+        <details class="qa"><summary>Is your series stationary? (asked in interviews)</summary><div class="a">
+          <p>Define it: constant mean, variance and autocovariance over time. Test with rolling statistics, ADF (null: unit root) and KPSS (null: stationary); fix with differencing or a log. Prophet models trend and seasonality explicitly, so it doesn't need stationary input; ARIMA does.</p>
+        </div></details>
+        <details class="qa"><summary>Have you tried 1D convolution or other models? (asked in interviews)</summary><div class="a">
+          <p>Don't stop at "No". "Prophet met the need (peak MAPE under 10%) with interpretable components. For many series or non-linear interactions I'd try LightGBM on lag and rolling features, or a 1D-CNN/TCN over sliding windows, compared on rolling-origin backtests."</p>
+        </div></details>
+      </details>
+    </section>
+
     <section id="polygons">
       <details class="card"><summary><h2>Polygon v3 geospatial pipeline</h2>
         <div class="meta">1.73M polygons · 7 cities · ~USD 1,033 per pan-India run</div></summary>
@@ -645,7 +743,7 @@
           I built version 3 of the geospatial polygon pipeline, producing 1.73M polygons across 7 cities, at about USD 1,033 for a pan-India run.
         </div>
         <details class="qa"><summary>What are the polygons used for?</summary><div class="a">
-          <p><span class="gap" data-n="">Fill in: delivery serviceability zones? building/address footprints? demand areas? This card needs your input most.</span></p>
+          <p><span class="gap" data-n="">Fill in. In an interview you described an address-clustering project: delivery pins clustered into housing societies, one polygon per society, merged with OpenStreetMap building footprints, and a phase 2 marking entry gates to cut rider fuel waste. Confirm whether that is this pipeline.</span></p>
         </div></details>
         <details class="qa"><summary>What changed from v2 to v3?</summary><div class="a">
           <p><span class="gap" data-n="">Fill in.</span></p>
@@ -655,6 +753,14 @@
         </div></details>
         <details class="qa"><summary>Which libraries and spatial operations?</summary><div class="a">
           <p><span class="gap" data-n="">Fill in: Shapely / GeoPandas / H3 / PostGIS? Coordinate reference systems used? Be ready to explain point-in-polygon and spatial indexes (R-tree).</span></p>
+        </div></details>
+        <details class="qa"><summary>Why DBSCAN for clustering delivery addresses? (asked in interviews)</summary><div class="a">
+          <p>Lead with the technical fit, not "it was faster": no K to choose (the number of societies is unknown), clusters of any shape, and stray pins are labelled <strong>noise</strong> instead of being forced into a cluster. On latitude/longitude use <code>metric="haversine"</code> with coordinates in radians and <code>eps = metres / 6,371,000</code>. Mention HDBSCAN when density varies (dense city core vs. suburbs), and how you handled intersecting polygons (geometry union/difference with Shapely).</p>
+          <p><strong>Follow-up: "two buildings end up in one cluster?"</strong> Tune <code>eps</code> in metres, use HDBSCAN for varying density, add address-text similarity as a feature, and snap to OpenStreetMap building footprints, splitting clusters that cross footprint boundaries.</p>
+        </div></details>
+        <details class="qa"><summary>How is RoBERTa pre-trained? (asked about this project)</summary><div class="a">
+          <p>BERT's architecture with <strong>masked language modelling only</strong> (next-sentence prediction dropped), <strong>dynamic masking</strong> (a new mask each epoch), ~10× more data (~160 GB), bigger batches, longer training, and a byte-level BPE vocabulary.</p>
+          <p><span class="gap" data-n="">Fill in: what RoBERTa did in this pipeline (address-text similarity? classifying places?) and whether it was fine-tuned.</span></p>
         </div></details>
       </details>
     </section>
@@ -713,7 +819,8 @@
           <p>Say you've done it: early on you were the only full-time data scientist. Then the habits: pick problems by business value, ship simple baselines fast, build the data plumbing you need, measure impact in money, communicate in business terms, own things end to end without supervision.</p>
         </div></details>
         <details class="qa"><summary>What do you build outside work?</summary><div class="a">
-          <p>Point to shipped, public work (this cheat-sheet site, quiz tools, agents) rather than "mostly incomplete projects".</p>
+          <p>Point to shipped, public work (this cheat-sheet site, quiz tools, agents) rather than "mostly incomplete projects". For GenAI questions, own the RAG side project, a YouTube-video summariser built with LangChain, with specifics. Never "as far as I remember".</p>
+          <p><span class="gap" data-n="">Fill in the summariser's real pipeline (chunk size and overlap, embedding model, vector store, top-k) and one thing you learned.</span></p>
         </div></details>
         <details class="qa"><summary>What's your biggest technical weakness?</summary><div class="a">
           <p><span class="gap" data-n="">Fill in honestly, e.g. "large-scale distributed training. My models are small and fast by design, so I'm learning it through X."</span></p>
