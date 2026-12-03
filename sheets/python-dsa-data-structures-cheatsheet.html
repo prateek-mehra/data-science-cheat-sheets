@@ -186,6 +186,7 @@
           <tr><td>Toggle bit</td><td><code class="py"><span class="n">x</span> <span class="o">^=</span> <span class="mi">1</span> <span class="o">&lt;&lt;</span> <span class="n">k</span></code></td><td>flip</td></tr>
           <tr><td>Keep low k bits</td><td><code class="py"><span class="n">x</span> <span class="o">&amp;</span> <span class="p">((</span><span class="mi">1</span> <span class="o">&lt;&lt;</span> <span class="n">k</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span></code></td><td>mask</td></tr>
           <tr><td>GCD</td><td><code class="py"><span class="kn">from</span><span class="w"> </span><span class="nn">math</span><span class="w"> </span><span class="kn">import</span> <span class="n">gcd</span></code></td><td><code class="py"><span class="n">gcd</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span></code></td></tr>
+          <tr><td>Distance, 2D cross</td><td><code>math.dist(p, q)</code>, <code>(bx-ax)*(cy-ay) - (by-ay)*(cx-ax)</code></td><td>cross = 2 × signed triangle area; 0 means collinear</td></tr>
         </table>
         <div class="note"><code class="py"><span class="n">g</span> <span class="o">=</span> <span class="mi">0</span></code> is a clean rolling default because <code class="py"><span class="n">gcd</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span> <span class="o">=</span> <span class="n">x</span></code>.</div>
         </details>
@@ -299,6 +300,78 @@
 <span class="c1"># {0: [1, 2], 1: [0, 2], 2: [1, 0], 3: [4], 4: [3]}</span></code></pre>
         <div class="note">Why <code class="py"><span class="n">defaultdict</span><span class="p">(</span><span class="nb">list</span><span class="p">)</span></code>: the first <code class="py"><span class="n">graph</span><span class="p">[</span><span class="n">u</span><span class="p">]</span></code> creates an empty list, so there's no <code class="py">KeyError</code> and no need to check <code class="py"><span class="k">if</span> <span class="n">u</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">graph</span></code> before appending. Space O(V + E).</div>
         <div class="note">Traps: just reading <code class="py"><span class="n">graph</span><span class="p">[</span><span class="n">x</span><span class="p">]</span></code> inserts <code class="py">x</code>, and doing it while looping over <code class="py">graph</code> raises <code class="py">RuntimeError</code>. Isolated nodes never appear as keys, so loop over <code class="py"><span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">)</span></code> when n is known.</div>
+        </details>
+      </section>
+      <section class="full" id="lru-cache">
+        <details class="card"><summary><h2>LRU cache: hash map + doubly linked list</h2></summary>
+        <p>O(1) <code>get</code> and <code>put</code>. The map finds the node; the list keeps recency order (LRU next to <code>head</code>, MRU next to <code>tail</code>). A heap is the wrong tool: O(log n) and stale entries.</p>
+        <div>
+          <div class="snippet"><h3>OrderedDict (say it first)</h3>
+<pre><code class="py"><span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">OrderedDict</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">LRUCache</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">capacity</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cap</span> <span class="o">=</span> <span class="n">capacity</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">od</span> <span class="o">=</span> <span class="n">OrderedDict</span><span class="p">()</span>              <span class="c1"># oldest first, newest last</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">od</span><span class="p">:</span>
+            <span class="k">return</span> <span class="o">-</span><span class="mi">1</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">od</span><span class="o">.</span><span class="n">move_to_end</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>             <span class="c1"># mark as most recent</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">od</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">put</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">od</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">od</span><span class="o">.</span><span class="n">move_to_end</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>         <span class="c1"># existing key: update, no duplicate</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">od</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">od</span><span class="p">)</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">cap</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">od</span><span class="o">.</span><span class="n">popitem</span><span class="p">(</span><span class="n">last</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>      <span class="c1"># evict least recently used</span></code></pre></div>
+          <div class="snippet"><h3>No OrderedDict allowed</h3>
+<pre><code class="py"><span class="k">class</span><span class="w"> </span><span class="nc">Node</span><span class="p">:</span>
+    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"key"</span><span class="p">,</span> <span class="s2">"val"</span><span class="p">,</span> <span class="s2">"prev"</span><span class="p">,</span> <span class="s2">"next"</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">val</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">val</span> <span class="o">=</span> <span class="n">key</span><span class="p">,</span> <span class="n">val</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prev</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">next</span> <span class="o">=</span> <span class="kc">None</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">LRUCache</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">capacity</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cap</span> <span class="o">=</span> <span class="n">capacity</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">map</span> <span class="o">=</span> <span class="p">{}</span>                        <span class="c1"># key -&gt; Node</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">head</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">tail</span> <span class="o">=</span> <span class="n">Node</span><span class="p">(),</span> <span class="n">Node</span><span class="p">()</span>   <span class="c1"># sentinel nodes</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">head</span><span class="o">.</span><span class="n">next</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">tail</span><span class="o">.</span><span class="n">prev</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tail</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">head</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_remove</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">node</span><span class="p">):</span>
+        <span class="n">node</span><span class="o">.</span><span class="n">prev</span><span class="o">.</span><span class="n">next</span><span class="p">,</span> <span class="n">node</span><span class="o">.</span><span class="n">next</span><span class="o">.</span><span class="n">prev</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">next</span><span class="p">,</span> <span class="n">node</span><span class="o">.</span><span class="n">prev</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_append</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">node</span><span class="p">):</span>                 <span class="c1"># insert just before tail (most recent)</span>
+        <span class="n">node</span><span class="o">.</span><span class="n">prev</span><span class="p">,</span> <span class="n">node</span><span class="o">.</span><span class="n">next</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tail</span><span class="o">.</span><span class="n">prev</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">tail</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">tail</span><span class="o">.</span><span class="n">prev</span><span class="o">.</span><span class="n">next</span> <span class="o">=</span> <span class="n">node</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">tail</span><span class="o">.</span><span class="n">prev</span> <span class="o">=</span> <span class="n">node</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">map</span><span class="p">:</span>
+            <span class="k">return</span> <span class="o">-</span><span class="mi">1</span>
+        <span class="n">node</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">map</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_remove</span><span class="p">(</span><span class="n">node</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_append</span><span class="p">(</span><span class="n">node</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">node</span><span class="o">.</span><span class="n">val</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">put</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">map</span><span class="p">:</span>                  <span class="c1"># update in place, never insert twice</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_remove</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">map</span><span class="p">[</span><span class="n">key</span><span class="p">])</span>
+        <span class="n">node</span> <span class="o">=</span> <span class="n">Node</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">map</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">node</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_append</span><span class="p">(</span><span class="n">node</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">map</span><span class="p">)</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">cap</span><span class="p">:</span>
+            <span class="n">lru</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">head</span><span class="o">.</span><span class="n">next</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_remove</span><span class="p">(</span><span class="n">lru</span><span class="p">)</span>
+            <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">map</span><span class="p">[</span><span class="n">lru</span><span class="o">.</span><span class="n">key</span><span class="p">]</span></code></pre></div>
+        </div>
+        <ul>
+          <li><strong>Test these three:</strong> <code>put</code> on an existing key updates the value <em>and</em> recency (no duplicate) · <code>get</code> refreshes recency, so a different key is evicted · capacity 1.</li>
+          <li>Sentinel <code>head</code>/<code>tail</code> nodes remove every empty-list edge case. Store <code>key</code> in the node so eviction can delete it from the map.</li>
+          <li>Follow-up <strong>LFU</strong>: <code>key → (val, freq)</code>, <code>freq → OrderedDict</code> of keys, and track <code>min_freq</code>.</li>
+        </ul>
         </details>
       </section>
       <section class="full">
@@ -463,6 +536,69 @@
         </details>
       </section>
 
+      <section class="full" id="interview-learnings">
+        <details class="card"><summary><h2>Learnings from past interviews</h2></summary>
+
+        <h3>Implement an LRU cache</h3>
+        <p class="note">Coding round after a project deep dive and ML design. Explain, code, test.</p>
+        <p><strong>Top 3 fixes</strong></p>
+        <ol>
+          <li><strong>Pick the structure from the complexity target.</strong> "O(1) get and put" means hash map + doubly linked list (or <code>OrderedDict</code>), not heap + deque.</li>
+          <li><strong>Handle the update path.</strong> <code>put</code> on an existing key must move it, not add a second entry.</li>
+          <li><strong>Test recency, not just eviction.</strong> A <code>get</code> must change which key gets evicted next. See <a href="#lru-cache">LRU cache</a>.</li>
+        </ol>
+        <table>
+          <tr><th>Asked</th><th>Ideal answer</th><th>Cost</th></tr>
+          <tr><td>Implement LRU with capacity</td><td>dict <code>key → node</code> + DLL with sentinels; move to tail on access, evict <code>head.next</code></td><td>O(1)</td></tr>
+          <tr><td>Why not a heap of timestamps?</td><td>Updating recency needs decrease-key (not in <code>heapq</code>), so stale entries pile up and pops cost O(log n)</td><td>O(log n)</td></tr>
+          <tr><td>Can you use the standard library?</td><td><code>OrderedDict.move_to_end(k)</code> and <code>popitem(last=False)</code></td><td>O(1)</td></tr>
+        </table>
+
+        <h3>Math puzzles: max product from digits, circle through three points</h3>
+        <p class="note">Analytics puzzle, then a "write a Python function" geometry question, before a project deep dive.</p>
+        <p><strong>Top 3 fixes</strong></p>
+        <ol>
+          <li><strong>Try a tiny case before answering</strong> (digits 1–4) so the first answer isn't wrong.</li>
+          <li><strong>Turn the logic into code</strong> for any "Python" question, then test one known case.</li>
+          <li><strong>Name the edge case:</strong> collinear points have no circle.</li>
+        </ol>
+        <table>
+          <tr><th>Asked</th><th>Ideal answer</th><th>Cost</th></tr>
+          <tr><td>Use digits 0–9 once each to make two numbers with the largest product</td><td>Go from 9 down to 0 and append each digit to the currently smaller number (equal factors maximise a product): 96420 × 87531</td><td>O(10)</td></tr>
+          <tr><td>Radius of the circle through three points</td><td>Circumradius <code>R = abc / (4·Area)</code>, area from the cross product; reject collinear points</td><td>O(1)</td></tr>
+        </table>
+        <pre><code>import math
+def circumradius(p1, p2, p3):
+    a, b, c = math.dist(p2, p3), math.dist(p1, p3), math.dist(p1, p2)
+    cross = (p2[0]-p1[0])*(p3[1]-p1[1]) - (p2[1]-p1[1])*(p3[0]-p1[0])
+    if abs(cross) &lt; 1e-12:
+        raise ValueError("collinear")
+    return a * b * c / (2 * abs(cross))   # |cross| = 2 * area
+
+circumradius((0, 0), (4, 0), (0, 3))      # 2.5</code></pre>
+
+        <h3>Single element in a sorted array where everything else appears twice</h3>
+        <p class="note">Array problem with O(log n) expected; reached the idea with hints in ~20 min, and the code had off-by-one bugs.</p>
+        <p><strong>Top 3 fixes</strong></p>
+        <ol>
+          <li><strong>Sorted + "better than O(n)" → binary search on an invariant</strong>, not on the values.</li>
+          <li><strong>Invariant:</strong> before the single element pairs start at even indices; after it, at odd ones.</li>
+          <li><strong>Force <code>mid</code> even</strong> so there's one comparison and no edge branches. Use <code>//</code> and <code>hi = len − 1</code>.</li>
+        </ol>
+        <pre><code>def single_non_duplicate(a):
+    lo, hi = 0, len(a) - 1
+    while lo &lt; hi:
+        mid = (lo + hi) // 2
+        mid -= mid % 2                 # start of a pair
+        if a[mid] == a[mid + 1]:
+            lo = mid + 2               # left half is clean
+        else:
+            hi = mid                   # single at mid or left
+    return a[lo]
+
+single_non_duplicate([1, 1, 2, 3, 3, 4, 4])   # 2</code></pre>
+        </details>
+      </section>
     </div>
   </main>
 

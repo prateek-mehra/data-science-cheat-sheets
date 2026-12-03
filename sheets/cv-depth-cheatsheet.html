@@ -45,9 +45,14 @@
       <table>
         <tr><th>Idea</th><th>Key points</th></tr>
         <tr><td>Conv output size</td><td><code>out = ⌊(in + 2p − k) / s⌋ + 1</code>. A 3x3 conv with padding 1 and stride 1 keeps the size.</td></tr>
-        <tr><td>Parameters</td><td><code>k·k·C_in·C_out + C_out</code>. Independent of image size.</td></tr>
+        <tr><td>Padding / stride</td><td><strong>Padding:</strong> a zero border so edge pixels get full kernels and size doesn't shrink ("same" <code>p=(k−1)/2</code>, "valid" none). <strong>Stride:</strong> step size. Larger stride downsamples faster: less compute, bigger receptive field, lost detail.</td></tr>
+        <tr><td>Parameters</td><td><code>k·k·C_in·C_out + C_out</code>. Independent of image size: 3x3, RGB → 10 filters = 280 for any input size.</td></tr>
+        <tr><td>Why not flatten into an MLP?</td><td>Inductive bias. Locality + weight sharing give translation equivariance and far fewer parameters, so less data and less overfitting. An MLP must relearn each pattern at every position and ignores the 2D layout.</td></tr>
         <tr><td>Receptive field</td><td>Grows with depth, stride and dilation. Large objects need a large receptive field; small ones need high-resolution features (why FPN helps).</td></tr>
-        <tr><td>Batch norm</td><td>Normalises activations per batch; faster, stabler training. Uses running statistics at inference, so small or skewed batches hurt.</td></tr>
+        <tr><td>Batch norm</td><td>Normalises activations per batch; faster, stabler training. Uses running statistics at inference, so small or skewed batches hurt. Train: <code>x̂=(x−μ_B)/√(σ²_B+ε)</code>, <code>y=γx̂+β</code>, update running μ, σ². <code>eval()</code>: running stats, so it's deterministic.</td></tr>
+        <tr><td>Vanishing gradients / dying ReLU</td><td>Chain rule: early-layer gradient = product of per-layer derivatives; sigmoid' ≤ 0.25, so it shrinks exponentially. ReLU fixes that but a neuron whose input is always &lt; 0 gets gradient 0 forever (high LR, negative bias). Fixes: Leaky ReLU/GELU, He init, BN, residuals.</td></tr>
+        <tr><td>GPU memory in training</td><td>Weights + gradients + optimizer state (Adam ≈ 2× weights) + <strong>activations</strong> (∝ batch × resolution × depth). Dropout/regularisation ≈ nothing. Levers: AMP, gradient checkpointing, accumulation, freezing.</td></tr>
+        <tr><td>Where dropout goes</td><td><code>Conv → BN → ReLU → Pool → Dropout(0.1–0.25)</code>; prefer <strong>SpatialDropout2D / Dropout2d</strong> (drops whole channels, because neighbouring pixels are correlated). Biggest effect after <code>Flatten</code> and around dense layers (p 0.3–0.5), where most parameters are. Before max-pool it's weak: the max just picks a neighbour.</td></tr>
         <tr><td>Depthwise separable conv</td><td>Depthwise then 1x1 pointwise. About 8–9x fewer operations than a 3x3 conv; the basis of MobileNet.</td></tr>
         <tr><td>Residual connections</td><td>Let gradients flow through very deep networks. See ResNet in the YOLO sheet.</td></tr>
       </table>
@@ -147,6 +152,97 @@
         <li>How did you stop near-duplicate frames from leaking between train and test?</li>
         <li>When would you replace the VLM check with a trained model?</li>
       </ul>
+      </details>
+    </section>
+
+    <section id="interview-learnings">
+      <details class="card"><summary><h2>Learnings from past interviews</h2></summary>
+
+      <h3>CNN fundamentals: parameter count and why not a flattened MLP</h3>
+      <p class="note">Short deep-learning fundamentals round in PyTorch, with a counter-question on the first answer.</p>
+      <p><strong>Top 3 fixes</strong></p>
+      <ol>
+        <li><strong>Conv parameters ignore image size.</strong> <code>(k·k·C_in + 1)·C_out</code>; ask for k, assume 3x3 aloud.</li>
+        <li><strong>"Spatial features" is not enough.</strong> Name the inductive bias: locality + weight sharing → translation equivariance.</li>
+        <li><strong>Answer "an MLP could learn it too" with cost, not theory:</strong> parameters, data needed, overfitting, and the ViT data point.</li>
+      </ol>
+      <table>
+        <tr><th>Asked</th><th>Ideal answer</th></tr>
+        <tr><td>Trainable params: 128x128 RGB in, 10 output channels?</td><td>3x3: <code>(3·3·3 + 1)·10 = 280</code>; 5x5: 760. 128x128 only sets the output size (128x128x10 with padding 1) and compute.</td></tr>
+        <tr><td>Why a CNN, not a flattened image into an MLP?</td><td>Flattening gives 49,152 inputs per unit (10 units ≈ 492k params) and throws away the 2D layout: shuffle the pixels consistently and an MLP doesn't care.</td></tr>
+        <tr><td>A deep enough MLP can detect those features too. So why CNNs?</td><td>It can, but it must learn the same detector separately at every position. Convs share one small filter everywhere (locality + weight sharing), so they're translation-equivariant, need orders of magnitude fewer params and less data, and build an edge → part → object hierarchy. ViTs, with weaker priors, only win with very large data or pre-training.</td></tr>
+        <tr><td>Transformers vs. RNNs?</td><td>RNN: sequential hidden state, no parallelism over time, vanishing gradients on long sequences. Transformer: self-attention over all tokens in parallel, long-range links, O(n²) in length.</td></tr>
+      </table>
+
+      <h3>Live-code a 3-block CNN, then justify dropout and the optimizer</h3>
+      <p class="note">~35 min: resume deep dive (forecasting, CV, clustering), then ~20 min of Colab coding with "why" probes.</p>
+      <p><strong>Top 3 fixes</strong></p>
+      <ol>
+        <li><strong>Write a CNN from memory</strong> in Keras and PyTorch in under 3 minutes. No docs.</li>
+        <li><strong>Dropout: after pooling, and mostly around the dense layers.</strong> Give the reason once; don't flip.</li>
+        <li><strong>"How does X work?" means the mechanism</strong> (equation, knobs), not "we tuned hyperparameters".</li>
+      </ol>
+      <table>
+        <tr><th>Asked</th><th>Ideal answer</th></tr>
+        <tr><td>Dropout before or after pooling?</td><td>After. Before max-pool it's mostly undone (the max picks a neighbour) and costs more compute. Use SpatialDropout2D in conv blocks.</td></tr>
+        <tr><td>Dropout after Flatten?</td><td>Yes, the classic spot: the first dense layer holds most of the weights, so that's where co-adaptation happens.</td></tr>
+        <tr><td>Why Adam? What changes vs. SGD?</td><td>Momentum smooths the direction; the RMSProp term gives <strong>each parameter its own step size</strong>; bias correction fixes early steps. Robust to LR choice. Can generalise worse than SGD+momentum, so use AdamW.</td></tr>
+        <tr><td>How does Prophet work?</td><td><code>y = trend g(t) + seasonality s(t) + holidays h(t) + β·regressors + ε</code>: piecewise trend with changepoints, Fourier seasonality (<code>fourier_order</code>), holidays, regressors known in the future.</td></tr>
+        <tr><td>Stationary?</td><td>Constant mean, variance, autocovariance. ADF/KPSS. Prophet models trend and seasonality, so it doesn't need it; ARIMA does.</td></tr>
+        <tr><td>Why DBSCAN on locations?</td><td>Unknown K, arbitrary shapes, noise for stray pins. <code>metric="haversine"</code> on radians, <code>eps = metres / 6371000</code>. HDBSCAN when density varies.</td></tr>
+      </table>
+      <pre><code>def block(x, f):
+    x = layers.Conv2D(f, 3, padding="same", use_bias=False)(x)
+    x = layers.BatchNormalization()(x)
+    x = layers.ReLU()(x)
+    x = layers.MaxPooling2D()(x)
+    return layers.SpatialDropout2D(0.1)(x)
+
+inp = tf.keras.Input((32, 32, 3))
+x = block(inp, 32); x = block(x, 64); x = block(x, 128)
+x = layers.GlobalAveragePooling2D()(x)
+x = layers.Dropout(0.4)(x)
+out = layers.Dense(10, activation="softmax")(x)
+model = tf.keras.Model(inp, out)
+model.compile("adam", "sparse_categorical_crossentropy", metrics=["accuracy"])</code></pre>
+
+      <h3>DL fundamentals: GPU memory, batch norm modes, dying ReLU, NMS, pre-training</h3>
+      <p class="note">Binary-search coding, then rapid DL questions, then a recommender design. Most answers were half right.</p>
+      <p><strong>Top 3 fixes</strong></p>
+      <ol>
+        <li><strong>Answer the exact question.</strong> "Training vs. inference" needs the mode difference, not general benefits.</li>
+        <li><strong>Know how every model on your resume was pre-trained</strong>, and why you chose it, in two lines.</li>
+        <li><strong>Memory = weights + gradients + optimizer state + activations.</strong> Dropout and regularisation aren't on that list.</li>
+      </ol>
+      <table>
+        <tr><th>Asked</th><th>Ideal answer</th></tr>
+        <tr><td>What uses GPU memory in training? How to profile?</td><td>Weights, grads, Adam's two moments (~2× weights), <strong>activations saved for backward</strong> (∝ batch × resolution × depth, usually the largest). <code>torch.cuda.max_memory_allocated()</code>, <code>torch.profiler(profile_memory=True)</code>. Cut it with AMP, checkpointing, accumulation, 8-bit optimizers, freezing.</td></tr>
+        <tr><td>Batch norm: training vs. inference?</td><td>Train: normalise with <strong>this batch's</strong> μ, σ², then γ·x̂+β, and update running stats. <code>eval()</code>: use the <strong>running</strong> μ, σ², so it's deterministic and works at batch size 1.</td></tr>
+        <tr><td>Why does ReLU die?</td><td>Pre-activation &lt; 0 for every input → output 0, gradient 0 → never updates. Caused by a high LR or a big negative bias. Fix: Leaky ReLU/GELU, lower LR, He init, BN.</td></tr>
+        <tr><td>NMS?</td><td>Sort by score → keep the top box → drop same-class boxes with IoU &gt; ~0.5–0.7 → repeat. Soft-NMS decays scores instead. YOLOv10/DETR avoid NMS with one-to-one matching.</td></tr>
+        <tr><td>How was RoBERTa pre-trained?</td><td>BERT with <strong>MLM only</strong> (no next-sentence prediction), <strong>dynamic masking</strong>, ~10× more data, bigger batches, longer training, byte-level BPE.</td></tr>
+        <tr><td>Imbalanced data?</td><td>Metric first (PR-AUC, per-class recall). Then class weights / focal loss, resampling, minority augmentation, threshold tuning on validation, more minority data.</td></tr>
+      </table>
+
+      <h3>DL fundamentals screen: CNN properties, few-shot, vanishing gradients, generative models</h3>
+      <p class="note">~45 min verbal screen: DL theory, classical ML, MLOps, a probability puzzle. Several confident wrong definitions.</p>
+      <p><strong>Top 3 fixes</strong></p>
+      <ol>
+        <li><strong>Never invent a definition.</strong> Say "I haven't used it; here's my understanding" rather than guessing confidently.</li>
+        <li><strong>"Why does X happen?" means the mechanism.</strong> Vanishing gradients come from the chain rule: a product of many small derivatives.</li>
+        <li><strong>Write code even if you don't remember the syntax.</strong> Pseudo-code or NumPy beats declining.</li>
+      </ol>
+      <table>
+        <tr><th>Asked</th><th>Ideal answer</th></tr>
+        <tr><td>Why CNN, not dense layers?</td><td>Local connectivity + weight sharing give far fewer params and <strong>translation equivariance</strong>; pooling adds some invariance; features stack up as edges → parts → objects. Not just "less overfitting".</td></tr>
+        <tr><td>Padding?</td><td>A zero border so kernels can centre on edge pixels. "Same" (<code>p=(k−1)/2</code>) keeps the size at stride 1; "valid" = none.</td></tr>
+        <tr><td>One-shot vs. few-shot?</td><td>Number of <strong>labelled examples per new class</strong> (1 vs. k), not passes through the network. Done with metric learning (Siamese, prototypical nets); for LLMs, examples in the prompt.</td></tr>
+        <tr><td>Why do gradients vanish?</td><td>The chain rule multiplies one derivative per layer; sigmoid' ≤ 0.25, so it shrinks exponentially with depth. Fix: ReLU family, He/Xavier init, normalisation, residuals; clip for exploding.</td></tr>
+        <tr><td>Autoencoder?</td><td>Encoder → small latent → decoder, trained to reconstruct (no labels). Uses: compression, denoising, <strong>anomaly detection by reconstruction error</strong>. A VAE learns a latent distribution and can generate.</td></tr>
+        <tr><td>GAN?</td><td><strong>Generator vs. discriminator</strong> minimax: G makes fakes from noise, D tells real from fake. Uses: synthetic data for rare classes, image-to-image, super-resolution. Not face verification (that's metric learning).</td></tr>
+        <tr><td>Precision vs. recall?</td><td>Precision = TP/(TP+<strong>FP</strong>); recall = TP/(TP+<strong>FN</strong>).</td></tr>
+        <tr><td>L2 penalty on big weights?</td><td>Squaring makes big weights cost <strong>more</strong>, so L2 shrinks them smoothly. L1's constant pull zeroes small ones (sparsity).</td></tr>
+      </table>
       </details>
     </section>
   </main>

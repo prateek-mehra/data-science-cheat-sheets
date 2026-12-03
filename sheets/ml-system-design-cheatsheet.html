@@ -40,6 +40,18 @@
     <p><a href="../index.html">← Back to cheat sheets</a></p>
     <p class="note">For APIs, databases, scaling and consistency, see <a href="system-design-cheatsheet.html">Backend System Design</a>. Its RAG pipeline card also applies here.</p>
 
+    <section id="resources">
+      <details class="card"><summary><h2>Practice &amp; case studies</h2></summary>
+      <table>
+        <tr><th>Resource</th><th>Use it for</th></tr>
+        <tr><td><a href="https://www.hellointerview.com/learn/ml-system-design/in-a-hurry/introduction" target="_blank" rel="noopener">Hello Interview: ML System Design in a Hurry</a></td><td>The interview framework, core concepts and worked problems, with videos. Start here before a mock.</td></tr>
+        <tr><td><a href="https://www.evidentlyai.com/ml-system-design" target="_blank" rel="noopener">Evidently AI: ML system design case studies</a></td><td>A searchable database of how real companies built ML and LLM systems, filterable by industry and use case (recsys, fraud, search, CV).</td></tr>
+        <tr><td><a href="https://github.com/Engineer1999/A-Curated-List-of-ML-System-Design-Case-Studies" target="_blank" rel="noopener">Curated list of ML system design case studies (GitHub)</a></td><td>Company engineering-blog posts grouped by company and problem. Pull a real example to cite for each design.</td></tr>
+      </table>
+      <p class="note">Routine: learn the framework on Hello Interview, then read two or three real case studies for the problem type (e.g. recommendations, defect detection) and map them onto the framework below.</p>
+      </details>
+    </section>
+
     <section>
       <details class="card" open><summary><h2>The framework (with timings)</h2></summary>
       <table>
@@ -161,6 +173,7 @@
         <tr><td>Re-ranking</td><td>Diversity, freshness, business rules, removing items already bought.</td></tr>
         <tr><td>Cold start</td><td>New books: content embeddings from text and cover. New readers: popular and trending items, onboarding choices.</td></tr>
         <tr><td>Metrics</td><td>Offline recall@k and NDCG@k; online conversion and long-term engagement.</td></tr>
+        <tr><td>Video variant (asked in an interview)</td><td>Labels: implicit feedback, with the ranker predicting <strong>expected watch time</strong> (not clicks, which reward clickbait). Negatives from impressions that weren't watched. Candidate sources: watch-history two-tower, subscriptions, trending. Watch out for feedback loops; add exploration.</td></tr>
       </table>
       <div class="note">I haven't built a recommender. If asked, say so and reason from this outline.</div>
       </details>

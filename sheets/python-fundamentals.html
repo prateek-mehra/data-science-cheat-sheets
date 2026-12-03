@@ -128,6 +128,11 @@
         <li><code>=</code> on <code>b[0]</code> changes what the outer list points to.</li>
         <li><code>.append()</code> on <code>b[0]</code> changes the object that the outer list points to.</li>
       </ul>
+      <h3>List vs array</h3>
+      <ul>
+        <li>A <code>list</code> stores references to objects of any type and grows dynamically.</li>
+        <li><code>array.array</code> and NumPy <code>ndarray</code> store one fixed type contiguously: less memory, and NumPy math is vectorised (<code>arr * 2</code> doubles each value; <code>lst * 2</code> repeats the list).</li>
+      </ul>
       </details>
     </section>
     <section aria-labelledby="deque">
@@ -170,7 +175,11 @@ d.rotate(1)           # deque([3, 0, 1, 2])</code></pre>
     </section>
     <section aria-labelledby="tuple">
       <details class="card"><summary><h2 id="tuple">Tuple</h2></summary>
-      <ul><li>Parentheses alone do not create a tuple; the comma does: <code>(5,)</code>.</li></ul>
+      <ul>
+        <li>Parentheses alone do not create a tuple; the comma does: <code>(5,)</code>.</li>
+        <li>Immutable types: <code>int</code>, <code>float</code>, <code>bool</code>, <code>str</code>, <code>tuple</code>, <code>frozenset</code>, <code>bytes</code>, <code>None</code>. Mutable: <code>list</code>, <code>dict</code>, <code>set</code>, <code>bytearray</code>. "Changing" an immutable value builds a new object.</li>
+        <li>Only hashable values can be dict keys or set members, so a tuple that contains a list cannot.</li>
+      </ul>
       </details>
     </section>
     <section aria-labelledby="dict">
@@ -186,6 +195,7 @@ d.rotate(1)           # deque([3, 0, 1, 2])</code></pre>
       <ul>
         <li>Default argument values are evaluated when the function is created, not when it's called.</li>
         <li>Python closures use late binding: variables are looked up when the function is called, not when it is defined.</li>
+        <li><code>*args</code> collects extra positional arguments into a tuple; <code>**kwargs</code> collects extra keyword arguments into a dict. Order: <code>def f(a, b=2, *args, c, **kwargs)</code>, where <code>c</code> is keyword-only. At a call site, <code>f(*lst, **d)</code> unpacks.</li>
       </ul>
       </details>
     </section>
@@ -230,6 +240,27 @@ Counter.inc(a)                  # 2: what a.inc() really does</code></pre>
         <li><code>@classmethod</code> receives the class as <code>cls</code> instead of an instance.</li>
         <li><code>@staticmethod</code> receives neither; it is a plain function grouped inside the class.</li>
       </ul>
+      </details>
+    </section>
+    <section aria-labelledby="interview-learnings-h" id="interview-learnings">
+      <details class="card"><summary><h2 id="interview-learnings-h">Learnings from past interviews</h2></summary>
+      <h3>Python fundamentals screen: types, arguments, modules</h3>
+      <p class="note">Rapid-fire Python theory after a small dict/tuple coding task, before GenAI questions.</p>
+      <p><strong>Top 3 fixes</strong></p>
+      <ol>
+        <li><strong>Know the immutable list by heart</strong> and tie it to hashing: only immutable (hashable) values can be dict keys.</li>
+        <li><strong>Explain argument passing with one signature:</strong> <code>def f(a, b=2, *args, c, **kwargs)</code>.</li>
+        <li><strong>Contrast containers by storage:</strong> references (list) vs. one contiguous dtype (array, ndarray).</li>
+      </ol>
+      <table>
+        <thead><tr><th>Asked</th><th>Ideal answer</th></tr></thead>
+        <tbody>
+          <tr><td>Immutable data types?</td><td><code>int, float, bool, str, tuple, frozenset, bytes, None</code>. They can't change in place; an "update" creates a new object (its <code>id</code> changes). See <a href="#tuple">Tuple</a>.</td></tr>
+          <tr><td>Array vs. list?</td><td>List: any types, stored as references, dynamic. <code>array</code> / <code>ndarray</code>: one dtype, contiguous, compact, vectorised math. See <a href="#list">List</a>.</td></tr>
+          <tr><td>Arguments vs. keyword arguments?</td><td>Matched by position vs. by name. <code>*args</code> → tuple, <code>**kwargs</code> → dict; parameters after <code>*</code> are keyword-only. See <a href="#functions">Functions</a>.</td></tr>
+          <tr><td>Package vs. module?</td><td>A module is one <code>.py</code> file. A package is a directory of modules (with <code>__init__.py</code>), imported as <code>pkg.mod</code>. What you <code>pip install</code> is a distribution.</td></tr>
+        </tbody>
+      </table>
       </details>
     </section>
   </main>
