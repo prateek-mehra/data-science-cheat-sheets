@@ -139,6 +139,32 @@ def chunk_python(source, path, max_chars=3000):
         </ul>
       </details>
     </section>
+    <section id="ivfflat-probes">
+      <details class="card"><summary><h2>Vector indexes: IVFFlat lists and probes</h2></summary>
+      <p><strong>The problem.</strong> Exact nearest-neighbour search compares the query with every vector: fine for thousands, slow for millions. An approximate (ANN) index trades a little recall for a lot of speed.</p>
+      <p><strong>How IVFFlat works, from first principles.</strong></p>
+      <ol>
+        <li><strong>Build:</strong> run k-means on the vectors to get <code>lists</code> centroids. Each vector goes into the list (bucket) of its nearest centroid. This is an <em>inverted file</em>: centroid → the vectors near it. "Flat" means vectors are stored as-is, not compressed.</li>
+        <li><strong>Query:</strong> compare the query with the centroids only, pick the <code>probes</code> nearest ones, and compare exactly against the vectors in just those lists.</li>
+        <li><strong>The catch:</strong> with <code>probes = 1</code> (pgvector's default) a true neighbour that sits just across a cluster boundary, in the second-nearest list, is never looked at. More probes → higher recall, more vectors scanned, more latency. <code>probes = lists</code> is an exact search.</li>
+      </ol>
+      <table>
+        <tr><th>Knob</th><th>Key points</th></tr>
+        <tr><td><code>lists</code> (build time)</td><td>pgvector suggests rows / 1000 up to 1M rows, √rows above that. Build the index after loading data, since centroids come from the data present.</td></tr>
+        <tr><td><code>probes</code> (query time)</td><td>Start near √lists and tune on a labelled eval set: plot recall@k / Hit@k and p95 latency against probes and take the knee. <code>SET ivfflat.probes = 13;</code></td></tr>
+        <tr><td>Filtering pitfall</td><td>A <code>WHERE</code> filter is applied after the index scan, so with few probes a filtered query can return fewer than k rows. Raise probes, or use iterative index scans in newer pgvector.</td></tr>
+        <tr><td>IVFFlat vs. HNSW</td><td>IVFFlat: faster to build, less memory, needs data before building, recall depends on probes. HNSW: a layered graph, better speed/recall trade-off, slower build and more memory, tuned with <code>ef_search</code>.</td></tr>
+      </table>
+      <pre><code>CREATE INDEX ON chunks USING ivfflat (embedding vector_cosine_ops) WITH (lists = 120);  -- example: ~rows / 1000
+SET ivfflat.probes = 13;
+SELECT id, path FROM chunks ORDER BY embedding &lt;=&gt; :query_vec LIMIT 30;</code></pre>
+      <div class="mine">Used in the codebase RAG assistant on the <a href="project-discussion.html#ecpedia">project discussion page</a>: benchmarked probes 1–100 and moved from 1 to 13; hit rate and precision rose clearly for under 30 ms more per query.</div>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>How did you tune the vector index?</strong> Benchmarked <code>ivfflat.probes</code> against hit rate, precision and latency, and picked the knee (13), explaining the cluster-boundary miss that probes = 1 causes.</li>
+        </ul>
+      </details>
+    </section>
   </main>
   <script>
     (function () {
