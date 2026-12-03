@@ -52,8 +52,32 @@
         <li>Lead with a metric in the Result: precision, recall, latency, cost, or time saved. Every story below has one.</li>
         <li>Expect follow-ups: <em>Why that approach? What did you trade off? What would you do differently? How did you know it worked? Who disagreed?</em></li>
         <li>One story can cover several LPs, but don't use the same story twice in one interview. Have a backup ready for each LP.</li>
-        <li>Lead with the computer vision stories (S1, S2, S8) for the GRAISE in-store role, and with the quality-inspection and order-check stories (S1, S5, S6) for the Print On Demand role.</li>
+        <li>For this screen (Print On Demand Science), lead with the quality-inspection and order-check stories: S13, S5, S6 and S8. The next card has the details.</li>
       </ul>
+      </details>
+    </section>
+
+    <section>
+      <details class="card" open><summary><h2>Target role: Applied Scientist II, Print On Demand Science</h2></summary>
+      <p><a href="https://amazon.jobs/en/jobs/10614072/applied-scientist-ii-print-on-demand-science">Job 10614072</a>, Bengaluru. The team builds science systems for Amazon's Print On Demand books (KDP): manufacturing, fulfillment and print quality, plus reader-behavior analysis and AI tools for independent authors.</p>
+      <table>
+        <tr><th>What the team does</th><th>My closest story, and how to frame it</th></tr>
+        <tr><td>Print quality inspection</td><td>S13 and S5: automated visual audits on 100k+ images a day with 75% less manual effort, and filters tuned for precision. Present it as defect detection on a production line, where a missed defect and a false reject cost different amounts.</td></tr>
+        <tr><td>Fulfillment accuracy</td><td>S6: checking about 90k orders a day against their tickets with 100% precision and recall. Present it as making sure the right item goes into the right order.</td></tr>
+        <tr><td>Manufacturing throughput and cost</td><td>S1 and S2: INT8 CPU inference at 75 ms a frame, $0.00023 per frame for the VLM check, and AWS S3 writes cut from $12 to under $1 a day. Present it as building science systems that hold up under cost and latency limits.</td></tr>
+        <tr><td>Semi-supervised learning on large multimodal data</td><td>S8: VLM-assisted, semi-supervised auto-annotation with human review, which cut development time from weeks to days. S4: multi-label text classification.</td></tr>
+        <tr><td>Generative and discriminative models, NLP</td><td>S2 (VLM), S9 (RAG with Gemini), S4 (benchmarking 15 LLMs and classifiers), S11 (Whisper).</td></tr>
+        <tr><td>Reader behavior, risk detection</td><td>S4 is the closest: classifying customer feedback and routing it to the right team. Don't claim engagement or recommender-system experience.</td></tr>
+      </table>
+      <h3>Principles this team will probe hardest</h3>
+      <ul>
+        <li><strong>Customer Obsession:</strong> customers are both authors and readers. S1 shows how I reason about who a model's errors hurt.</li>
+        <li><strong>Insist on the Highest Standards:</strong> a misprinted book reaches a reader. Use S5's precision-first threshold and S3's test coverage.</li>
+        <li><strong>Dive Deep:</strong> manufacturing defects hide in the long tail. Use S1's broken RTSP streams.</li>
+        <li><strong>Are Right, A Lot:</strong> use S10. Checking label agreement before modelling matters for print defects too, since "acceptable quality" can be subjective, just like "burnt".</li>
+        <li><strong>Frugality and Invent and Simplify:</strong> use S6 (markers, not a model) and S1 (CPU edge inference).</li>
+      </ul>
+      <div class="gap">Be ready for gaps from your JD notes. You have no PhD or publications, no recommender or operations-research optimization work, and no print or book-domain experience. Answer plainly: "I haven't done X. The closest thing I've done is Y, and here's how I'd approach X." Don't stretch the restaurant work into claims about print.</div>
       </details>
     </section>
 
