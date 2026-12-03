@@ -194,6 +194,134 @@
       </details>
     </section>
 
+    <section id="ecpedia">
+      <details class="card"><summary><h2>ECPedia: Slack RAG assistant over the codebase</h2>
+        <div class="meta">123k code chunks · 16 repos · Jina code embeddings + pgvector + BM25 · Gemini · 0.90 Hit@10 · 0.78 MRR · 20 engineers · 26 channels · 2.0 s median · ~USD 0.001/question</div></summary>
+        <div class="pitch"><b>Pitch</b>
+          Engineers kept asking each other "where is X handled?" across 16 repos. I built ECPedia, a Slack bot that answers with code-grounded responses. 123k code chunks are embedded with Jina code embeddings in pgvector, combined with BM25 keyword search, and Gemini generates the answer with citations. Retrieval hits 0.90 Hit@10 and 0.78 MRR. It serves 20 engineers across 26 channels at a 2.0 s median and about USD 0.001 per question, with secret redaction and prompt-injection guards.
+        </div>
+
+        <h3>Retrieval</h3>
+        <details class="qa"><summary>How did you chunk code?</summary><div class="a">
+          <p><span class="gap" data-n="">Fill in: chunk by function/class (AST or tree-sitter) or fixed tokens with overlap? Do you prepend file path and symbol names to each chunk?</span></p>
+          <p class="tip">Syntax-aware chunking plus the file path in the chunk text is the strong answer, if it's true.</p>
+        </div></details>
+        <details class="qa"><summary>Why hybrid search (embeddings + BM25)?</summary><div class="a">
+          <p>Code questions mix intent ("where do we retry failed payments") with exact identifiers (<code>retry_payment_v2</code>, env var names). Dense embeddings capture intent; BM25 nails exact tokens that embeddings blur. Combining them lifts recall on both kinds of query.</p>
+          <p><span class="gap" data-n="">Confirm: how results are fused (reciprocal rank fusion? weighted scores?) and whether there's a reranker.</span></p>
+        </div></details>
+        <details class="qa"><summary>Why Jina code embeddings? (asked twice in interviews)</summary><div class="a">
+          <p>Never answer "I didn't pick it". Own the reason: it's trained on code and natural language together (so a question in English lands near the function that does it), has a long context (8k tokens, so whole functions fit), and the open weights could be self-hosted, so code never left our infra. It was already the org's embedding in pgvector, so reusing it kept one index. Then say how you'd validate or replace it: compare Hit@10 / MRR on the eval set against 1–2 alternatives (a general text embedding, a newer code model).</p>
+        </div></details>
+        <details class="qa"><summary>Why pgvector instead of Pinecone / Weaviate / FAISS?</summary><div class="a">
+          <p>123k vectors is small. Postgres was already in the stack, pgvector gives ANN indexes (HNSW / IVFFlat), and keeping vectors next to metadata (repo, path, commit) allows filtering and BM25 / full-text in one database. No new service to run.</p>
+        </div></details>
+        <details class="qa"><summary>Explain Hit@10 and MRR.</summary><div class="a">
+          <p><strong>Hit@10</strong>: share of questions where a correct chunk appears in the top 10 retrieved. 0.90 means the generator has the right context 90% of the time. <strong>MRR</strong>: mean of 1/rank of the first correct chunk. 0.78 means the right chunk is usually ranked first or second.</p>
+        </div></details>
+        <details class="qa"><summary>How big was the evaluation set?</summary><div class="a">
+          <p><span class="gap" data-n="">Resolve: the sources disagree (130 vs 10 questions). Don't quote a size until you confirm. If it's 10, call the metrics "early" and say how you'd build a bigger set (mine Slack questions engineers already asked and resolved).</span></p>
+        </div></details>
+        <details class="qa"><summary>How do you keep the index fresh as code changes?</summary><div class="a">
+          <p><span class="gap" data-n="">Fill in: re-index schedule (Airflow DAG? on merge to main?), incremental vs full rebuild.</span></p>
+        </div></details>
+
+        <h3>Generation &amp; safety</h3>
+        <details class="qa"><summary>Why Gemini?</summary><div class="a">
+          <p><span class="gap" data-n="">Fill in: which Gemini model, and the reason (cost per question, long context, latency, company GCP credits?).</span></p>
+        </div></details>
+        <details class="qa"><summary>How do you reduce hallucination?</summary><div class="a">
+          <p>Answer only from retrieved chunks, cite file paths so engineers can verify, and say "I couldn't find this" when retrieval confidence is low.</p>
+          <p><span class="gap" data-n="">Confirm which of these are implemented, and whether you measured answer quality (not just retrieval).</span></p>
+        </div></details>
+        <details class="qa"><summary>What do secret redaction and the prompt-injection guards do?</summary><div class="a">
+          <p>Secret redaction: scan chunks at index time (and answers at output time) for keys, tokens and connection strings with pattern matching, and mask them, so the bot can't leak credentials committed to a repo. Prompt injection: retrieved code and user messages are treated as data and fenced off from system instructions, and instructions found in retrieved text are ignored.</p>
+          <p><span class="gap" data-n="">Confirm exact mechanisms (regex lists? a library like detect-secrets? an LLM classifier?).</span></p>
+        </div></details>
+        <details class="qa"><summary>How do you know engineers find it useful?</summary><div class="a">
+          <p>Adoption: 20 engineers in 26 channels.</p>
+          <p><span class="gap" data-n="">Fill in: questions per week, thumbs-up/down feedback, or a time-saved anecdote.</span></p>
+        </div></details>
+        <details class="qa"><summary>What would you add next?</summary><div class="a">
+          <p>A cross-encoder reranker, a larger eval set mined from real Slack questions, multi-hop retrieval (follow imports and call graphs), and answer-level evaluation (faithfulness, LLM-as-judge with human spot checks).</p>
+        </div></details>
+      </details>
+    </section>
+
+    <section id="whisper">
+      <details class="card"><summary><h2>Whisper ASR for call analytics</h2>
+        <div class="meta">Whisper large-v3 on AWS g4dn GPU · order-ID extraction 98% P / 96.1% R on 147 calls · 10–13× faster than CPU</div></summary>
+        <div class="pitch"><b>Pitch</b>
+          Support calls had to be linked to orders by hand. I deployed Whisper large-v3 on an AWS g4dn GPU instance to transcribe calls and extract the order ID, with 98% precision and 96.1% recall on 147 calls, running 10–13× faster than on CPU.
+        </div>
+        <details class="qa"><summary>How do you extract the order ID from the transcript?</summary><div class="a">
+          <p><span class="gap" data-n="">Fill in: regex over normalised digits, an LLM extraction step, or matching against the customer's recent orders?</span></p>
+          <p class="tip">Spoken numbers are tricky ("double five", "one-two", Hindi/English mixing). Mention how you normalised them.</p>
+        </div></details>
+        <details class="qa"><summary>Why large-v3 and not a smaller or faster variant?</summary><div class="a">
+          <p>Indian-English and code-mixed speech over phone-quality audio is hard; large-v3 was the most accurate on digits. The GPU made it fast enough.</p>
+          <p><span class="gap" data-n="">Confirm: did you compare medium / distil-whisper / faster-whisper (CTranslate2)? Did you use faster-whisper for the speed-up?</span></p>
+        </div></details>
+        <details class="qa"><summary>147 calls is a small eval set. How confident are you?</summary><div class="a">
+          <p>It was enough to decide go/no-go, not to claim a precise number. With 147 calls a 95% confidence interval is several points wide, so I'd present it as "about 96–98%" and keep evaluating on production samples.</p>
+        </div></details>
+        <details class="qa"><summary>Is it in production? What does it cost?</summary><div class="a">
+          <p><span class="gap" data-n="">Fill in: production status, daily call volume, and g4dn cost (always-on vs batch/spot).</span></p>
+        </div></details>
+      </details>
+    </section>
+
+    <section id="feedback-llm">
+      <details class="card"><summary><h2>Customer-feedback classification (LLM benchmark)</h2>
+        <div class="meta">15 open-source + commercial models benchmarked · multi-label · 25k items · 100% P / 80% R · +30% recall over baseline · 810 ms avg · USD 0.44 per 10k texts</div></summary>
+        <div class="pitch"><b>Pitch</b>
+          Customer feedback needed tagging into multiple issue categories so ops could act on it. I benchmarked 15 open-source and commercial models on a multi-label task and picked one that reaches 100% precision and 80% recall, 30 points more recall than the old baseline. It runs at 810 ms average latency and costs USD 0.44 per 10k texts, over 25k items.
+        </div>
+        <details class="qa"><summary>Which model won and why?</summary><div class="a">
+          <p><span class="gap" data-n="">Fill in: the winning model and the runner-ups, and the deciding factor (cost? precision? latency?).</span></p>
+        </div></details>
+        <details class="qa"><summary>What was the baseline?</summary><div class="a">
+          <p><span class="gap" data-n="">Fill in: keyword rules? an older classifier? Also confirm whether "30% recall gain" is percentage points or relative.</span></p>
+        </div></details>
+        <details class="qa"><summary>How did you build the benchmark fairly?</summary><div class="a">
+          <p>Same prompt template and label definitions for every model, a fixed hand-labelled eval set, structured JSON output with an allowed label list, temperature 0, and measured precision, recall, latency and cost per 10k texts together, so the choice is a trade-off, not just accuracy.</p>
+          <p><span class="gap" data-n="">Confirm: eval set size, number of labels, and whether "25k items" is the eval set or production volume.</span></p>
+        </div></details>
+        <details class="qa"><summary>How do you compute precision and recall for multi-label?</summary><div class="a">
+          <p>Per label, then micro-average (pool all label decisions, so frequent labels dominate) or macro-average (mean over labels, so rare labels count equally). Quote which one you used, and mention per-label recall for the rare but important categories, such as food safety.</p>
+          <p><span class="gap" data-n="">Confirm: micro or macro.</span></p>
+        </div></details>
+        <details class="qa"><summary>Why not fine-tune a BERT-style classifier?</summary><div class="a">
+          <p>Labels changed as ops added categories, and an LLM handles a new label with a prompt edit, while a classifier needs relabelling and retraining. At USD 0.44 per 10k texts, cost wasn't a reason to switch. If volume grew a lot, distilling the LLM labels into a small fine-tuned model would be the next step.</p>
+        </div></details>
+        <details class="qa"><summary>How do you handle hallucinated labels or bad JSON?</summary><div class="a">
+          <p>Constrain the output to a fixed label set (JSON schema / structured outputs), validate, drop unknown labels, and retry on parse failure.</p>
+        </div></details>
+      </details>
+    </section>
+
+    <section id="claude-agents">
+      <details class="card"><summary><h2>Claude Code agents with custom Skills</h2>
+        <div class="meta">Airflow failure RCA · end-to-end ML workflows: auto-annotation, YOLO/VLM training, evaluation, deployment</div></summary>
+        <div class="pitch"><b>Pitch</b>
+          I packaged our runbooks as Claude Code Skills so an agent can do the repetitive engineering work. One Skill does root-cause analysis on failed Airflow DAG runs; others drive the ML workflow end to end: auto-annotation, YOLO or VLM training, evaluation and deployment.
+        </div>
+        <details class="qa"><summary>What is a Skill, and why not just a long prompt?</summary><div class="a">
+          <p>A Skill is a packaged folder of instructions (plus scripts and reference files) that the agent loads only when the task matches. It keeps context small, makes procedures versioned and reviewable like code, and lets scripts do the deterministic parts while the model handles judgement.</p>
+        </div></details>
+        <details class="qa"><summary>Walk me through the Airflow RCA flow.</summary><div class="a">
+          <p><span class="gap" data-n="">Fill in: trigger (on failure callback? on request?), what the agent reads (task logs, DAG code, recent commits, upstream table freshness), and output (Slack summary? suggested fix?).</span></p>
+        </div></details>
+        <details class="qa"><summary>How do you keep an agent safe around production?</summary><div class="a">
+          <p>Read-only credentials for diagnosis, human approval before any deploy or destructive action, deterministic scripts for risky steps, and logs of every action.</p>
+          <p><span class="gap" data-n="">Confirm your actual guardrails.</span></p>
+        </div></details>
+        <details class="qa"><summary>How much time does it save?</summary><div class="a">
+          <p><span class="gap" data-n="">Fill in a concrete number or example (e.g. RCA time per incident, time to train a new detector).</span></p>
+        </div></details>
+      </details>
+    </section>
+
     <section id="scale-ocr">
       <details class="card"><summary><h2>Scale reading (OCR on weighing-scale photos)</h2>
         <div class="meta">17k photos/day · YOLO rotation correction + display detection · deep-text-recognition OCR, PaddleOCR fallback · 95% valid 4-digit readings · 66% auto-approved · 0.99 s p99</div></summary>
@@ -430,134 +558,6 @@
         </div></details>
         <details class="qa"><summary>How would you take it to production?</summary><div class="a">
           <p>Run it only on orders where it matters (veg orders), use VLM verdicts to label data for a small YOLO classifier to cut cost, and route uncertain cases to human review.</p>
-        </div></details>
-      </details>
-    </section>
-
-    <section id="feedback-llm">
-      <details class="card"><summary><h2>Customer-feedback classification (LLM benchmark)</h2>
-        <div class="meta">15 open-source + commercial models benchmarked · multi-label · 25k items · 100% P / 80% R · +30% recall over baseline · 810 ms avg · USD 0.44 per 10k texts</div></summary>
-        <div class="pitch"><b>Pitch</b>
-          Customer feedback needed tagging into multiple issue categories so ops could act on it. I benchmarked 15 open-source and commercial models on a multi-label task and picked one that reaches 100% precision and 80% recall, 30 points more recall than the old baseline. It runs at 810 ms average latency and costs USD 0.44 per 10k texts, over 25k items.
-        </div>
-        <details class="qa"><summary>Which model won and why?</summary><div class="a">
-          <p><span class="gap" data-n="">Fill in: the winning model and the runner-ups, and the deciding factor (cost? precision? latency?).</span></p>
-        </div></details>
-        <details class="qa"><summary>What was the baseline?</summary><div class="a">
-          <p><span class="gap" data-n="">Fill in: keyword rules? an older classifier? Also confirm whether "30% recall gain" is percentage points or relative.</span></p>
-        </div></details>
-        <details class="qa"><summary>How did you build the benchmark fairly?</summary><div class="a">
-          <p>Same prompt template and label definitions for every model, a fixed hand-labelled eval set, structured JSON output with an allowed label list, temperature 0, and measured precision, recall, latency and cost per 10k texts together, so the choice is a trade-off, not just accuracy.</p>
-          <p><span class="gap" data-n="">Confirm: eval set size, number of labels, and whether "25k items" is the eval set or production volume.</span></p>
-        </div></details>
-        <details class="qa"><summary>How do you compute precision and recall for multi-label?</summary><div class="a">
-          <p>Per label, then micro-average (pool all label decisions, so frequent labels dominate) or macro-average (mean over labels, so rare labels count equally). Quote which one you used, and mention per-label recall for the rare but important categories, such as food safety.</p>
-          <p><span class="gap" data-n="">Confirm: micro or macro.</span></p>
-        </div></details>
-        <details class="qa"><summary>Why not fine-tune a BERT-style classifier?</summary><div class="a">
-          <p>Labels changed as ops added categories, and an LLM handles a new label with a prompt edit, while a classifier needs relabelling and retraining. At USD 0.44 per 10k texts, cost wasn't a reason to switch. If volume grew a lot, distilling the LLM labels into a small fine-tuned model would be the next step.</p>
-        </div></details>
-        <details class="qa"><summary>How do you handle hallucinated labels or bad JSON?</summary><div class="a">
-          <p>Constrain the output to a fixed label set (JSON schema / structured outputs), validate, drop unknown labels, and retry on parse failure.</p>
-        </div></details>
-      </details>
-    </section>
-
-    <section id="whisper">
-      <details class="card"><summary><h2>Whisper ASR for call analytics</h2>
-        <div class="meta">Whisper large-v3 on AWS g4dn GPU · order-ID extraction 98% P / 96.1% R on 147 calls · 10–13× faster than CPU</div></summary>
-        <div class="pitch"><b>Pitch</b>
-          Support calls had to be linked to orders by hand. I deployed Whisper large-v3 on an AWS g4dn GPU instance to transcribe calls and extract the order ID, with 98% precision and 96.1% recall on 147 calls, running 10–13× faster than on CPU.
-        </div>
-        <details class="qa"><summary>How do you extract the order ID from the transcript?</summary><div class="a">
-          <p><span class="gap" data-n="">Fill in: regex over normalised digits, an LLM extraction step, or matching against the customer's recent orders?</span></p>
-          <p class="tip">Spoken numbers are tricky ("double five", "one-two", Hindi/English mixing). Mention how you normalised them.</p>
-        </div></details>
-        <details class="qa"><summary>Why large-v3 and not a smaller or faster variant?</summary><div class="a">
-          <p>Indian-English and code-mixed speech over phone-quality audio is hard; large-v3 was the most accurate on digits. The GPU made it fast enough.</p>
-          <p><span class="gap" data-n="">Confirm: did you compare medium / distil-whisper / faster-whisper (CTranslate2)? Did you use faster-whisper for the speed-up?</span></p>
-        </div></details>
-        <details class="qa"><summary>147 calls is a small eval set. How confident are you?</summary><div class="a">
-          <p>It was enough to decide go/no-go, not to claim a precise number. With 147 calls a 95% confidence interval is several points wide, so I'd present it as "about 96–98%" and keep evaluating on production samples.</p>
-        </div></details>
-        <details class="qa"><summary>Is it in production? What does it cost?</summary><div class="a">
-          <p><span class="gap" data-n="">Fill in: production status, daily call volume, and g4dn cost (always-on vs batch/spot).</span></p>
-        </div></details>
-      </details>
-    </section>
-
-    <section id="ecpedia">
-      <details class="card"><summary><h2>ECPedia: Slack RAG assistant over the codebase</h2>
-        <div class="meta">123k code chunks · 16 repos · Jina code embeddings + pgvector + BM25 · Gemini · 0.90 Hit@10 · 0.78 MRR · 20 engineers · 26 channels · 2.0 s median · ~USD 0.001/question</div></summary>
-        <div class="pitch"><b>Pitch</b>
-          Engineers kept asking each other "where is X handled?" across 16 repos. I built ECPedia, a Slack bot that answers with code-grounded responses. 123k code chunks are embedded with Jina code embeddings in pgvector, combined with BM25 keyword search, and Gemini generates the answer with citations. Retrieval hits 0.90 Hit@10 and 0.78 MRR. It serves 20 engineers across 26 channels at a 2.0 s median and about USD 0.001 per question, with secret redaction and prompt-injection guards.
-        </div>
-
-        <h3>Retrieval</h3>
-        <details class="qa"><summary>How did you chunk code?</summary><div class="a">
-          <p><span class="gap" data-n="">Fill in: chunk by function/class (AST or tree-sitter) or fixed tokens with overlap? Do you prepend file path and symbol names to each chunk?</span></p>
-          <p class="tip">Syntax-aware chunking plus the file path in the chunk text is the strong answer, if it's true.</p>
-        </div></details>
-        <details class="qa"><summary>Why hybrid search (embeddings + BM25)?</summary><div class="a">
-          <p>Code questions mix intent ("where do we retry failed payments") with exact identifiers (<code>retry_payment_v2</code>, env var names). Dense embeddings capture intent; BM25 nails exact tokens that embeddings blur. Combining them lifts recall on both kinds of query.</p>
-          <p><span class="gap" data-n="">Confirm: how results are fused (reciprocal rank fusion? weighted scores?) and whether there's a reranker.</span></p>
-        </div></details>
-        <details class="qa"><summary>Why Jina code embeddings? (asked twice in interviews)</summary><div class="a">
-          <p>Never answer "I didn't pick it". Own the reason: it's trained on code and natural language together (so a question in English lands near the function that does it), has a long context (8k tokens, so whole functions fit), and the open weights could be self-hosted, so code never left our infra. It was already the org's embedding in pgvector, so reusing it kept one index. Then say how you'd validate or replace it: compare Hit@10 / MRR on the eval set against 1–2 alternatives (a general text embedding, a newer code model).</p>
-        </div></details>
-        <details class="qa"><summary>Why pgvector instead of Pinecone / Weaviate / FAISS?</summary><div class="a">
-          <p>123k vectors is small. Postgres was already in the stack, pgvector gives ANN indexes (HNSW / IVFFlat), and keeping vectors next to metadata (repo, path, commit) allows filtering and BM25 / full-text in one database. No new service to run.</p>
-        </div></details>
-        <details class="qa"><summary>Explain Hit@10 and MRR.</summary><div class="a">
-          <p><strong>Hit@10</strong>: share of questions where a correct chunk appears in the top 10 retrieved. 0.90 means the generator has the right context 90% of the time. <strong>MRR</strong>: mean of 1/rank of the first correct chunk. 0.78 means the right chunk is usually ranked first or second.</p>
-        </div></details>
-        <details class="qa"><summary>How big was the evaluation set?</summary><div class="a">
-          <p><span class="gap" data-n="">Resolve: the sources disagree (130 vs 10 questions). Don't quote a size until you confirm. If it's 10, call the metrics "early" and say how you'd build a bigger set (mine Slack questions engineers already asked and resolved).</span></p>
-        </div></details>
-        <details class="qa"><summary>How do you keep the index fresh as code changes?</summary><div class="a">
-          <p><span class="gap" data-n="">Fill in: re-index schedule (Airflow DAG? on merge to main?), incremental vs full rebuild.</span></p>
-        </div></details>
-
-        <h3>Generation &amp; safety</h3>
-        <details class="qa"><summary>Why Gemini?</summary><div class="a">
-          <p><span class="gap" data-n="">Fill in: which Gemini model, and the reason (cost per question, long context, latency, company GCP credits?).</span></p>
-        </div></details>
-        <details class="qa"><summary>How do you reduce hallucination?</summary><div class="a">
-          <p>Answer only from retrieved chunks, cite file paths so engineers can verify, and say "I couldn't find this" when retrieval confidence is low.</p>
-          <p><span class="gap" data-n="">Confirm which of these are implemented, and whether you measured answer quality (not just retrieval).</span></p>
-        </div></details>
-        <details class="qa"><summary>What do secret redaction and the prompt-injection guards do?</summary><div class="a">
-          <p>Secret redaction: scan chunks at index time (and answers at output time) for keys, tokens and connection strings with pattern matching, and mask them, so the bot can't leak credentials committed to a repo. Prompt injection: retrieved code and user messages are treated as data and fenced off from system instructions, and instructions found in retrieved text are ignored.</p>
-          <p><span class="gap" data-n="">Confirm exact mechanisms (regex lists? a library like detect-secrets? an LLM classifier?).</span></p>
-        </div></details>
-        <details class="qa"><summary>How do you know engineers find it useful?</summary><div class="a">
-          <p>Adoption: 20 engineers in 26 channels.</p>
-          <p><span class="gap" data-n="">Fill in: questions per week, thumbs-up/down feedback, or a time-saved anecdote.</span></p>
-        </div></details>
-        <details class="qa"><summary>What would you add next?</summary><div class="a">
-          <p>A cross-encoder reranker, a larger eval set mined from real Slack questions, multi-hop retrieval (follow imports and call graphs), and answer-level evaluation (faithfulness, LLM-as-judge with human spot checks).</p>
-        </div></details>
-      </details>
-    </section>
-
-    <section id="claude-agents">
-      <details class="card"><summary><h2>Claude Code agents with custom Skills</h2>
-        <div class="meta">Airflow failure RCA · end-to-end ML workflows: auto-annotation, YOLO/VLM training, evaluation, deployment</div></summary>
-        <div class="pitch"><b>Pitch</b>
-          I packaged our runbooks as Claude Code Skills so an agent can do the repetitive engineering work. One Skill does root-cause analysis on failed Airflow DAG runs; others drive the ML workflow end to end: auto-annotation, YOLO or VLM training, evaluation and deployment.
-        </div>
-        <details class="qa"><summary>What is a Skill, and why not just a long prompt?</summary><div class="a">
-          <p>A Skill is a packaged folder of instructions (plus scripts and reference files) that the agent loads only when the task matches. It keeps context small, makes procedures versioned and reviewable like code, and lets scripts do the deterministic parts while the model handles judgement.</p>
-        </div></details>
-        <details class="qa"><summary>Walk me through the Airflow RCA flow.</summary><div class="a">
-          <p><span class="gap" data-n="">Fill in: trigger (on failure callback? on request?), what the agent reads (task logs, DAG code, recent commits, upstream table freshness), and output (Slack summary? suggested fix?).</span></p>
-        </div></details>
-        <details class="qa"><summary>How do you keep an agent safe around production?</summary><div class="a">
-          <p>Read-only credentials for diagnosis, human approval before any deploy or destructive action, deterministic scripts for risky steps, and logs of every action.</p>
-          <p><span class="gap" data-n="">Confirm your actual guardrails.</span></p>
-        </div></details>
-        <details class="qa"><summary>How much time does it save?</summary><div class="a">
-          <p><span class="gap" data-n="">Fill in a concrete number or example (e.g. RCA time per incident, time to train a new detector).</span></p>
         </div></details>
       </details>
     </section>
