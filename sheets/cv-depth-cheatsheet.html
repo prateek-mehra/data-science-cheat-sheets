@@ -57,7 +57,64 @@
       <details class="card" open><summary><h2>CNN basics</h2></summary>
       <table>
         <tr><th>Idea</th><th>Key points</th></tr>
-        <tr><td>Conv output size</td><td>\(\text{out} = \left\lfloor \dfrac{\text{in} + 2p - k}{s} \right\rfloor + 1\). A 3x3 conv with padding 1 and stride 1 keeps the size.<div class="legend"><strong>Where:</strong> \(\text{in}\) = input height or width (pixels), \(\text{out}\) = output height or width, \(k\) = kernel (filter) size, \(p\) = padding (zero pixels added on each side), \(s\) = stride (step between filter positions), \(\lfloor\cdot\rfloor\) = round down.</div></td></tr>
+        <tr><td>Conv output size</td><td>\(\text{out} = \left\lfloor \dfrac{\text{in} + 2p - k}{s} \right\rfloor + 1\). A 3x3 conv with padding 1 and stride 1 keeps the size.<div class="legend"><strong>Where:</strong> \(\text{in}\) = input height or width (pixels), \(\text{out}\) = output height or width, \(k\) = kernel (filter) size, \(p\) = padding (zero pixels added on each side), \(s\) = stride (step between filter positions), \(\lfloor\cdot\rfloor\) = round down.</div>
+          <details class="fig"><summary>Diagram: how the output size formula counts kernel positions</summary>
+          <figure class="cnn-fig">
+            <svg viewBox="0 0 680 330" role="img" aria-labelledby="cnnf3t">
+            <title id="cnnf3t">One row of a 9-pixel input with padding 1, a 3-wide kernel and stride 3: the kernel fits at 3 positions, giving 3 output cells; the last pixel and the right padding are never covered.</title>
+            <text class="th" x="54" y="22">Padded row: in + 2p = 9 + 2 = 11 cells</text>
+            <rect x="56" y="36" width="48" height="48" rx="4" fill="#f5f7f9" stroke="#9aa5ae" stroke-width="0.8" stroke-dasharray="3 2"/>
+            <text class="th" x="80" y="60" text-anchor="middle" dominant-baseline="central" style="fill:#8a959e">0</text>
+            <rect x="108" y="36" width="48" height="48" rx="4" fill="#9FE1CB" stroke="#0F6E56" stroke-width="0.8"/>
+            <text class="th" x="132" y="60" text-anchor="middle" dominant-baseline="central" style="fill:#085041">x1</text>
+            <rect x="160" y="36" width="48" height="48" rx="4" fill="#9FE1CB" stroke="#0F6E56" stroke-width="0.8"/>
+            <text class="th" x="184" y="60" text-anchor="middle" dominant-baseline="central" style="fill:#085041">x2</text>
+            <rect x="212" y="36" width="48" height="48" rx="4" fill="#9FE1CB" stroke="#0F6E56" stroke-width="0.8"/>
+            <text class="th" x="236" y="60" text-anchor="middle" dominant-baseline="central" style="fill:#085041">x3</text>
+            <rect x="264" y="36" width="48" height="48" rx="4" fill="#9FE1CB" stroke="#0F6E56" stroke-width="0.8"/>
+            <text class="th" x="288" y="60" text-anchor="middle" dominant-baseline="central" style="fill:#085041">x4</text>
+            <rect x="316" y="36" width="48" height="48" rx="4" fill="#9FE1CB" stroke="#0F6E56" stroke-width="0.8"/>
+            <text class="th" x="340" y="60" text-anchor="middle" dominant-baseline="central" style="fill:#085041">x5</text>
+            <rect x="368" y="36" width="48" height="48" rx="4" fill="#9FE1CB" stroke="#0F6E56" stroke-width="0.8"/>
+            <text class="th" x="392" y="60" text-anchor="middle" dominant-baseline="central" style="fill:#085041">x6</text>
+            <rect x="420" y="36" width="48" height="48" rx="4" fill="#9FE1CB" stroke="#0F6E56" stroke-width="0.8"/>
+            <text class="th" x="444" y="60" text-anchor="middle" dominant-baseline="central" style="fill:#085041">x7</text>
+            <rect x="472" y="36" width="48" height="48" rx="4" fill="#9FE1CB" stroke="#0F6E56" stroke-width="0.8"/>
+            <text class="th" x="496" y="60" text-anchor="middle" dominant-baseline="central" style="fill:#085041">x8</text>
+            <rect x="524" y="36" width="48" height="48" rx="4" fill="#F5C4B3" stroke="#993C1D" stroke-width="0.8"/>
+            <text class="th" x="548" y="60" text-anchor="middle" dominant-baseline="central" style="fill:#712B13">x9</text>
+            <rect x="576" y="36" width="48" height="48" rx="4" fill="#F5C4B3" stroke="#993C1D" stroke-width="0.8" stroke-dasharray="3 2"/>
+            <text class="th" x="600" y="60" text-anchor="middle" dominant-baseline="central" style="fill:#712B13">0</text>
+            <rect x="57" y="100" width="150" height="22" rx="4" fill="#FAC775" stroke="#854F0B" stroke-width="0.8"/>
+            <text class="ts" x="132" y="111" text-anchor="middle" dominant-baseline="central" style="fill:#633806">position 1</text>
+            <rect x="213" y="130" width="150" height="22" rx="4" fill="#FAC775" stroke="#854F0B" stroke-width="0.8"/>
+            <text class="ts" x="288" y="141" text-anchor="middle" dominant-baseline="central" style="fill:#633806">position 2</text>
+            <rect x="369" y="160" width="150" height="22" rx="4" fill="#FAC775" stroke="#854F0B" stroke-width="0.8"/>
+            <text class="ts" x="444" y="171" text-anchor="middle" dominant-baseline="central" style="fill:#633806">position 3</text>
+            <text class="ts" x="340" y="204" text-anchor="middle">Output: one cell per kernel position</text>
+            <rect x="264" y="214" width="48" height="48" rx="4" fill="#CECBF6" stroke="#534AB7" stroke-width="0.8"/>
+            <text class="th" x="288" y="238" text-anchor="middle" dominant-baseline="central" style="fill:#3C3489">1</text>
+            <rect x="316" y="214" width="48" height="48" rx="4" fill="#CECBF6" stroke="#534AB7" stroke-width="0.8"/>
+            <text class="th" x="340" y="238" text-anchor="middle" dominant-baseline="central" style="fill:#3C3489">2</text>
+            <rect x="368" y="214" width="48" height="48" rx="4" fill="#CECBF6" stroke="#534AB7" stroke-width="0.8"/>
+            <text class="th" x="392" y="238" text-anchor="middle" dominant-baseline="central" style="fill:#3C3489">3</text>
+            <text class="th" x="340" y="288" text-anchor="middle">out = ⌊(9 + 2·1 − 3) / 3⌋ + 1 = ⌊8/3⌋ + 1 = 2 + 1 = 3</text>
+            <rect x="60" y="308" width="12" height="12" rx="2" fill="#f5f7f9" stroke="#9aa5ae" stroke-width="0.5"/><text class="ts" x="78" y="314" dominant-baseline="central">padding (zero)</text>
+            <rect x="180" y="308" width="12" height="12" rx="2" fill="#9FE1CB" stroke="#0F6E56" stroke-width="0.5"/><text class="ts" x="198" y="314" dominant-baseline="central">input pixel</text>
+            <rect x="290" y="308" width="12" height="12" rx="2" fill="#FAC775" stroke="#854F0B" stroke-width="0.5"/><text class="ts" x="308" y="314" dominant-baseline="central">kernel position</text>
+            <rect x="420" y="308" width="12" height="12" rx="2" fill="#F5C4B3" stroke="#993C1D" stroke-width="0.5"/><text class="ts" x="438" y="314" dominant-baseline="central">never covered</text>
+            <rect x="550" y="308" width="12" height="12" rx="2" fill="#CECBF6" stroke="#534AB7" stroke-width="0.5"/><text class="ts" x="568" y="314" dominant-baseline="central">output cell</text>
+            </svg>
+            <figcaption>One row (width), in = 9, k = 3, p = 1, s = 3. Height is computed the same way.</figcaption>
+          </figure>
+          <ul>
+            <li><strong>\(\text{in} + 2p\)</strong>: total cells once the zero border is added on both sides (9 + 2 = 11).</li>
+            <li><strong>\(- k\)</strong>: put the kernel at the far left; this is how many cells it can still slide before its right edge hits the end (11 − 3 = 8).</li>
+            <li><strong>\(\div s\), rounded down</strong>: how many full jumps of size \(s\) fit in that room (8 / 3 = 2.67 → 2). A partial jump doesn't count; the leftover cells are never covered.</li>
+            <li><strong>\(+ 1\)</strong>: count the starting position too. Each kernel position gives one output cell, so 2 + 1 = 3.</li>
+          </ul>
+          <p>Checks: \(k = 3, p = 1, s = 1\) → out = in ("same" padding). \(k = 3, p = 0, s = 1\) → out = in − 2 ("valid"). If \((\text{in} + 2p - k)\) isn't divisible by \(s\), the floor drops edge pixels, as with x9 here.</p>
+          </details></td></tr>
         <tr><td>Padding / stride</td><td><strong>Padding:</strong> a zero border so edge pixels get full kernels and size doesn't shrink ("same" \(p = (k-1)/2\), "valid" none). <strong>Stride:</strong> step size. Larger stride downsamples faster: less compute, bigger receptive field, lost detail.<div class="legend"><strong>Where:</strong> \(p\) = padding per side, \(k\) = kernel size (odd, e.g. 3 → \(p = 1\)).</div></td></tr>
         <tr><td>Dilated (atrous) conv</td><td>Spreads the kernel taps \(d\) pixels apart: \(k_{\text{eff}} = k + (k-1)(d-1)\). Output: \(\text{out} = \left\lfloor \dfrac{\text{in} + 2p - d(k-1) - 1}{s} \right\rfloor + 1\). A 3x3 with \(d = 2\) sees 5x5 with the same 9 weights (bigger receptive field, no extra params; used in DeepLab).<div class="legend"><strong>Where:</strong> \(d\) = dilation rate (\(d = 1\) is a normal conv), \(k_{\text{eff}}\) = effective kernel size, others as in conv output size.</div></td></tr>
         <tr><td>Transposed conv output (upsampling)</td><td>\(\text{out} = (\text{in} - 1)\,s - 2p + d(k-1) + \text{output_padding} + 1\); usually just \((\text{in} - 1)\,s - 2p + k\). \(k = 2, s = 2, p = 0\) or \(k = 4, s = 2, p = 1\) doubles the size (16 → 32). Used in U-Net decoders and GANs; can cause checkerboard artefacts, so resize + conv is an alternative.<div class="legend"><strong>Where:</strong> \(\text{output_padding}\) = extra rows/cols added on one side to resolve the size ambiguity when \(s > 1\); \(k, s, p, d\) as above.</div></td></tr>
