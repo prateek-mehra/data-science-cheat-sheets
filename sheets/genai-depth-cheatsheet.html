@@ -74,6 +74,14 @@
       </table>
       <p><strong>Step 4: keep the context the cut removed.</strong> Chunk 2 alone says <code>def total(self)</code>, but not <em>whose</em> total. Storing the class header and file path with each chunk (as separate columns next to the vector) puts that back, so "how is the cart total computed?" retrieves chunk 2 and the answer can cite <code>shop/cart.py</code>, class <code>Cart</code>.</p>
       <p><strong>Step 5: handle a node that's too big.</strong> If one function is longer than the chunk limit, don't truncate it (the end is lost); split it into parts that each repeat the path and class header, linked to the same parent.</p>
+      <p>Example: in <code>payments/service.py</code>, the method <code>error_codes()</code> of <code>class PaymentService(Base):</code> lists every error code and is 7,400 characters long, over a 3,000-character limit. Truncating keeps only the first 3,000 characters, so "list all error codes of the payment service" can never be answered in full. Splitting gives:</p>
+      <table>
+        <tr><th>Chunk</th><th>Text (characters)</th><th>file path</th><th>class header</th></tr>
+        <tr><td>1 (part 1 of 3)</td><td><code>def error_codes(...)</code> (1–3,000)</td><td>payments/service.py</td><td>class PaymentService(Base):</td></tr>
+        <tr><td>2 (part 2 of 3)</td><td><code>def error_codes(...)</code> (3,001–6,000)</td><td>payments/service.py</td><td>class PaymentService(Base):</td></tr>
+        <tr><td>3 (part 3 of 3)</td><td><code>def error_codes(...)</code> (6,001–7,400)</td><td>payments/service.py</td><td>class PaymentService(Base):</td></tr>
+      </table>
+      <p>All three parts carry the same path, class header and symbol, so retrieving any one of them can pull in its siblings and the LLM sees the whole list. Splitting at statement boundaries (between dictionary entries or <code>if</code> branches) instead of exactly every 3,000 characters keeps each part readable.</p>
 
       <h3>Reference</h3>
       <table>
