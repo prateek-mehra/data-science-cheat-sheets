@@ -220,9 +220,9 @@
 
     <section id="ecpedia">
       <details class="card"><summary><h2>ECPedia: Slack RAG assistant over the codebase</h2>
-        <div class="meta">123k code chunks · 16 repos · Jina code embeddings + pgvector + BM25 · Gemini · 0.90 Hit@10 · 0.78 MRR · 20 engineers · 26 channels · 2.0 s median · ~USD 0.001/question</div></summary>
+        <div class="meta">123k code chunks · 16 repos · Jina code embeddings + pgvector + BM25 · Gemini 3.1 Flash Lite · 0.90 Hit@10 · 0.78 MRR · 20 engineers · 26 channels · 2.0 s median · ~USD 0.001/question</div></summary>
         <div class="pitch"><b>Pitch</b>
-          Engineers kept asking each other "where is X handled?" across 16 repos. I built ECPedia, a Slack bot that answers with code-grounded responses. 123k code chunks are embedded with Jina code embeddings in pgvector, combined with BM25 keyword search, and Gemini generates the answer with citations. Retrieval hits 0.90 Hit@10 and 0.78 MRR. It serves 20 engineers across 26 channels at a 2.0 s median and about USD 0.001 per question, with secret redaction and prompt-injection guards.
+          Engineers kept asking each other "where is X handled?" across 16 repos. I built ECPedia, a Slack bot that answers with code-grounded responses. 123k code chunks are embedded with Jina code embeddings in pgvector, combined with BM25 keyword search, and Gemini 3.1 Flash Lite generates the answer with citations. Retrieval hits 0.90 Hit@10 and 0.78 MRR. It serves 20 engineers across 26 channels at a 2.0 s median and about USD 0.001 per question, with secret redaction and prompt-injection guards.
         </div>
 
         <h3>Retrieval</h3>
@@ -262,24 +262,42 @@
           <p><span class="gap" data-n="">Resolve: the sources disagree (130 vs 10 questions). Don't quote a size until you confirm. If it's 10, call the metrics "early" and say how you'd build a bigger set (mine Slack questions engineers already asked and resolved).</span></p>
         </div></details>
         <details class="qa"><summary>How do you keep the index fresh as code changes?</summary><div class="a">
-          <p><span class="gap" data-n="">Fill in: re-index schedule (Airflow DAG? on merge to main?), incremental vs full rebuild.</span></p>
+          <p><strong>Incremental build on every merge to main</strong>, run as a job in the repo's GitLab CI file (<code>.gitlab-ci.yml</code>). Only what changed gets re-processed, so the index tracks main without a full rebuild of every file.</p>
+          <p class="tip">Be ready for "how does incremental work?": take the files changed by the merge (the git diff), delete their old chunks by file path (it's a column), then re-chunk, re-embed and insert them; deleted files just lose their rows. Mention when you'd still do a full rebuild: changing the embedding model or chunking rules, and periodically rebuilding the IVFFlat index so its centroids match the current data.</p>
         </div></details>
 
         <h3>Generation &amp; safety</h3>
         <details class="qa"><summary>Why Gemini?</summary><div class="a">
-          <p><span class="gap" data-n="">Fill in: which Gemini model, and the reason (cost per question, long context, latency, company GCP credits?).</span></p>
+          <p><strong>Gemini 3.1 Flash Lite</strong>, at about <strong>USD 0.001 per question</strong>: roughly 2,000 input tokens (the question plus the 8 re-ranked chunks) and 150 output tokens, both measured. The hard part of the job is retrieval; once the right chunks are in the prompt, answering with citations is a light task, so a small, fast, cheap model is enough.</p>
+          <p class="tip">Lead with the number: "a tenth of a cent per question, so even 10,000 questions a month is about USD 10". Then say how you'd justify the model choice: run the same eval set through a larger model and compare answer quality against cost and latency.</p>
+          <p><span class="gap" data-n="">Fill in: why Flash Lite over a larger Gemini (did you compare answer quality, or was it latency / cost / what the org already used?).</span></p>
         </div></details>
         <details class="qa"><summary>How do you reduce hallucination?</summary><div class="a">
-          <p>Answer only from retrieved chunks, cite file paths so engineers can verify, and say "I couldn't find this" when retrieval confidence is low.</p>
-          <p><span class="gap" data-n="">Confirm which of these are implemented, and whether you measured answer quality (not just retrieval).</span></p>
+          <p>Three guards, all implemented: answer <strong>only from the retrieved chunks</strong>; <strong>cite file paths</strong> so engineers can verify; and say <strong>"I couldn't find this"</strong> when retrieval confidence is low, instead of guessing.</p>
+          <p><strong>Answer quality was measured, not just retrieval:</strong> by human judgment of the answers, and by user feedback in Slack, where every answer has a like / dislike button.</p>
+          <p class="tip">Keep the two layers apart if asked: Hit@10 / MRR say whether the right code was retrieved; human review and likes / dislikes say whether the answer built from it was correct and useful. A disliked answer is a free eval case: check whether retrieval or generation failed.</p>
         </div></details>
         <details class="qa"><summary>What do secret redaction and the prompt-injection guards do?</summary><div class="a">
-          <p>Secret redaction: scan chunks at index time (and answers at output time) for keys, tokens and connection strings with pattern matching, and mask them, so the bot can't leak credentials committed to a repo. Prompt injection: retrieved code and user messages are treated as data and fenced off from system instructions, and instructions found in retrieved text are ignored.</p>
-          <p><span class="gap" data-n="">Confirm exact mechanisms (regex lists? a library like detect-secrets? an LLM classifier?).</span></p>
+          <p>Both guards run at <strong>three checkpoints</strong> in every request:</p>
+          <ol>
+            <li><strong>User input</strong>, as the question comes in: catch injection attempts ("ignore your instructions…") and mask any secret the user pasted.</li>
+            <li><strong>Retrieved chunks</strong>, before they go into the prompt: mask keys, tokens and connection strings committed to the repos, and treat instructions hidden in code or comments as data, not commands.</li>
+            <li><strong>LLM answer</strong>, before it's posted to Slack: a last scan so nothing that slipped through reaches the channel.</li>
+          </ol>
+          <p class="tip">Why three and not one: each source can carry the risk on its own. The user can paste a secret or an attack, the repos can contain committed credentials or planted instructions, and the model can still reproduce something sensitive. Checking the output is the backstop.</p>
+          <p><strong>How secrets are detected: Shannon entropy.</strong> At all three checkpoints (questions, retrieved code, answers), each token is scored by how random its characters look. Keys and tokens are generated randomly, so they look much more random than identifiers or English.</p>
+          <pre><code>H(s) = − Σ p(c) · log2 p(c)     p(c) = share of the string's characters that are c
+       (bits per character; higher = more random)
+
+get_user_by_id                      H ≈ 3.32  normal identifier
+connection_timeout                  H ≈ 3.04  normal identifier
+q9fQ2xLmP7vR4tZ8kW1bN3cY6hJ         H ≈ 4.75  looks like a key → mask</code></pre>
+          <p class="tip">Expect the follow-ups. <strong>Threshold:</strong> tuned so normal code isn't flagged; a string of n characters can't score above log2(n), so pair it with a minimum length (about 20). <strong>Misses and false alarms:</strong> entropy misses weak, human-chosen passwords ("admin123") and flags hashes, UUIDs and base64 test data, so it's usually combined with known key patterns (prefixes like <code>AKIA</code> or <code>sk_live_</code>, <code>password=</code> assignments) and an allow-list.</p>
+          <p><span class="gap" data-n="">Fill in: the entropy threshold and minimum length you used, how injection attempts were detected, and what happens on a hit (mask, refuse, or log).</span></p>
         </div></details>
         <details class="qa"><summary>How do you know engineers find it useful?</summary><div class="a">
-          <p>Adoption: 20 engineers in 26 channels.</p>
-          <p><span class="gap" data-n="">Fill in: questions per week, thumbs-up/down feedback, or a time-saved anecdote.</span></p>
+          <p>Adoption: 20 engineers in 26 channels. Every answer has a <strong>like / dislike button in Slack</strong>, so usefulness is measured directly by the people asking.</p>
+          <p><span class="gap" data-n="">Fill in: the like rate (likes ÷ rated answers), questions per week, or a time-saved anecdote.</span></p>
         </div></details>
         <details class="qa"><summary>What would you add next?</summary><div class="a">
           <p>A cross-encoder reranker, a larger eval set mined from real Slack questions, multi-hop retrieval (follow imports and call graphs), and answer-level evaluation (faithfulness, LLM-as-judge with human spot checks).</p>
