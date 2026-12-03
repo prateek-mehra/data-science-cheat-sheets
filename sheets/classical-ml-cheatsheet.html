@@ -131,7 +131,7 @@
         <tr><td>t-SNE / UMAP</td><td>Non-linear, for visualisation. Distances between clusters aren't meaningful. UMAP is faster and keeps more global structure.</td></tr>
         <tr><td>When to use</td><td>Too many correlated features, visualising embeddings, speeding up kNN or clustering.</td></tr>
       </table>
-      <div class="note">Clustering: <a href="#k-means">K-means</a> below; DBSCAN is in the <a href="ml-pipeline-cheatsheet.html">ML Pipeline</a> sheet.</div>
+      <div class="note">Clustering: <a href="#k-means">K-means</a> and <a href="#dbscan">DBSCAN</a> below.</div>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
           <li><strong>What is a principal component? Eigenvectors?</strong> PCA finds orthogonal directions of maximum variance: the <strong>eigenvectors of the covariance matrix</strong> of centred data, ordered by eigenvalue (the variance along each). An eigenvector v of A satisfies A·v = λ·v: A only stretches it by λ. Project onto the top k to keep most variance; check the explained-variance ratio. Standardise features first.</li>
@@ -161,10 +161,49 @@
         <tr><td>Choosing K</td><td>Elbow on inertia vs. K; highest mean silhouette s = (b − a) / max(a, b); or whatever K the downstream use needs.</td></tr>
         <tr><td>Cost</td><td>O(n · K · d) per iteration; usually converges in tens of iterations. Mini-batch K-means for very large n.</td></tr>
         <tr><td>Assumptions / failures</td><td>Convex, roughly spherical, similar-size clusters. Fails on rings, moons, very different densities. Sensitive to outliers (means get pulled) and to feature scale, so standardise first. K is fixed up front.</td></tr>
-        <tr><td>Alternatives</td><td>DBSCAN / HDBSCAN (arbitrary shapes, noise, no K), GMM (soft, elliptical clusters), hierarchical (a dendrogram, no K up front), K-medoids (robust to outliers).</td></tr>
+        <tr><td>Alternatives</td><td><a href="#dbscan">DBSCAN</a> / HDBSCAN (arbitrary shapes, noise, no K), GMM (soft, elliptical clusters), hierarchical (a dendrogram, no K up front), K-medoids (robust to outliers).</td></tr>
         <tr><td>Where it shows up</td><td>Customer segmentation, colour quantisation, and vector search: an <a href="genai-depth-cheatsheet.html#ivfflat-probes">IVFFlat index</a> runs K-means with K = <code>lists</code> to build its buckets.</td></tr>
       </table>
-      <div class="note">From-scratch NumPy code, DBSCAN and interview questions are on the <a href="ml-pipeline-cheatsheet.html">ML Pipeline</a> sheet (K-means card).</div>
+      <div class="note">From-scratch NumPy code and interview questions are on the <a href="ml-pipeline-cheatsheet.html">ML Pipeline</a> sheet (K-means card).</div>
+      </details>
+    </section>
+
+    <section id="dbscan">
+      <details class="card"><summary><h2>DBSCAN clustering</h2></summary>
+      <p><strong>The idea.</strong> A cluster is a region where points are packed densely, separated from other clusters by sparse space. DBSCAN (<em>Density-Based Spatial Clustering of Applications with Noise</em>) finds those regions directly instead of placing K centres, so it needs no K, finds any shape, and leaves isolated points out as noise.</p>
+      <p><strong>From first principles.</strong> Two settings define "dense": <code>eps</code>, the neighbourhood radius, and <code>min_samples</code>, how many points must lie within it (scikit-learn counts the point itself).</p>
+      <ol>
+        <li><strong>Label every point.</strong> <strong>Core:</strong> at least <code>min_samples</code> points within <code>eps</code>. <strong>Border:</strong> not core, but within <code>eps</code> of a core point. <strong>Noise:</strong> neither (label −1).</li>
+        <li><strong>Grow clusters.</strong> Start a new cluster at an unvisited core point and add its neighbours. Whenever an added neighbour is itself core, add <em>its</em> neighbours too (a chain of core points can snake around any shape). Border points join but don't extend the chain.</li>
+        <li><strong>Repeat</strong> from the next unvisited core point until every core point belongs to a cluster. Whatever is left is noise.</li>
+      </ol>
+      <p><strong>Worked example (1-D).</strong> Points 1, 2, 3, 4, 10, 11, 12, 25 with <code>eps = 1.5</code>, <code>min_samples = 3</code>.</p>
+      <table>
+        <tr><th>Point</th><th>Neighbours within 1.5 (incl. itself)</th><th>Type → cluster</th></tr>
+        <tr><td>1</td><td>1, 2 (2 points)</td><td>border (next to core 2) → A</td></tr>
+        <tr><td>2, 3</td><td>1, 2, 3 · 2, 3, 4 (3 each)</td><td>core → A</td></tr>
+        <tr><td>4</td><td>3, 4 (2)</td><td>border (next to core 3) → A</td></tr>
+        <tr><td>10, 12</td><td>10, 11 · 11, 12 (2 each)</td><td>border (next to core 11) → B</td></tr>
+        <tr><td>11</td><td>10, 11, 12 (3)</td><td>core → B</td></tr>
+        <tr><td>25</td><td>25 (1)</td><td>noise (−1)</td></tr>
+      </table>
+      <p class="note">Result: A = {1, 2, 3, 4}, B = {10, 11, 12}, 25 is noise. Nobody told it there were 2 clusters. K-means with K = 2 would have had to put 25 in a cluster and pull that centre towards it.</p>
+      <table>
+        <tr><th>Topic</th><th>Key points</th></tr>
+        <tr><td>Choosing the settings</td><td><code>min_samples</code> ≈ 2 × number of features (at least 3; higher for noisy data). For <code>eps</code>: plot every point's distance to its k-th nearest neighbour (k = <code>min_samples</code>), sorted, and take the elbow.</td></tr>
+        <tr><td>Strengths vs. K-means</td><td>No K; arbitrary shapes (rings, moons); flags outliers; deterministic for core points.</td></tr>
+        <tr><td>Weaknesses</td><td>One <code>eps</code> can't fit clusters of very different density; weak in high dimensions (distances concentrate); sensitive to scale, so standardise; a border point between two clusters goes to whichever reaches it first.</td></tr>
+        <tr><td>Cost</td><td>About O(n log n) with a spatial index (k-d tree, ball tree) in low dimensions; O(n²) in the worst case. No <code>predict</code> for new points: refit, or assign them to the nearest core point.</td></tr>
+        <tr><td>Geo data</td><td><code>metric="haversine"</code> on <code>np.radians(lat_lon)</code> with <code>eps = metres / 6371000</code>, <code>algorithm="ball_tree"</code>.</td></tr>
+        <tr><td>Alternatives</td><td><strong>HDBSCAN</strong> (varying density; only needs a minimum cluster size), OPTICS, <a href="#k-means">K-means</a> (compact blobs, known K), GMM.</td></tr>
+      </table>
+<pre><code>from sklearn.cluster import DBSCAN
+from sklearn.preprocessing import StandardScaler
+
+X_s = StandardScaler().fit_transform(X)
+labels = DBSCAN(eps=0.5, min_samples=5).fit_predict(X_s)   # -1 = noise
+n_clusters = len(set(labels)) - (-1 in labels)</code></pre>
+      <div class="note">Interview questions on DBSCAN and the curse of dimensionality are on the <a href="ml-pipeline-cheatsheet.html">ML Pipeline</a> sheet (DBSCAN card).</div>
       </details>
     </section>
 
