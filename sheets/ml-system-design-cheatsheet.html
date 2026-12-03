@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ML System Design</title>
+  <style>
+    :root { --ink: #172026; --muted: #52616b; --line: #d7dee4; --soft: #f5f7f9; --blue: #0b67b2; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: #fff; font: 14px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    main { max-width: 900px; margin: 0 auto; padding: 24px; }
+    header { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 2px solid var(--ink); }
+    h1 { margin: 0 0 5px; font-size: 30px; line-height: 1.1; }
+    .subtitle { color: var(--muted); }
+    a { color: var(--blue); }
+    section { margin: 16px 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; }
+    h2 { margin: 0 0 10px; font-size: 18px; }
+    h3 { margin: 14px 0 4px; font-size: 14px; }
+    p { margin: 10px 0 0; }
+    code { font: 13px/1.55 "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+    ul, ol { margin: 8px 0 0; padding-left: 20px; }
+    li { margin: 3px 0; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; table-layout: fixed; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+    th { color: var(--muted); font-weight: 600; }
+    td:first-child, th:first-child { width: 24%; }
+    .note { margin-top: 10px; color: var(--muted); }
+    details.card > summary { cursor: pointer; list-style: none; }
+    details.card > summary::-webkit-details-marker { display: none; }
+    details.card:not([open]) > summary h2 { margin-bottom: 0; }
+    @media (max-width: 600px) { main { padding: 16px; } td:first-child, th:first-child { width: 32%; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>ML System Design</h1>
+      <div class="subtitle">How to design an ML system end to end in a 45-minute interview: framing, data, model, serving and monitoring.</div>
+    </header>
+    <p><a href="../index.html">← Back to cheat sheets</a></p>
+    <p class="note">For APIs, databases, scaling and consistency, see <a href="system-design-cheatsheet.html">Backend System Design</a>. Its RAG pipeline card also applies here.</p>
+
+    <section>
+      <details class="card" open><summary><h2>The framework (with timings)</h2></summary>
+      <table>
+        <tr><th>Step</th><th>What to cover</th></tr>
+        <tr><td>1. Clarify (5 min)</td><td>The business goal, who uses the output, scale (requests or items per day), latency budget, and what exists today. Is ML needed at all, or would a rule do?</td></tr>
+        <tr><td>2. Frame as ML (3 min)</td><td>Input, output and ML task: classification, ranking, detection, regression. Name the label and where it comes from.</td></tr>
+        <tr><td>3. Metrics (5 min)</td><td>One business metric, one offline metric that tracks it, and guardrails (latency, cost, fairness). Say which error is more costly.</td></tr>
+        <tr><td>4. Data (7 min)</td><td>Sources, labelling (human, implicit feedback, weak labels), class balance, splits that avoid leakage, freshness.</td></tr>
+        <tr><td>5. Features and model (8 min)</td><td>A simple baseline first (rules or logistic regression), then the stronger model and why. Say what each adds.</td></tr>
+        <tr><td>6. Serving (7 min)</td><td>Batch or online, where it runs (cloud, edge), latency path, caching, fallback when the model fails.</td></tr>
+        <tr><td>7. Evaluate and launch (5 min)</td><td>Offline evaluation, shadow mode, A/B test, rollout and rollback.</td></tr>
+        <tr><td>8. Monitor and iterate (5 min)</td><td>Data and prediction drift, quality on fresh labels, retraining triggers, feedback loops.</td></tr>
+      </table>
+      <div class="note">Draw the diagram in two halves: an offline pipeline (data → labels → training → registry) and an online path (request → features → model → post-processing → action).</div>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Metrics: business, offline, online</h2></summary>
+      <table>
+        <tr><th>Layer</th><th>Examples</th></tr>
+        <tr><td>Business</td><td>Defect escape rate, manual review hours, revenue, retention, cost per item.</td></tr>
+        <tr><td>Offline</td><td>Precision and recall at the operating threshold, PR-AUC, NDCG@k and recall@k for ranking, MAE for forecasts, calibration.</td></tr>
+        <tr><td>Online</td><td>Click-through, conversion, auto-approval rate, human override rate.</td></tr>
+        <tr><td>Guardrails</td><td>p99 latency, cost per prediction, error rate, fairness across groups.</td></tr>
+      </table>
+      <div class="note">Always say how the offline metric connects to the business one, and what you'd do if they disagree (trust the online test).</div>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Data and labels</h2></summary>
+      <table>
+        <tr><th>Topic</th><th>Key points</th></tr>
+        <tr><td>Label sources</td><td>Human annotation (accurate, slow), implicit feedback like clicks (cheap, biased), outcomes like returns (delayed), weak labels from rules or a VLM.</td></tr>
+        <tr><td>Labelling at scale</td><td>Model-assisted pre-labels with human review, active learning on uncertain items, measure annotator agreement.</td></tr>
+        <tr><td>Splits</td><td>By time for anything that changes; by entity (user, camera, book) to avoid near-duplicates leaking.</td></tr>
+        <tr><td>Imbalance</td><td>Rare positives (defects, fraud): sample negatives for training, but evaluate on the true distribution.</td></tr>
+        <tr><td>Feedback loops</td><td>The model's own decisions shape future labels (you only see outcomes for approved items). Keep a small random holdout that bypasses the model.</td></tr>
+      </table>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Features and training-serving skew</h2></summary>
+      <table>
+        <tr><th>Topic</th><th>Key points</th></tr>
+        <tr><td>Feature types</td><td>Batch features (daily aggregates), near-real-time (last hour), request-time (the input itself), embeddings.</td></tr>
+        <tr><td>Feature store</td><td>One definition used for both training (point-in-time correct) and serving (low-latency lookup). Prevents skew.</td></tr>
+        <tr><td>Training-serving skew</td><td>Different preprocessing code, stale features, or features computed with future data in training. Log the features served and train on those.</td></tr>
+        <tr><td>Point-in-time joins</td><td>Join each label only with features known at that moment.</td></tr>
+      </table>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Serving patterns</h2></summary>
+      <table>
+        <tr><th>Pattern</th><th>When and trade-offs</th></tr>
+        <tr><td>Batch</td><td>Predictions computed on a schedule (Airflow) and stored. Cheap, simple, but stale. Good for daily reports and recommendations.</td></tr>
+        <tr><td>Online</td><td>Model behind an API (FastAPI on Cloud Run, SageMaker). Fresh, but needs a latency budget, autoscaling and a fallback.</td></tr>
+        <tr><td>Streaming</td><td>Consume events (Kafka) and predict as they arrive. For near-real-time detection.</td></tr>
+        <tr><td>Edge</td><td>Model on the device or camera box. No network latency, works offline, but limited compute (quantize) and harder updates.</td></tr>
+        <tr><td>Cascade</td><td>A cheap model handles easy cases; uncertain ones go to a bigger model or a human. Cuts cost while keeping precision.</td></tr>
+      </table>
+      <div class="note">Always include: a kill switch, a rule-based fallback, model versioning in a registry, and the ability to roll back.</div>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Launch: offline → shadow → A/B</h2></summary>
+      <ul>
+        <li><strong>Offline:</strong> beat the current system on a held-out set, broken down by slice.</li>
+        <li><strong>Shadow mode:</strong> run the new model on live traffic without acting on it; compare its outputs and latency.</li>
+        <li><strong>A/B test:</strong> randomise by user or unit, pick the primary metric and sample size in advance, run for full weekly cycles, watch guardrails. See <a href="statistics-cheatsheet.html">Statistics</a> for sample size.</li>
+        <li><strong>Gradual rollout:</strong> 1% → 10% → 50% → 100%, with automatic rollback on guardrail breaches.</li>
+        <li>When an A/B test isn't possible (operations, safety), use a before/after comparison with a control group, or human audit of a sample.</li>
+      </ul>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Monitoring and retraining</h2></summary>
+      <table>
+        <tr><th>Monitor</th><th>How</th></tr>
+        <tr><td>Input drift</td><td>Feature distributions vs training (PSI, KS test); image brightness, resolution, missing frames.</td></tr>
+        <tr><td>Prediction drift</td><td>Share of each predicted class, confidence distribution.</td></tr>
+        <tr><td>Quality</td><td>Precision and recall on a small, regularly labelled sample of live data.</td></tr>
+        <tr><td>System health</td><td>Latency, error rate, throughput, cost.</td></tr>
+        <tr><td>Business KPIs</td><td>The number the system exists to move.</td></tr>
+        <tr><td>Retraining</td><td>On a schedule, or triggered by drift or a quality drop. Re-evaluate before promoting the new model.</td></tr>
+      </table>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Worked example: print defect detection</h2></summary>
+      <p>"Design a system that catches defective printed books before they ship."</p>
+      <table>
+        <tr><th>Step</th><th>Answer outline</th></tr>
+        <tr><td>Clarify</td><td>Defect types (smudges, misalignment, wrong cover, missing pages), volume per line per hour, how long a book can be inspected, what happens to a flagged book.</td></tr>
+        <tr><td>Frame</td><td>Image classification per page or cover, plus detection to localise defects. A template comparison against the expected file catches wrong content.</td></tr>
+        <tr><td>Metrics</td><td>Defect escape rate (a reader receives a bad book) and false reject rate (good books reprinted). Tune for recall on severe defects, precision on cosmetic ones.</td></tr>
+        <tr><td>Data</td><td>Line cameras, the source PDF for each book, labels from quality inspectors and customer returns. Defects are rare: collect them deliberately and augment.</td></tr>
+        <tr><td>Model</td><td>Baseline: pixel difference against the rendered source page. Then a CNN or detector for defect types, and anomaly detection for unseen defect types.</td></tr>
+        <tr><td>Serving</td><td>On the line (edge GPU or quantized CPU model) within the inspection time. Uncertain cases go to a human inspector.</td></tr>
+        <tr><td>Monitor</td><td>Per-line and per-printer drift (ink, lighting), return reasons, human override rate.</td></tr>
+      </table>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Worked example: recommendations</h2></summary>
+      <p>"Recommend books to a reader."</p>
+      <table>
+        <tr><th>Stage</th><th>Answer outline</th></tr>
+        <tr><td>Candidate generation</td><td>From millions to hundreds: two-tower embeddings (user and item) with approximate nearest neighbour search, plus co-purchase and popularity.</td></tr>
+        <tr><td>Ranking</td><td>From hundreds to tens: gradient-boosted trees or a deep model on user, item and context features, predicting purchase or read-through.</td></tr>
+        <tr><td>Re-ranking</td><td>Diversity, freshness, business rules, removing items already bought.</td></tr>
+        <tr><td>Cold start</td><td>New books: content embeddings from text and cover. New readers: popular and trending items, onboarding choices.</td></tr>
+        <tr><td>Metrics</td><td>Offline recall@k and NDCG@k; online conversion and long-term engagement.</td></tr>
+      </table>
+      <div class="note">I haven't built a recommender. If asked, say so and reason from this outline.</div>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Patterns from my own systems</h2></summary>
+      <ul>
+        <li><strong>Edge inference:</strong> CCTV attendance with INT8 OpenVINO at 75 ms a frame on a CPU, async FIFO capture for reliability.</li>
+        <li><strong>Serverless online serving:</strong> Cloud Functions router, Cloud Tasks, FastAPI on Cloud Run, an autoscaler and a kill switch.</li>
+        <li><strong>Batch pipelines:</strong> Airflow on EKS for image processing and the VLM camera inspection through the OpenAI Batch API.</li>
+        <li><strong>Human in the loop:</strong> auto-approve confident cases (66% for scale OCR), send the rest to auditors.</li>
+        <li><strong>CI/CD:</strong> 15 model repos on one GitLab CI pipeline with unit and integration tests.</li>
+        <li><strong>Monitoring:</strong> Redash and ELK dashboards with Slack alerts on model quality, input drift, pipeline health and business KPIs.</li>
+      </ul>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

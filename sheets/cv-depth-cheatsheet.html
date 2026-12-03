@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Computer Vision Depth</title>
+  <style>
+    :root { --ink: #172026; --muted: #52616b; --line: #d7dee4; --soft: #f5f7f9; --blue: #0b67b2; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: #fff; font: 14px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    main { max-width: 900px; margin: 0 auto; padding: 24px; }
+    header { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 2px solid var(--ink); }
+    h1 { margin: 0 0 5px; font-size: 30px; line-height: 1.1; }
+    .subtitle { color: var(--muted); }
+    a { color: var(--blue); }
+    section { margin: 16px 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; }
+    h2 { margin: 0 0 10px; font-size: 18px; }
+    p { margin: 10px 0 0; }
+    code { font: 13px/1.55 "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+    ul, ol { margin: 8px 0 0; padding-left: 20px; }
+    li { margin: 3px 0; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; table-layout: fixed; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+    th { color: var(--muted); font-weight: 600; }
+    td:first-child, th:first-child { width: 26%; }
+    .note { margin-top: 10px; color: var(--muted); }
+    .mine { margin-top: 10px; padding: 8px 10px; border-left: 3px solid var(--blue); background: var(--soft); }
+    details.card > summary { cursor: pointer; list-style: none; }
+    details.card > summary::-webkit-details-marker { display: none; }
+    details.card:not([open]) > summary h2 { margin-bottom: 0; }
+    @media (max-width: 600px) { main { padding: 16px; } td:first-child, th:first-child { width: 34%; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Computer Vision Depth</h1>
+      <div class="subtitle">The CV topics an ML depth round digs into, each tied to where I used it.</div>
+    </header>
+    <p><a href="../index.html">← Back to cheat sheets</a></p>
+    <p class="note">Covered elsewhere: IoU, mAP, FPN/PAN, tracking and face embeddings in <a href="yolo-architecture-cheatsheet.html">YOLO Architecture</a>; detection losses and focal loss in <a href="ml-losses-cheatsheet.html">ML Losses</a>.</p>
+
+    <section>
+      <details class="card" open><summary><h2>CNN basics</h2></summary>
+      <table>
+        <tr><th>Idea</th><th>Key points</th></tr>
+        <tr><td>Conv output size</td><td><code>out = ⌊(in + 2p − k) / s⌋ + 1</code>. A 3x3 conv with padding 1 and stride 1 keeps the size.</td></tr>
+        <tr><td>Parameters</td><td><code>k·k·C_in·C_out + C_out</code>. Independent of image size.</td></tr>
+        <tr><td>Receptive field</td><td>Grows with depth, stride and dilation. Large objects need a large receptive field; small ones need high-resolution features (why FPN helps).</td></tr>
+        <tr><td>Batch norm</td><td>Normalises activations per batch; faster, stabler training. Uses running statistics at inference, so small or skewed batches hurt.</td></tr>
+        <tr><td>Depthwise separable conv</td><td>Depthwise then 1x1 pointwise. About 8–9x fewer operations than a 3x3 conv; the basis of MobileNet.</td></tr>
+        <tr><td>Residual connections</td><td>Let gradients flow through very deep networks. See ResNet in the YOLO sheet.</td></tr>
+      </table>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Detection design choices</h2></summary>
+      <table>
+        <tr><th>Choice</th><th>Trade-off</th></tr>
+        <tr><td>One-stage vs two-stage</td><td>One-stage (YOLO, SSD) predicts boxes in one pass: fast. Two-stage (Faster R-CNN) proposes regions, then classifies: more accurate on small objects, slower.</td></tr>
+        <tr><td>Anchor-based vs anchor-free</td><td>Anchors need priors tuned to the data's box shapes. Anchor-free (YOLOv8, FCOS) predicts centres and distances directly; fewer hyperparameters.</td></tr>
+        <tr><td>NMS</td><td>Keep the highest-scoring box, drop overlaps above an IoU threshold, repeat. Class-wise NMS for multi-class. Soft-NMS lowers scores instead of dropping, which helps crowded scenes.</td></tr>
+        <tr><td>Input size</td><td>Smaller input is faster but loses small objects. Choose from the smallest object you must detect.</td></tr>
+        <tr><td>Classifier vs detector</td><td>If you only need "is X present", a classifier is cheaper and needs simpler labels.</td></tr>
+      </table>
+      <div class="mine">My work: YOLOv8n detectors for helmets (95.5% precision, 93% recall), drink bags (99.92% recall) and display detection for scale OCR, trained on NVIDIA T4 GPUs. A YOLO classifier for the pizza blank filter, because a detector wasn't needed.</div>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Training: data, augmentation, transfer</h2></summary>
+      <table>
+        <tr><th>Topic</th><th>Key points</th></tr>
+        <tr><td>Transfer learning</td><td>Start from pretrained weights. With little data, freeze the backbone and train the head; with more, fine-tune everything at a lower learning rate.</td></tr>
+        <tr><td>Augmentation</td><td>Flip, scale, crop, colour jitter, blur, mosaic, mixup. Only use augmentations that match real conditions (no vertical flips for upright scenes).</td></tr>
+        <tr><td>Splits</td><td>Split by camera or outlet, not by image. Frames from one camera are near-duplicates and leak across splits.</td></tr>
+        <tr><td>Label noise</td><td>Measure annotator agreement first. If people disagree, the model's ceiling is their agreement.</td></tr>
+        <tr><td>Active learning</td><td>Label the images the model is least sure about (low confidence, disagreement between models). Gets more from each label.</td></tr>
+        <tr><td>Semi-supervised</td><td>Pseudo-label confident predictions on unlabelled data, then retrain. Review a sample so errors don't compound.</td></tr>
+      </table>
+      <div class="mine">My work: VLM-assisted and semi-supervised auto-annotation on self-hosted CVAT with staged human review cut model development from weeks to days. The burnt-pizza POC was dropped because labels were subjective.</div>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Evaluation that matches the business</h2></summary>
+      <table>
+        <tr><th>Topic</th><th>Key points</th></tr>
+        <tr><td>Operating point</td><td>Report precision and recall at the chosen threshold, not only mAP. mAP averages over thresholds you won't use.</td></tr>
+        <tr><td>Asymmetric costs</td><td>Tune for precision when a false positive is expensive (accusing someone, discarding a real audit photo).</td></tr>
+        <tr><td>Slice metrics</td><td>Break results down by camera, outlet, lighting and time of day. Averages hide the failing slice.</td></tr>
+        <tr><td>Business metric</td><td>Tie the model to the outcome: audit effort saved, proxy rate, auto-approval rate.</td></tr>
+      </table>
+      <div class="mine">My work: proxy detection at 100% precision and 70% recall, which cut proxy attendance from 22% to 2%. Scale OCR auto-approves 66% of photos with 95% valid readings.</div>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Making it fast: quantization and serving</h2></summary>
+      <table>
+        <tr><th>Topic</th><th>Key points</th></tr>
+        <tr><td>INT8 quantization</td><td>Weights and activations stored as 8-bit integers: about 4x smaller and 2–4x faster on CPU. Post-training quantization needs a calibration set; quantization-aware training recovers lost accuracy.</td></tr>
+        <tr><td>FP16</td><td>Half precision on GPU. Nearly free accuracy-wise; about 2x throughput on tensor cores.</td></tr>
+        <tr><td>Export path</td><td>PyTorch → ONNX → runtime (OpenVINO for Intel CPUs, TensorRT for NVIDIA GPUs).</td></tr>
+        <tr><td>Other levers</td><td>Smaller input size, smaller model (n/s variants), pruning, distillation, batching, async I/O.</td></tr>
+        <tr><td>Profile first</td><td>Measure where time goes: decode, preprocessing, inference, NMS, upload. Often the model isn't the bottleneck.</td></tr>
+        <tr><td>Report latency as</td><td>p50 and p99 on the target hardware, not the mean on a dev GPU.</td></tr>
+      </table>
+      <div class="mine">My work: YOLOv8n spoof detector at 320x320 INT8 with OpenVINO, 75 ms a frame on an Intel UHD 630. Async FIFO capture cut broken streams from 1% to 0.1%. Scale OCR at 0.99 s p99.</div>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>OCR pipelines</h2></summary>
+      <table>
+        <tr><th>Stage</th><th>Key points</th></tr>
+        <tr><td>Detect the text region</td><td>A detector finds the display or text box. Correct rotation first.</td></tr>
+        <tr><td>Recognise</td><td>CNN features, a sequence model (BiLSTM or transformer), then CTC decoding, which aligns outputs without per-character labels.</td></tr>
+        <tr><td>Validate</td><td>Check the output format (e.g. a 4-digit reading). Fall back to a second engine or a human when it fails.</td></tr>
+      </table>
+      <div class="mine">My work: scale reading on 17k photos a day: YOLO rotation correction and display detection, deep-text-recognition OCR with PaddleOCR fallback.</div>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Vision-language models</h2></summary>
+      <table>
+        <tr><th>Topic</th><th>Key points</th></tr>
+        <tr><td>CLIP</td><td>Image and text encoders trained with a contrastive loss so matching pairs are close. Enables zero-shot classification from text prompts.</td></tr>
+        <tr><td>VLMs (GPT-4o, Gemini, LLaVA)</td><td>A vision encoder feeds image tokens into an LLM. Good for open-ended checks without training data.</td></tr>
+        <tr><td>When to use one</td><td>Few labels, many rare classes, or a quick first version. Move to a trained detector when volume makes cost or latency matter.</td></tr>
+        <tr><td>Risks</td><td>Hallucination, prompt sensitivity, cost per image. Evaluate on a labelled set like any other model.</td></tr>
+      </table>
+      <div class="mine">My work: camera inspection with the OpenAI Batch API at $0.00023 a frame, 579 bad cameras flagged in 4 runs. A VLM veg/non-veg pizza check prototype at 99.81% precision. VLM-assisted labelling.</div>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Likely depth questions</h2></summary>
+      <ul>
+        <li>Why YOLOv8n over a bigger model? What did you lose, and how did you measure it?</li>
+        <li>How did you pick the confidence and NMS thresholds?</li>
+        <li>What happens when a camera's angle or lighting changes? How would you detect that drift?</li>
+        <li>How much accuracy did INT8 cost, and how did you calibrate it?</li>
+        <li>How would you get recall from 70% to 90% without losing precision?</li>
+        <li>How did you stop near-duplicate frames from leaking between train and test?</li>
+        <li>When would you replace the VLM check with a trained model?</li>
+      </ul>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

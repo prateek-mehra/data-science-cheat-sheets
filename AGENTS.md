@@ -2,7 +2,7 @@
 
 ## Quiz report maintenance
 
-- Keep the quiz reports section in [index.html](index.html) linked to [quizzes/quiz-reports.html](quizzes/quiz-reports.html), [quizzes/python-quiz-reports.html](quizzes/python-quiz-reports.html) and [quizzes/pandas-quiz-reports.html](quizzes/pandas-quiz-reports.html).
+- Keep the Quiz section in [index.html](index.html) listing the Python and Pandas rapid fire quizzes, plus a "View reports" option linked to [quizzes/quiz-reports.html](quizzes/quiz-reports.html), [quizzes/python-quiz-reports.html](quizzes/python-quiz-reports.html) and [quizzes/pandas-quiz-reports.html](quizzes/pandas-quiz-reports.html).
 - After each quiz, add a new collapsible card to [quizzes/quiz-reports.html](quizzes/quiz-reports.html): a `<section id="quiz-NNN">` holding a `<details class="card">`. Its `<summary>` holds the quiz name as `<h2>` and a one-line `.meta` with date, questions, attempted, accuracy and score; the full report goes inside the card. Preserve all earlier quiz cards.
 - Every quiz report must include these sections: **Strengths**, **Weaknesses**, and **Learnings from weaknesses**.
 - Make the question-by-question list under **Learnings from weaknesses** collapsible with a clear summary label. For every wrong answer, include the exact question wording, code snippet, and all answer choices as shown in the quiz, plus the learner's answer, correct result, and concept learned.
@@ -30,7 +30,7 @@
 - When adding a question, list every reasonable correct form in `accept` (or `acceptRegex`, written against the normalised answer), put the most idiomatic form first (it is shown as the answer), and check that an obviously wrong answer is rejected and that no other question's answers are accepted.
 - Rounds are recorded automatically into the repo. Play through the local save server (`python3 tools/quiz_server.py`, then open http://localhost:8000/quizzes/pandas-rapid-fire-quiz.html). When a round ends, the quiz POSTs it to the server, which appends it to [quizzes/pandas-rounds.js](quizzes/pandas-rounds.js). [quizzes/pandas-quiz-reports.html](quizzes/pandas-quiz-reports.html) builds a `<section id="pandas-NNN">` card for each entry, following the quiz report rules above: metrics, duration, limits, Strengths, Weaknesses, and collapsible Learnings from weaknesses. Rounds finished without the server wait in browser storage and are sent the next time the quiz is opened through it.
 - Don't hand-write pandas report cards or edit `pandas-rounds.js` by hand; commit it like any other file. If the report format changes, update the renderer script on the reports page and the fields the quiz saves in `saveHistory()`.
-- Link the pandas reports page from the Quiz reports section of [index.html](index.html).
+- Link the pandas reports page from the "View reports" option in the Quiz section of [index.html](index.html).
 - Fold learnings from wrong answers into a pandas cheat sheet (`sheets/pandas-cheatsheet.html`, created when the first learnings arrive), ordered by wrangling stage.
 
 ## Python rapid fire quiz
@@ -41,7 +41,7 @@
 - Keep the same difficulty mix, round sizes (lightning 1/3/1, quick 2/5/3, full 7/15/8), least-used-stage sampling and time limits (20s, 35s, 60s) as the pandas quiz.
 - After adding or editing questions, run `python3 tools/check_python_bank.py`. It executes every snippet and fails if the printed output or exception doesn't match `accept[0]`. Avoid output that depends on the Python version, set ordering of non-trivial values, or memory addresses. For one-line code questions, list every reasonable form in `accept` (or `acceptRegex`, written against the normalised answer) and check that an obviously wrong answer is rejected.
 - Rounds are recorded automatically through the same save server (`python3 tools/quiz_server.py`, then open http://localhost:8000/quizzes/python-rapid-fire-quiz.html). Finished rounds are POSTed to `/api/python-rounds` and appended to [quizzes/python-rounds.js](quizzes/python-rounds.js); [quizzes/python-quiz-reports.html](quizzes/python-quiz-reports.html) builds a `<section id="python-NNN">` card for each, following the quiz report rules above. Don't hand-write these cards or edit `python-rounds.js` by hand.
-- Link the quiz from the Python fundamentals section and its reports page from the Quiz reports section of [index.html](index.html).
+- Link the quiz and its reports page (under "View reports") from the Quiz section of [index.html](index.html).
 
 ## Data Science Framework practice tests
 
