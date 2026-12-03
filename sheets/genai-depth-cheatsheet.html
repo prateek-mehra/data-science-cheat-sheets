@@ -41,7 +41,7 @@
       <div class="subtitle">The GenAI and retrieval topics an ML depth round digs into, each tied to where I used it.</div>
     </header>
     <p><a href="../index.html">← Back to cheat sheets</a></p>
-    <p class="note">Covered elsewhere: embeddings, transformers, BM25, RRF and reranking in <a href="ml-pipeline-cheatsheet.html#retrieval-reranking">ML Pipeline</a>; the RAG pipeline (chunking strategies, retrieval evaluation, hallucination) in <a href="system-design-cheatsheet.html">Backend System Design</a>.</p>
+    <p class="note">Covered elsewhere: embeddings, transformers, RRF and reranking in <a href="ml-pipeline-cheatsheet.html#retrieval-reranking">ML Pipeline</a>; the RAG pipeline (chunking strategies, retrieval evaluation, hallucination) in <a href="system-design-cheatsheet.html">Backend System Design</a>.</p>
 
     <section id="ast-chunking">
       <details class="card"><summary><h2>AST: syntax-aware code chunking</h2></summary>
@@ -142,7 +142,7 @@ def chunk_python(source, path, max_chars=3000):
     <section id="ivfflat-probes">
       <details class="card"><summary><h2>Vector indexes: IVFFlat lists and probes</h2></summary>
       <p><strong>The problem.</strong> Exact nearest-neighbour search compares the query with every vector: fine for thousands, slow for millions. An approximate (ANN) index trades a little recall for a lot of speed.</p>
-      <p><strong>Full forms.</strong> <strong>IVFFlat</strong> = <em>Inverted File</em> index with <em>Flat</em> (uncompressed) vectors. <strong>HNSW</strong> = <em>Hierarchical Navigable Small World</em> graph. <strong>ANN</strong> = <em>Approximate Nearest Neighbour</em>.</p>
+      <p><strong>Full forms.</strong> <strong>IVFFlat</strong> = <em>Inverted File</em> index with <em>Flat</em> (uncompressed) vectors. <a href="#hnsw"><strong>HNSW</strong></a> = <em>Hierarchical Navigable Small World</em> graph. <strong>ANN</strong> = <em>Approximate Nearest Neighbour</em>.</p>
       <p><strong>How IVFFlat works, from first principles.</strong></p>
       <ol>
         <li><strong>Build:</strong> run <a href="classical-ml-cheatsheet.html#k-means">k-means</a> on the vectors to get <code>lists</code> centroids. Each vector goes into the list (bucket) of its nearest centroid. This is an <em>inverted file</em>: centroid → the vectors near it (see below for the name). "Flat" means vectors are stored as-is, not compressed.</li>
@@ -152,7 +152,7 @@ def chunk_python(source, path, max_chars=3000):
       <p><strong>Why "inverted file"?</strong> The name comes from text search. A <em>forward</em> file maps each item to what it contains; an <em>inverted</em> file flips it, so each key points to the items that have it, and a query reads only the lists for its keys instead of scanning everything.</p>
       <table>
         <tr><th></th><th>Forward file (scan everything)</th><th>Inverted file (look up a few lists)</th></tr>
-        <tr><td>Text search (BM25, Elasticsearch)</td><td>doc1 → cat, sat, mat<br>doc2 → dog, sat</td><td>sat → doc1, doc2<br>cat → doc1<br>(a word's <em>posting list</em>)</td></tr>
+        <tr><td>Text search (<a href="#bm25">BM25</a>, Elasticsearch)</td><td>doc1 → cat, sat, mat<br>doc2 → dog, sat</td><td>sat → doc1, doc2<br>cat → doc1<br>(a word's <em>posting list</em>)</td></tr>
         <tr><td>IVF vector index</td><td>vec 12 → [0.13, −0.82, …]<br>vec 98 → [0.11, −0.79, …]</td><td>centroid 7 → vec 12, vec 98, vec 3041<br>centroid 8 → vec 5, vec 77<br>(the k-means centroids act as the "words")</td></tr>
       </table>
       <p class="note">A query looks up its nearest <code>probes</code> centroids, the way a text query looks up its words. "Flat" says the vectors in each list are uncompressed; IVFPQ stores them compressed with product quantisation.</p>
@@ -161,7 +161,7 @@ def chunk_python(source, path, max_chars=3000):
         <tr><td><code>lists</code> (build time)</td><td>pgvector suggests rows / 1000 up to 1M rows, √rows above that. Build the index after loading data, since centroids come from the data present.</td></tr>
         <tr><td><code>probes</code> (query time)</td><td>Start near √lists and tune on a labelled eval set: plot recall@k / Hit@k and p95 latency against probes and take the knee. <code>SET ivfflat.probes = 13;</code></td></tr>
         <tr><td>Filtering pitfall</td><td>A <code>WHERE</code> filter is applied after the index scan, so with few probes a filtered query can return fewer than k rows. Raise probes, or use iterative index scans in newer pgvector.</td></tr>
-        <tr><td>IVFFlat vs. HNSW</td><td>IVFFlat: faster to build, less memory, needs data before building, recall depends on probes. HNSW: a layered graph, better speed/recall trade-off, slower build and more memory, tuned with <code>ef_search</code>.</td></tr>
+        <tr><td>IVFFlat vs. HNSW</td><td>IVFFlat: faster to build, less memory, needs data before building, recall depends on probes. HNSW: a layered graph, better speed/recall trade-off, slower build and more memory, tuned with <code>ef_search</code>. Details: <a href="#hnsw">HNSW card</a>.</td></tr>
       </table>
       <pre><code>CREATE INDEX ON chunks USING ivfflat (embedding vector_cosine_ops) WITH (lists = 120);  -- example: ~rows / 1000
 SET ivfflat.probes = 13;
@@ -171,6 +171,93 @@ SELECT id, path FROM chunks ORDER BY embedding &lt;=&gt; :query_vec LIMIT 30;</c
         <ul class="asked">
           <li><strong>How did you tune the vector index?</strong> Benchmarked <code>ivfflat.probes</code> against hit rate, precision and latency, and picked the knee (13), explaining the cluster-boundary miss that probes = 1 causes.</li>
         </ul>
+      </details>
+    </section>
+
+    <section id="bm25">
+      <details class="card"><summary><h2>BM25: keyword relevance scoring</h2></summary>
+      <p><strong>The problem.</strong> Embeddings capture meaning but blur exact tokens: a function name like <code>retry_payment_v2</code>, an error code, an env var. Keyword search catches those. BM25 (<em>Best Matching 25</em>, the 25th variant in the Okapi system) is the standard way to score how well a document matches the query's words, and is what Elasticsearch / Lucene use by default.</p>
+      <p><strong>From first principles: three intuitions, one formula.</strong></p>
+      <ol>
+        <li><strong>Rare words matter more (IDF).</strong> Matching "retry" says more than matching "the" or a word in every file. Weight each query term by how few documents contain it.</li>
+        <li><strong>More occurrences help, with diminishing returns (saturation).</strong> A term appearing 10 times isn't 10× as relevant as once. BM25's term-frequency part rises quickly, then flattens towards a ceiling of k1 + 1.</li>
+        <li><strong>Long documents get no free pass (length normalisation).</strong> A long file contains more words by chance, so the same count counts for less in a document longer than average.</li>
+      </ol>
+      <pre><code>score(D, Q) = Σ over query terms t:  IDF(t) · f(t,D)·(k1 + 1) / ( f(t,D) + k1·(1 − b + b·|D| / avgdl) )
+
+IDF(t) = ln( 1 + (N − n(t) + 0.5) / (n(t) + 0.5) )
+
+f(t,D)  = times t appears in D        |D| = length of D (in tokens)
+N       = number of documents         avgdl = average document length
+n(t)    = documents containing t      k1 ≈ 1.2 (saturation), b = 0.75 (length normalisation)</code></pre>
+      <table>
+        <tr><th>Knob</th><th>Effect</th></tr>
+        <tr><td><code>k1</code> (1.2–2.0)</td><td>How fast term frequency saturates. With k1 = 1.2 and an average-length document, tf 1 → 1.0, 2 → 1.38, 5 → 1.77, 100 → 2.17 (ceiling 2.2). k1 = 0 ignores frequency entirely.</td></tr>
+        <tr><td><code>b</code> (0–1)</td><td>How much length matters. b = 0: none; b = 1: fully divide by relative length. 0.75 is the usual default.</td></tr>
+      </table>
+      <p><strong>Worked example.</strong> Four tiny code chunks (already tokenised), query <code>retry payment</code>, k1 = 1.2, b = 0.75. N = 4, avgdl = 18 / 4 = 4.5.</p>
+      <table>
+        <tr><th>Term</th><th>In how many chunks</th><th>IDF</th></tr>
+        <tr><td>retry</td><td>2 (D1, D3)</td><td>ln(1 + 2.5/2.5) = 0.69</td></tr>
+        <tr><td>payment</td><td>3 (D1, D2, D4)</td><td>ln(1 + 1.5/3.5) = 0.36</td></tr>
+      </table>
+      <table>
+        <tr><th>Chunk (tokens)</th><th>retry</th><th>payment</th><th>BM25</th></tr>
+        <tr><td>D1: retry payment timeout retry (4)</td><td>tf 2 → 0.69 × 1.42 = 0.98</td><td>tf 1 → 0.36 × 1.05 = 0.37</td><td><strong>1.36</strong> (1st)</td></tr>
+        <tr><td>D3: login session retry (3)</td><td>tf 1 → 0.69 × 1.16 = 0.80</td><td>0</td><td><strong>0.80</strong> (2nd)</td></tr>
+        <tr><td>D2: payment refund ledger payment invoice total (6)</td><td>0</td><td>tf 2 → 0.36 × 1.26 = 0.45</td><td>0.45 (3rd)</td></tr>
+        <tr><td>D4: payment user profile email update (5)</td><td>0</td><td>tf 1 → 0.36 × 0.96 = 0.34</td><td>0.34 (4th)</td></tr>
+      </table>
+      <p class="note">Read it: D1 wins because it has both terms. D3 beats D2 even though D2 says "payment" twice, because "retry" is the rarer, more informative word. D2's second "payment" adds only a little (saturation), and D4's single "payment" is worth less than D1's because D4 is longer than average.</p>
+      <table>
+        <tr><th>Topic</th><th>Key points</th></tr>
+        <tr><td>Strengths</td><td>Exact identifiers, error codes, rare jargon; no training; explainable; fast with an inverted index (term → documents containing it).</td></tr>
+        <tr><td>Weaknesses</td><td>No synonyms or paraphrase ("charge" ≠ "payment"); depends on tokenisation (split <code>retryPayment</code> / <code>retry_payment</code> into words for code); scores are unbounded and their range changes per query.</td></tr>
+        <tr><td>BM25 vs. TF-IDF</td><td>Same idea, but TF-IDF grows linearly with term count and has no length normalisation; BM25 saturates and normalises.</td></tr>
+        <tr><td>Combining with vectors</td><td><strong>Weighted score</strong>: normalise both (e.g. min-max per query), then α·cosine + (1 − α)·BM25. <strong>RRF</strong>: Σ 1 / (60 + rank) over the two ranked lists; needs no normalisation. Either way, follow with a cross-encoder reranker if latency allows.</td></tr>
+        <tr><td>In Postgres</td><td>Built-in full-text search (<code>tsvector</code> + <code>ts_rank</code>) is not BM25 (no IDF over the corpus, no saturation); use an extension or compute BM25 in the application over the candidates.</td></tr>
+      </table>
+      <div class="mine">Used in the codebase RAG assistant on the <a href="project-discussion.html#ecpedia">project discussion page</a>: vector search fetches the top 30, then 0.6 × cosine + 0.4 × BM25 (both normalised) re-ranks them and the top 8 go to the LLM.</div>
+      </details>
+    </section>
+
+    <section id="hnsw">
+      <details class="card"><summary><h2>Vector indexes: HNSW graphs</h2></summary>
+      <p><strong>The problem.</strong> Same as <a href="#ivfflat-probes">IVFFlat</a>: find the nearest vectors without comparing against all of them. HNSW (<em>Hierarchical Navigable Small World</em>) does it with a graph instead of clusters.</p>
+      <p><strong>From first principles.</strong></p>
+      <ol>
+        <li><strong>Greedy walk on a graph.</strong> Link every vector to a few of its nearest neighbours. To search, start anywhere and keep stepping to whichever neighbour is closer to the query; stop when no neighbour is closer. Like asking for directions: each person points you somewhere nearer.</li>
+        <li><strong>The flaw: long walks.</strong> With only short links, crossing a million points takes many hops, and the walk can stall in a local dead end.</li>
+        <li><strong>The fix: add express layers.</strong> Every vector lives in layer 0. A random few also go up to layer 1, fewer still to layer 2, and so on (each layer roughly 1/M of the one below). Upper layers are sparse, so their links are long. Search starts at the top, takes big jumps, then drops a layer and refines, like taking the motorway, then main roads, then side streets.</li>
+        <li><strong>Beam, not one path, at the bottom.</strong> In layer 0 the search keeps the <code>ef_search</code> best candidates found so far and explores their neighbours, which avoids most dead ends. Bigger ef_search → higher recall, slower.</li>
+        <li><strong>Building it.</strong> Insert vectors one at a time: pick the new vector's top layer at random, search down to find its nearest neighbours (keeping <code>ef_construction</code> candidates), and link it to up to <code>M</code> of them per layer, preferring neighbours in different directions so the graph stays navigable.</li>
+      </ol>
+      <p><strong>Worked example (1-D toy).</strong> Points 0, 5, 10, …, 100; query 73. Layer 2 holds {10, 60}; layer 1 holds {10, 35, 60, 90}; layer 0 holds every point, each linked to its neighbours.</p>
+      <table>
+        <tr><th>Layer</th><th>Walk</th><th>Why it stops</th></tr>
+        <tr><td>2</td><td>start 10 (distance 63) → 60 (13)</td><td>no closer neighbour in layer 2</td></tr>
+        <tr><td>1</td><td>stay at 60 (13)</td><td>neighbours 35 (38) and 90 (17) are both farther</td></tr>
+        <tr><td>0</td><td>60 → 65 (8) → 70 (3) → 75 (2)</td><td>80 (7) is farther, so 75 is the answer</td></tr>
+      </table>
+      <p class="note">4 hops instead of checking 21 points. At scale, search cost grows roughly with log n instead of n.</p>
+      <table>
+        <tr><th>Knob (pgvector)</th><th>Key points</th></tr>
+        <tr><td><code>m</code> (build, default 16)</td><td>Links per node per layer (layer 0 gets 2·m). More → better recall and more memory, slower build.</td></tr>
+        <tr><td><code>ef_construction</code> (build, default 64)</td><td>Candidate list size while inserting. Higher → better graph, slower build. Must be ≥ 2·m.</td></tr>
+        <tr><td><code>hnsw.ef_search</code> (query, default 40)</td><td>Candidate list size while searching: the recall/latency dial, like IVFFlat's probes. It also caps how many rows the index returns, so keep it ≥ your LIMIT (e.g. ≥ 30 for a top-30).</td></tr>
+      </table>
+      <table>
+        <tr><th></th><th>IVFFlat</th><th>HNSW</th></tr>
+        <tr><td>Structure</td><td>k-means clusters + lists</td><td>Layered nearest-neighbour graph</td></tr>
+        <tr><td>Build</td><td>Fast; needs the data first (centroids come from it)</td><td>Slower, more memory; can start on an empty table</td></tr>
+        <tr><td>New data</td><td>Centroids go stale as data drifts; rebuild periodically</td><td>Inserts keep the graph good</td></tr>
+        <tr><td>Speed / recall</td><td>Good; depends on probes</td><td>Usually better at the same recall</td></tr>
+        <tr><td>Query knob</td><td><code>ivfflat.probes</code></td><td><code>hnsw.ef_search</code></td></tr>
+      </table>
+      <pre><code>CREATE INDEX ON chunks USING hnsw (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64);
+SET hnsw.ef_search = 100;
+SELECT id, path FROM chunks ORDER BY embedding &lt;=&gt; :query_vec LIMIT 30;</code></pre>
+      <div class="mine">The codebase RAG assistant on the <a href="project-discussion.html#ecpedia">project discussion page</a> used IVFFlat. A good answer to "why not HNSW?": IVFFlat builds faster and uses less memory, and tuning probes gave a clear recall gain for under 30 ms; HNSW is the move if latency at higher recall or frequent re-indexing becomes the bottleneck.</div>
       </details>
     </section>
   </main>

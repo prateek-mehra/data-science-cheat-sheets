@@ -233,7 +233,7 @@
           <p class="tip">Fix to offer when asked "what would you change?": split oversized AST nodes into sub-chunks that each repeat the class header and file path (instead of truncating), keep a parent/child link so retrieval can pull the whole definition back, and handle "list all X" questions with a structured index (e.g. a table of error codes per service) rather than top-k chunks.</p>
         </div></details>
         <details class="qa"><summary>Why hybrid search (embeddings + BM25)?</summary><div class="a">
-          <p>Code questions mix intent ("where do we retry failed payments") with exact identifiers (<code>retry_payment_v2</code>, env var names). Dense embeddings capture intent; BM25 nails exact tokens that embeddings blur. Combining them lifts recall on both kinds of query.</p>
+          <p>Code questions mix intent ("where do we retry failed payments") with exact identifiers (<code>retry_payment_v2</code>, env var names). Dense embeddings capture intent; <a href="genai-depth-cheatsheet.html#bm25">BM25</a> nails exact tokens that embeddings blur. Combining them lifts recall on both kinds of query.</p>
           <p><strong>How it's wired (two stages):</strong> (1) <strong>Vector search</strong> retrieves the top <strong>30</strong> chunks: broad, semantic recall. (2) Those 30 are <strong>re-ranked with a weighted score</strong>, 0.6 × embedding similarity + 0.4 × BM25, and the top <strong>8</strong> go to the LLM as context.</p>
           <pre><code>question → embed → pgvector top-30 (cosine similarity)
          → normalise both scores → score = 0.6 · cosine + 0.4 · BM25
@@ -245,7 +245,7 @@
           <p>Never answer "I didn't pick it". Own the reason: it's trained on code and natural language together (so a question in English lands near the function that does it), has a long context (8k tokens, so whole functions fit), and the open weights could be self-hosted, so code never left our infra. Then say how you'd validate or replace it: compare Hit@10 / MRR on the eval set against 1–2 alternatives (a general text embedding, a newer code model).</p>
         </div></details>
         <details class="qa"><summary>Why pgvector instead of Pinecone / Weaviate / FAISS?</summary><div class="a">
-          <p>123k vectors is small. Postgres was already in the stack, pgvector gives ANN indexes (we used <a href="genai-depth-cheatsheet.html#ivfflat-probes">IVFFlat</a>; HNSW is the alternative), and keeping vectors next to metadata (file path and class header in their own columns) allows filtering and BM25 / full-text in one database. No new service to run.</p>
+          <p>123k vectors is small. Postgres was already in the stack, pgvector gives ANN indexes (we used <a href="genai-depth-cheatsheet.html#ivfflat-probes">IVFFlat</a>; <a href="genai-depth-cheatsheet.html#hnsw">HNSW</a> is the alternative), and keeping vectors next to metadata (file path and class header in their own columns) allows filtering and BM25 / full-text in one database. No new service to run.</p>
         </div></details>
         <details class="qa"><summary>How did you improve retrieval quality?</summary><div class="a">
           <p><strong>1. Excluded test files from the index.</strong> Tests repeat the same identifiers and keywords as the code they test, so they scored well against users' queries, but they don't explain the logic the user was asking about. Removing them freed top-k slots for the implementation code.</p>

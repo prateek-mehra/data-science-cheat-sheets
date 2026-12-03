@@ -409,7 +409,7 @@ NaN        0.208    197</code></pre><p class="why">Same idea with group sizes, s
       \[ \text{BM25}(D,Q)=\sum_{q\in Q}\text{IDF}(q)\,\frac{f(q,D)\,(k_1+1)}{f(q,D)+k_1\left(1-b+b\,\frac{|D|}{\text{avgdl}}\right)} \]
       <ul>
         <li><strong>IDF:</strong> rare terms count more. <strong>\(k_1\approx1.2\text{–}2\):</strong> repeats saturate. <strong>\(b\approx0.75\):</strong> long docs don't win by length. These two knobs are what make it more than TF-IDF.</li>
-        <li><strong>Why BM25 next to embeddings:</strong> exact matches (codes, IDs, acronyms, rare jargon) that dense vectors blur. No training, cheap, explainable.</li>
+        <li><strong>Why BM25 next to embeddings:</strong> exact matches (codes, IDs, acronyms, rare jargon) that dense vectors blur. No training, cheap, explainable. First-principles walkthrough with a worked example: <a href="genai-depth-cheatsheet.html#bm25">GenAI Depth → BM25</a>.</li>
         <li><strong>RRF:</strong> \( \text{score}(d)=\sum_{r} 1/(60+\text{rank}_r(d)) \). Works on ranks, so BM25 and cosine scales don't need calibrating.</li>
         <li><strong>Bi-encoder vs. cross-encoder:</strong> a bi-encoder embeds query and doc separately (fast, indexable, used for retrieval). A cross-encoder reads them together (accurate, slow, used for reranking a short list).</li>
         <li><strong>Choosing an embedding model:</strong> recall@k on your own labelled queries, then multilingual, context length, open weights, cost per 1M tokens. Know the reason for every component on your resume, even ones you didn't pick.</li>
