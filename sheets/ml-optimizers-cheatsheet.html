@@ -94,6 +94,10 @@
           <tr><td>2024</td><td><b>Muon</b><br><span class="formula">\(\begin{aligned} M_t &= \beta M_{t-1} + G_t \\ W &\leftarrow W - \eta \cdot \operatorname{Ortho}(M_t) \end{aligned}\)</span></td><td>Apply Newton–Schulz-style orthogonalization to momentum updates for 2D hidden-weight matrices. Specialized; typically paired with another optimizer for embeddings, biases, and normalization parameters.</td><td>6 · Modern</td></tr>
         </table>
         <div class="note">Dates are first-paper / commonly cited introduction milestones and are approximate for methods that circulated as lecture notes or preprints. They do not imply one optimizer universally replaces the earlier ones.</div>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>How have optimizers evolved? Adam is adaptive in terms of what?</strong> SGD → momentum (smooth the direction) → AdaGrad/RMSProp (<strong>per-parameter step sizes</strong> from past squared gradients) → Adam (both, plus bias correction) → AdamW (decoupled weight decay) → LAMB/Lion for large-batch and memory. Adam adapts the <strong>step size per parameter</strong>, not the direction. Ultralytics YOLO picks SGD or AdamW automatically (<code>optimizer=auto</code>).</li>
+        </ul>
         </details>
       </section>
       <section>
@@ -153,6 +157,10 @@
           <tr><td><b>Batch norm</b></td><td><span class="formula">\(\hat x = \frac{x - \mu_B}{\sqrt{\sigma_B^2 + \varepsilon}},\ y = \gamma \hat x + \beta\)</span>; running stats at inference.</td><td>Stabilizes activations, allows higher \(\eta\); batch noise gives a mild regularizing effect.</td></tr>
           <tr><td>Data / capacity</td><td>Data augmentation; reduce model size.</td><td>More effective data or fewer parameters to memorize with.</td></tr>
         </table>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>How do small weights prevent overfitting?</strong> Large weights let the network build a very steep, wiggly function that fits noise, so tiny input changes swing the output. A penalty λ‖w‖ keeps the function smooth and lower-capacity, trading a bit of bias for less variance. L2 = a Gaussian prior on weights; L1 = Laplace prior, which gives sparsity.</li>
+        </ul>
         </details>
       </section>
       <section class="full">

@@ -93,6 +93,10 @@
           <tr><td>Strip</td><td><code class="py"><span class="n">s</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span></code></td><td>O(n)</td></tr>
         </table>
         <div class="note">Build many chars with list + <code class="py"><span class="n">join</span></code>, not repeated <code class="py"><span class="o">+=</span></code>.</div>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>Longest common prefix of a list of strings.</strong> Take the lexicographic <code>min</code> and <code>max</code> strings; the prefix they share is shared by all, since every other string sorts between them. Walk both until they differ: <code>lo, hi = min(strs), max(strs)</code>, then return <code>lo[:i]</code>. O(n·m) time, O(1) extra. Handle an empty list (return <code>""</code>). Alternative: vertical scan, char by char across all strings.</li>
+        </ul>
         </details>
       </section>
       <section>
@@ -125,6 +129,16 @@
           <tr><td>Merge</td><td><code class="py"><span class="n">d3</span> <span class="o">=</span> <span class="n">d1</span> <span class="o">|</span> <span class="n">d2</span></code></td><td>O(n)</td></tr>
         </table>
         <div class="note">Python 3.7+ preserves insertion order. Keys must be hashable.</div>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>Two Sum: return indices of two numbers adding to target.</strong> Brute force: two loops, O(n²) time, O(1) space. Optimal: one pass with a dict value → index; for each <code>x</code>, if <code>target − x</code> is already in the dict, return both indices, else store <code>x</code>. O(n) time, O(n) space. Check before inserting so an element isn't used twice. If the array is sorted: two pointers in O(1) space.
+<pre><code>def two_sum(nums, target):
+    seen = {}
+    for i, x in enumerate(nums):
+        if target - x in seen:
+            return [seen[target - x], i]
+        seen[x] = i</code></pre></li>
+        </ul>
         </details>
       </section>
       <section>
@@ -171,6 +185,10 @@
 <span class="n">clusters</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"count"</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
 <span class="n">clusters</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"items"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">nums_i</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]]</span></code></pre>
         <div class="note">Great for anagrams, frequency windows, adjacency lists.</div>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>Find the element that appears more than half the time.</strong> Easy: <code>Counter(nums).most_common(1)[0][0]</code>, O(n) time and space. Expected: <strong>Boyer–Moore voting</strong>, O(n) time, O(1) space: keep a candidate and a count; when the count is 0 take the current element as candidate; +1 if equal, −1 otherwise. The majority survives because it outnumbers all others combined. If a majority isn't guaranteed, verify with a second pass (<code>nums.count(cand) * 2 &gt; len(nums)</code>).</li>
+        </ul>
         </details>
       </section>
       <section>
@@ -204,6 +222,10 @@
           <tr><td>Mono dec</td><td><code class="py"><span class="k">while</span> <span class="n">st</span> <span class="ow">and</span> <span class="n">st</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">x</span><span class="p">:</span> <span class="n">st</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span></code></td><td>next greater</td></tr>
         </table>
         <div class="note">Parentheses, histogram, stock span, next greater element.</div>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>Implement a stack with OOP.</strong> Wrap a list: <code>push</code> = <code>append</code>, <code>pop</code>/<code>peek</code> raise <code>IndexError</code> when empty, plus <code>is_empty</code> and <code>__len__</code>. All O(1) amortised.</li>
+        </ul>
         </details>
       </section>
       <section>
@@ -300,6 +322,10 @@
 <span class="c1"># {0: [1, 2], 1: [0, 2], 2: [1, 0], 3: [4], 4: [3]}</span></code></pre>
         <div class="note">Why <code class="py"><span class="n">defaultdict</span><span class="p">(</span><span class="nb">list</span><span class="p">)</span></code>: the first <code class="py"><span class="n">graph</span><span class="p">[</span><span class="n">u</span><span class="p">]</span></code> creates an empty list, so there's no <code class="py">KeyError</code> and no need to check <code class="py"><span class="k">if</span> <span class="n">u</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">graph</span></code> before appending. Space O(V + E).</div>
         <div class="note">Traps: just reading <code class="py"><span class="n">graph</span><span class="p">[</span><span class="n">x</span><span class="p">]</span></code> inserts <code class="py">x</code>, and doing it while looping over <code class="py">graph</code> raises <code class="py">RuntimeError</code>. Isolated nodes never appear as keys, so loop over <code class="py"><span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">)</span></code> when n is known.</div>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>Write an algorithm to solve a Rubik's cube.</strong> They want the modelling: state = cubie positions + orientations, edges = the 18 face turns, goal = solved state. Plain BFS is infeasible (~4.3×10<sup>19</sup> states), so use bidirectional BFS or IDA* with a pattern-database heuristic, or a rule-based layer-by-layer method.</li>
+        </ul>
         </details>
       </section>
       <section class="full" id="lru-cache">
@@ -421,6 +447,11 @@
 <span class="n">suf</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">accumulate</span><span class="p">(</span><span class="nb">reversed</span><span class="p">(</span><span class="n">prev</span><span class="p">),</span> <span class="nb">min</span><span class="p">))[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>  <span class="c1"># min(prev[v:])</span>
 <span class="n">cur</span> <span class="o">=</span> <span class="p">[</span><span class="n">cost</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="n">v</span><span class="p">]</span> <span class="o">+</span> <span class="n">pre</span><span class="p">[</span><span class="n">v</span><span class="p">]</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">MAX_V</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)]</span></code></pre>
         </div>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>Climb n stairs taking 1 or 2 steps: how many ways?</strong> Fibonacci: <code>ways(n) = ways(n−1) + ways(n−2)</code>, ways(1)=1, ways(2)=2. Keep two variables: O(n) time, O(1) space.</li>
+          <li><strong>0/1 knapsack?</strong> <code>dp[w]</code> = best value within capacity w. For each item loop w <strong>downwards</strong> from W to its weight: <code>dp[w] = max(dp[w], dp[w-wt] + v)</code>. O(N·W) time, O(W) space. Looping upwards = unbounded knapsack (item reused), a classic bug.</li>
+        </ul>
         </details>
       </section>
       <section class="full">

@@ -354,6 +354,10 @@ POST /v1/bookings   { hold_id, payment_ref }  (idempotent) → Booking</code></p
           <li>Shared memory, local transactions, or one data set are valuable.</li>
           <li>Backups and replicas sufficiently mitigate single-node risk.</li>
         </ul>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>Horizontal vs. vertical: what and when?</strong> Vertical = a bigger machine (more CPU, RAM, GPU); horizontal = more machines behind a load balancer. Vertical when a <strong>single request</strong> needs more (a model that doesn't fit in memory, a GPU job), for a hard-to-shard primary DB, or early on. Horizontal for <strong>more concurrent requests</strong>, spiky load and availability, on stateless services. Typical answer: "App servers scale out with autoscaling from day one; the DB scales up first, then read replicas, a cache, and sharding only when writes outgrow one node."</li>
+        </ul>
         </details>
       </section>
       <section>
@@ -376,6 +380,10 @@ POST /v1/bookings   { hold_id, payment_ref }  (idempotent) → Booking</code></p
           <li>Partition with a key that distributes load evenly and appears in queries.</li>
           <li>Choose strong, eventual, or read-your-writes consistency per flow.</li>
           <li>Plan retention, archival, backups, restore testing, and deletion.</li>
+        </ul>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>When use a graph database, and how do you build the relations?</strong> When queries are about relationships several hops deep (who-knows-whom, fraud rings, recommendations, knowledge graphs), which need many self-joins in SQL. Model entities as nodes and relations as typed edges, both with properties; load by extracting entities, de-duplicating them to one ID, then <code>MERGE</code> nodes and edges. Cypher (Neo4j) matches patterns: <code>MATCH (u:User)-[:BOUGHT]-&gt;(p:Product)&lt;-[:BOUGHT]-(o:User) RETURN o</code>. Index the lookup keys.</li>
         </ul>
         </details>
       </section>
@@ -468,6 +476,14 @@ POST /v1/bookings   { hold_id, payment_ref }  (idempotent) → Booking</code></p
           <li>Answer only from retrieved docs; make citations mandatory.</li>
           <li>Confidence threshold: below it, say "don't know" or fall back to a human.</li>
           <li>Mix structured and unstructured retrieval: deterministic API/SQL results for facts, RAG for text.</li>
+        </ul>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>Build a RAG pipeline with LangChain.</strong> Loader → <code>RecursiveCharacterTextSplitter</code> → embeddings → vector store (Chroma/FAISS) → <code>as_retriever(k=4)</code> → prompt with context + "cite or say you don't know" → LLM → output parser. Evaluate retrieval recall@k and faithfulness.</li>
+          <li><strong>How do you chunk financial or policy documents?</strong> Split on structure (sections, clauses), keep tables whole, 300–800 tokens with overlap, and attach metadata (product, <strong>effective date/version</strong>, region) so retrieval filters to the policy in force.</li>
+          <li><strong>Which embedding model, and why?</strong> Pick by recall@k on real user questions; consider language mix, domain terms, context length, hosting (PII may need to stay in your VPC), cost. Add BM25 for exact terms (product names, rates) and a reranker.</li>
+          <li><strong>Store conversation history and handle context limits?</strong> Last K turns verbatim + a rolling summary of older ones, plus a <strong>structured slot state</strong> (e.g. income, employment type) so key facts never depend on a lossy summary. Trim retrieved chunks by rerank score.</li>
+          <li><strong>A loan-eligibility chatbot: what does the LLM decide?</strong> Nothing final. The LLM collects inputs and explains; a deterministic rules engine or credit model decides, and the LLM cites the policy clause. Add guardrails (no promised approvals), PII redaction and audit logs.</li>
         </ul>
         </details>
       </section>

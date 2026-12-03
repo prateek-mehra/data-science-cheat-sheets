@@ -188,6 +188,10 @@ d.rotate(1)           # deque([3, 0, 1, 2])</code></pre>
         <li>Keys must be unique. Values may repeat, and modern Python dictionaries preserve insertion order.</li>
         <li>Iterating (for example, <code>list(d)</code>) a dictionary yields its keys in insertion order.</li>
       </ul>
+      <p><strong>Asked in interviews</strong></p>
+      <ul class="asked">
+        <li><strong>Small dict and tuple coding tasks (count, group, use a pair as a key)?</strong> Count with <code>d[k] = d.get(k, 0) + 1</code> or <code>Counter</code>; group with <code>defaultdict(list)</code>; invert with <code>{v: k for k, v in d.items()}</code>; sort by value with <code>sorted(d.items(), key=lambda kv: kv[1])</code>. A tuple can be a key (<code>d[(r, c)]</code>) because it's hashable, a list can't; a tuple holding a list raises <code>TypeError: unhashable type</code>.</li>
+      </ul>
       </details>
     </section>
     <section aria-labelledby="functions">
@@ -196,6 +200,31 @@ d.rotate(1)           # deque([3, 0, 1, 2])</code></pre>
         <li>Default argument values are evaluated when the function is created, not when it's called.</li>
         <li>Python closures use late binding: variables are looked up when the function is called, not when it is defined.</li>
         <li><code>*args</code> collects extra positional arguments into a tuple; <code>**kwargs</code> collects extra keyword arguments into a dict. Order: <code>def f(a, b=2, *args, c, **kwargs)</code>, where <code>c</code> is keyword-only. At a call site, <code>f(*lst, **d)</code> unpacks.</li>
+      </ul>
+      <p><strong>Asked in interviews</strong></p>
+      <ul class="asked">
+        <li><strong>Sync vs. async functions?</strong> A sync function blocks until it returns. An <code>async def</code> function is a coroutine: calling it returns an awaitable, and at each <code>await</code> it yields control to the event loop so other tasks run while it waits on I/O. Run many with <code>asyncio.gather(...)</code>. It's single-threaded concurrency, so it speeds up I/O-bound work (HTTP calls, DB queries, LLM APIs), not CPU-bound work (use multiprocessing); a blocking call inside a coroutine stalls the whole loop.</li>
+        <li><strong>What's a generator? What does <code>yield</code> do?</strong> A function with <code>yield</code> returns an iterator; each <code>next()</code> runs to the next <code>yield</code>, hands back a value and <strong>pauses with its state kept</strong>. Values are produced lazily, so memory is O(1): ideal for streaming files or batches. A generator expression <code>(x*x for x in xs)</code> is the one-line form.</li>
+        <li><strong>Write a data loader with OOP.</strong> A class with <code>__init__</code> (list files once), <code>__len__</code>, <code>__getitem__</code> (load one sample) and <code>__iter__</code> that <code>yield</code>s batches, keeping the last partial batch. No globals, no re-listing directories per batch.
+<pre><code>class Loader:
+    def __init__(self, root, batch_size=32):
+        self.items = [(os.path.join(root, c, f), c)
+                      for c in sorted(os.listdir(root))
+                      for f in sorted(os.listdir(os.path.join(root, c)))]
+        self.bs = batch_size
+    def __len__(self):
+        return -(-len(self.items) // self.bs)      # ceil
+    def __iter__(self):
+        for i in range(0, len(self.items), self.bs):
+            yield self.items[i:i + self.bs]</code></pre></li>
+        <li><strong>Pass by value vs. pass by reference?</strong> By value: the function gets a copy, so changes don't reach the caller. By reference: it gets the caller's variable itself (an alias), so reassigning it changes the caller's variable.</li>
+        <li><strong>Which one does Python use? Why is my list changed?</strong> Neither: <strong>pass by object reference</strong> ("call by sharing"). The parameter is a new name bound to the same object. <strong>Mutating</strong> it (<code>lst.append(4)</code>) is visible to the caller; <strong>rebinding</strong> it (<code>lst = [9]</code>, <code>n += 1</code> on an int) only changes the local name. Immutables (int, str, tuple) therefore behave like pass by value. To protect the caller, copy: <code>lst[:]</code>, <code>copy.deepcopy</code>.
+<pre><code>def f(a, b):
+    a.append(4)    # caller sees it
+    b = b + 1      # local only
+x, y = [1], 1
+f(x, y)            # x == [1, 4], y == 1</code></pre></li>
+        <li><strong>Can I access a pointer in Python?</strong> No pointer arithmetic: every name is already a reference. <code>id(x)</code> gives the object's identity (its address in CPython), <code>is</code> compares identity, and <code>ctypes</code> exists for C interop only.</li>
       </ul>
       </details>
     </section>

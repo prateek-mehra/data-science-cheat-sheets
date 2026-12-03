@@ -66,6 +66,12 @@
         <tr><td>8. Monitor and iterate (5 min)</td><td>Data and prediction drift, quality on fresh labels, retraining triggers, feedback loops.</td></tr>
       </table>
       <div class="note">Draw the diagram in two halves: an offline pipeline (data → labels → training → registry) and an online path (request → features → model → post-processing → action).</div>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>Walk through the ML lifecycle end to end. What data wrangling do you do?</strong> Problem + business metric → data sources and labels → EDA (distributions, missing, outliers, leakage) → cleaning, joins, features → split (time/group-aware) → baseline → model + tuning → offline eval → deploy (batch/real time) → monitor drift and KPI → retrain.</li>
+          <li><strong>End-to-end case: detect cancer from images, text and numeric data.</strong> Say which task: localise lesions (detector) or diagnose an image (classifier with transfer learning). Biopsy-confirmed labels, <strong>patient-level splits</strong>, imbalance handling, metric = sensitivity at fixed specificity / PR-AUC, threshold set with clinicians, human in the loop, Grad-CAM for explainability, drift across hospitals and scanners. Keep colour for histopathology/dermatology; grayscale only suits X-ray/CT.</li>
+          <li><strong>What is MLOps? What are the components of an ML pipeline?</strong> DevOps practices applied to models, so training and deployment are reproducible and monitored. Components: data ingestion and validation → feature pipeline (feature store) → training with experiment tracking (MLflow/W&amp;B) → evaluation gate → model registry with versions → CI/CD that builds and tests a serving image → deployment (batch or online) → monitoring (drift, quality, latency) → retraining trigger. Orchestrated by Airflow/Kubeflow, everything in version control.</li>
+        </ul>
       </details>
     </section>
 
@@ -118,6 +124,14 @@
         <tr><td>Cascade</td><td>A cheap model handles easy cases; uncertain ones go to a bigger model or a human. Cuts cost while keeping precision.</td></tr>
       </table>
       <div class="note">Always include: a kill switch, a rule-based fallback, model versioning in a registry, and the ability to roll back.</div>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>How do you build a Docker image? Common Dockerfile commands?</strong> <code>docker build -t app:1.0 .</code> with <code>FROM, WORKDIR, COPY, RUN, ENV, EXPOSE, CMD/ENTRYPOINT</code>. Copy <code>requirements.txt</code> and install before copying code so layers cache; slim base, multi-stage builds.</li>
+          <li><strong>How does Kubernetes spin up a pod? How do you debug one?</strong> Apply a Deployment → API server stores it → controller creates a ReplicaSet → pods → scheduler picks a node by resources/affinity → kubelet pulls the image and starts containers → readiness probe gates Service traffic. Debug: <code>kubectl get pods</code>, <code>describe pod</code> (ImagePullBackOff, OOMKilled, Pending), <code>logs -p</code>, <code>exec -it … sh</code>, <code>port-forward</code>, <code>top pod</code>.</li>
+          <li><strong>What is Cloud Run, and when would you use it?</strong> Serverless containers on GCP: deploy a Docker image, get an HTTPS endpoint that autoscales from zero on request load (set min/max instances, CPU/memory, concurrency per instance). Good for stateless, bursty online inference (FastAPI + a CPU model); pay per use. Watch cold starts (keep min instances ≥ 1 for latency) and request timeouts; use GKE or Vertex AI endpoints for GPUs or long-running jobs.</li>
+          <li><strong>Why Airflow?</strong> It schedules and orchestrates batch pipelines as DAGs in Python: dependencies, retries, backfills, SLAs, alerting and a UI to see each run. Use it for scheduled ETL, batch inference and retraining; not for low-latency serving or streaming. Run heavy steps in containers (<code>KubernetesPodOperator</code>) so workers stay light.</li>
+          <li><strong>Walk me through your deployment process.</strong> Package the model and code in a Docker image → CI runs unit and golden-sample tests → push to a registry with a version tag → deploy: batch as a scheduled DAG writing to a table, or real time as an API service with autoscaling and secrets from env/secret manager → shadow or canary first → monitor latency, errors and prediction drift → roll back by redeploying the previous tag.</li>
+        </ul>
       </details>
     </section>
 
@@ -130,6 +144,11 @@
         <li><strong>Gradual rollout:</strong> 1% → 10% → 50% → 100%, with automatic rollback on guardrail breaches.</li>
         <li>When an A/B test isn't possible (operations, safety), use a before/after comparison with a control group, or human audit of a sample.</li>
       </ul>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>The CEO gives you a budget to prove your project's true impact. What do you do?</strong> Spend it on <strong>ground truth and a credible design</strong>, not just compute: stratified random sample of sites → paid human audits (e.g. CCTV review, spot checks) to measure the error/fraud rate before vs. after with a 95% CI; staggered rollout or difference-in-differences on matched sites for the downstream KPI; convert to money (lost orders × margin, penalties, wages). One page: rate X% → Y%, ₹Z/month, method, confidence.</li>
+          <li><strong>"We couldn't measure the baseline."</strong> Never stop there: name the audit you'd run to measure it, and the proxy metric you tracked meanwhile.</li>
+        </ul>
       </details>
     </section>
 
@@ -144,6 +163,10 @@
         <tr><td>Business KPIs</td><td>The number the system exists to move.</td></tr>
         <tr><td>Retraining</td><td>On a schedule, or triggered by drift or a quality drop. Re-evaluate before promoting the new model.</td></tr>
       </table>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>When would you retrain a search recommendations model?</strong> On a schedule matched to how fast behaviour changes (daily/weekly), and on triggers: input or prediction drift, a drop in online CTR/conversion, catalogue changes, or launching in a new country whose users behave differently. Validate offline and A/B before promoting.</li>
+        </ul>
       </details>
     </section>
 
@@ -176,6 +199,20 @@
         <tr><td>Video variant (asked in an interview)</td><td>Labels: implicit feedback, with the ranker predicting <strong>expected watch time</strong> (not clicks, which reward clickbait). Negatives from impressions that weren't watched. Candidate sources: watch-history two-tower, subscriptions, trending. Watch out for feedback loops; add exploration.</td></tr>
       </table>
       <div class="note">I haven't built a recommender. If asked, say so and reason from this outline.</div>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Worked example: delivery routing and demand forecasting</h2></summary>
+      <p>"Plan routes for multi-order deliveries" and "how would you forecast demand?", both asked to a CV-heavy candidate.</p>
+      <table>
+        <tr><th>Question</th><th>Answer outline</th></tr>
+        <tr><td>Name the problem</td><td>Ordering many stops per rider is a <strong>TSP / vehicle routing problem with time windows (VRPTW)</strong>, NP-hard. Dijkstra/A* are only point-to-point shortest paths: use them (or OSRM/Google) to fill the travel-time matrix.</td></tr>
+        <tr><td>Inputs and constraints</td><td>Traffic-aware time matrix, customer time windows, rider capacity and shift, service time per stop, depot.</td></tr>
+        <tr><td>Solve</td><td><strong>OR-Tools</strong> routing solver; or heuristics: nearest neighbour or Clarke–Wright savings, then 2-opt / local search. Re-optimise as new orders arrive.</td></tr>
+        <tr><td>Business metrics</td><td>On-time %, SLA breaches, cost per delivery (km and fuel per order), orders per rider-hour, complaints/returns from delays. Extra fuel = (actual − planned km from GPS) × cost/km.</td></tr>
+        <tr><td>Demand forecasting</td><td>SKU × store × day/hour. Baselines: seasonal naive, moving average. Then GBMs on lags, rolling means, calendar, price/promo, weather (or Prophet per series + hierarchy reconciliation). Metric: WAPE and bias, plus the asymmetric cost of stockout vs. spoilage for perishables. Rolling-origin backtests.</td></tr>
+      </table>
       </details>
     </section>
 
