@@ -5,13 +5,13 @@ Run from anywhere:
 
     python3 tools/quiz_server.py
 
-then open http://localhost:8000/quizzes/pandas-rapid-fire-quiz.html
-or http://localhost:8000/quizzes/python-rapid-fire-quiz.html.
+then open http://localhost:8000/quizzes/pandas-rapid-fire-quiz.html,
+http://localhost:8000/quizzes/python-rapid-fire-quiz.html, or one of the multiple-choice quizzes
+(ml-breadth-quiz.html, ml-depth-quiz.html, probability-quiz.html, statistics-quiz.html).
 
 It serves the repository as static files and accepts one kind of write per quiz:
-POST /api/pandas-rounds or /api/python-rounds with a finished round (or a list of rounds) as JSON.
-Rounds are appended to quizzes/pandas-rounds.js or quizzes/python-rounds.js, which
-quizzes/pandas-quiz-reports.html and quizzes/python-quiz-reports.html load to build their report cards.
+POST /api/<quiz>-rounds (see QUIZZES below) with a finished round (or a list of rounds) as JSON.
+Rounds are appended to quizzes/<quiz>-rounds.js, which the quiz's reports page loads to build its cards.
 Standard library only; binds to 127.0.0.1 so nothing outside this machine can reach it.
 """
 import argparse
@@ -28,6 +28,11 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 QUIZZES = {
     "/api/pandas-rounds": ("pandas-rounds.js", "Pandas Rapid Fire", "pandas-quiz-reports.html", "PANDAS_ROUNDS"),
     "/api/python-rounds": ("python-rounds.js", "Python Rapid Fire", "python-quiz-reports.html", "PYTHON_ROUNDS"),
+    # Multiple-choice quizzes (engine: quizzes/mcq-quiz.js, settings: quizzes/mcq-quizzes.js)
+    "/api/ml-breadth-rounds": ("ml-breadth-rounds.js", "ML Breadth Quiz", "ml-breadth-quiz-reports.html", "ML_BREADTH_ROUNDS"),
+    "/api/ml-depth-rounds": ("ml-depth-rounds.js", "ML Depth Quiz", "ml-depth-quiz-reports.html", "ML_DEPTH_ROUNDS"),
+    "/api/probability-rounds": ("probability-rounds.js", "Probability Quiz", "probability-quiz-reports.html", "PROBABILITY_ROUNDS"),
+    "/api/statistics-rounds": ("statistics-rounds.js", "Statistics Quiz", "statistics-quiz-reports.html", "STATISTICS_ROUNDS"),
 }
 MAX_BODY = 1_000_000
 REQUIRED = ("date", "round", "score", "items")
@@ -146,7 +151,8 @@ def main():
     url = "http://localhost:%d/quizzes/pandas-rapid-fire-quiz.html" % args.port
     base = "http://localhost:%d/quizzes/" % args.port
     print("Serving %s\nPandas quiz: %s\nPython quiz: %spython-rapid-fire-quiz.html\n"
-          "Reports:     %spandas-quiz-reports.html · %spython-quiz-reports.html\nCtrl+C to stop."
+          "MCQ quizzes: %s{ml-breadth,ml-depth,probability,statistics}-quiz.html\n"
+          "Reports:     %s<quiz>-quiz-reports.html\nCtrl+C to stop."
           % (root, url, base, base, base))
     if args.open:
         webbrowser.open(url)

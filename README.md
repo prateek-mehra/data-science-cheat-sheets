@@ -35,16 +35,21 @@ mindmap
       Statistics
       ML optimizers
       ML losses
+      ML breadth quiz
+      Probability quiz
+      Statistics quiz
     Deep learning
       PyTorch
       YOLO architecture
       YOLO evolution timeline
+      ML depth quiz
     System design round
       System design
     Quiz reports
       Python MCQ quiz reports
       Python rapid fire quiz reports
       Pandas quiz reports
+      ML breadth, ML depth, probability and statistics quiz reports
 ```
 
 ## Sheets
@@ -63,13 +68,18 @@ mindmap
 | 📐 ML fundamentals | [Statistics](sheets/statistics-cheatsheet.html) | Descriptive stats, distributions, CLT, confidence intervals, hypothesis tests, A/B sample size |
 | 📐 ML fundamentals | [ML optimizers](sheets/ml-optimizers-cheatsheet.html) | Core formulas, what each optimizer adds, and when it appeared |
 | 📐 ML fundamentals | [ML losses](sheets/ml-losses-cheatsheet.html) | Picking a loss for the task, target structure and errors you care about |
+| 📐 ML fundamentals | [ML breadth quiz](quizzes/ml-breadth-quiz.html) | Timed multiple-choice quiz from 100 questions: probability, statistics, linear models, trees, SVM/k-NN, clustering, metrics, validation, optimizers, DL basics |
+| 📐 ML fundamentals | [Probability quiz](quizzes/probability-quiz.html) | Timed multiple-choice quiz from 100 questions: counting, Bayes, distributions, expectation, CLT, Markov chains and classic interview puzzles |
+| 📐 ML fundamentals | [Statistics quiz](quizzes/statistics-quiz.html) | Timed multiple-choice quiz from 100 questions: estimation, intervals, hypothesis tests, A/B experiments, regression, multiple testing, bootstrap |
 | 🧠 Deep learning | [PyTorch](sheets/pytorch-cheatsheet.html) | Update rule, batch vs mini-batch, training loop, a small CNN |
 | 🧠 Deep learning | [YOLO architecture](sheets/yolo-architecture-cheatsheet.html) | Major architectural shifts from YOLOv1 to YOLO26 |
 | 🧠 Deep learning | [YOLO evolution](sheets/yolo-architecture-evolution.html) | Interactive YOLO architecture timeline |
+| 🧠 Deep learning | [ML depth quiz](quizzes/ml-depth-quiz.html) | Timed multiple-choice quiz from 100 questions: PyTorch, CNNs, CV training and face verification, detection, quantization, OCR/VLMs, transformers, LLM tuning and inference, RAG |
 | 🏗️ System design round | [System design](sheets/system-design-cheatsheet.html) | Requirements, scaling, storage, reliability and trade-offs |
 | 📝 Quiz reports | [Quiz reports](quizzes/quiz-reports.html) | Python MCQ quiz history with strengths and weaknesses |
 | 📝 Quiz reports | [Python rapid fire reports](quizzes/python-quiz-reports.html) | Python Rapid Fire round history with strengths, weaknesses and learnings |
 | 📝 Quiz reports | [Pandas quiz reports](quizzes/pandas-quiz-reports.html) | Pandas Rapid Fire round history with strengths, weaknesses and learnings |
+| 📝 Quiz reports | [ML breadth](quizzes/ml-breadth-quiz-reports.html) · [ML depth](quizzes/ml-depth-quiz-reports.html) · [Probability](quizzes/probability-quiz-reports.html) · [Statistics](quizzes/statistics-quiz-reports.html) reports | Multiple-choice round history with strengths, weaknesses and learnings |
 
 ## Previews
 

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quiz Reports</title>
+<style>
+  :root { --ink: #172026; --muted: #52616b; --line: #d7dee4; --soft: #f5f7f9; --blue: #0b67b2; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); background: #fff; font: 14px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 24px; }
+  header { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 2px solid var(--ink); }
+  h1 { margin: 0 0 5px; font-size: 30px; line-height: 1.1; }
+  .subtitle, .muted, .meta { color: var(--muted); }
+  a { color: var(--blue); }
+  main > section { margin: 16px 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; scroll-margin-top: 12px; }
+  h2 { margin: 0 0 4px; font-size: 18px; }
+  h3 { margin: 18px 0 4px; font-size: 15px; }
+  p { margin: 10px 0 0; }
+  pre { overflow-x: auto; margin: 10px 0 0; padding: 14px; border-radius: 6px; background: var(--soft); font: 12.5px/1.55 "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+  code { font: 13px/1.55 "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+  ul, ol { margin: 8px 0 0; padding-left: 20px; }
+  li { margin: 3px 0; }
+  ol > li { margin: 12px 0; }
+  @media (max-width: 600px) { main { padding: 16px; } }
+  details.card > summary { cursor: pointer; list-style: none; }
+  details.card > summary::-webkit-details-marker { display: none; }
+  .meta { font-size: 13px; }
+  .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 14px 0 0; }
+  .metric { padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; }
+  .metric strong { display: block; font-size: 18px; }
+  .metric span { color: var(--muted); font-size: 12px; }
+  details.card details { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; }
+  details.card details > summary { cursor: pointer; font-weight: 600; }
+  .empty { color: var(--muted); border-style: dashed; }
+  ol.opts { list-style: none; padding-left: 4px; } ol.opts > li { margin: 2px 0; }
+</style>
+</head>
+<!-- Report cards (<section id="probability-NNN">) are built by mcq-reports.js from probability-rounds.js. See AGENTS.md. -->
+<body data-quiz="probability">
+<main></main>
+<script src="probability-rounds.js"></script>
+<script src="mcq-quizzes.js"></script>
+<script src="mcq-reports.js"></script>
+</body>
+</html>
