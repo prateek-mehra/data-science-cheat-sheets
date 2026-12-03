@@ -172,7 +172,7 @@
         </table>
         </details>
       </section>
-      <section>
+      <section id="gaussian">
         <details class="card"><summary><h2>Gaussian (normal)</h2></summary>
         <div class="math-block"><p>Bell shaped, symmetric, defined by mean \(\mu\) and variance \(\sigma^2\):</p>\[ p(x) = \dfrac{1}{\sqrt{2\pi\sigma^2}}\, e^{-\frac{(x-\mu)^2}{2\sigma^2}} \]</div>
         <div class="note">Continuous, so \(p(x)\) is a density: probabilities are areas under it, and \(P(X = x) = 0\).</div>
@@ -216,6 +216,19 @@
       window.addEventListener("afterprint", function () {
         opened.forEach(function (d) { d.open = false; }); opened = [];
       });
+    })();
+  </script>
+  <script>
+    (function () {
+      function revealHash() {
+        var el = location.hash && document.getElementById(location.hash.slice(1));
+        if (!el) return;
+        var d = el.tagName === 'SECTION' ? el.querySelector('details') : el.closest('details');
+        while (d) { d.open = true; d = d.parentElement && d.parentElement.closest('details'); }
+        el.scrollIntoView({ block: 'start' });
+      }
+      window.addEventListener('hashchange', revealHash);
+      revealHash();
     })();
   </script>
 </body>

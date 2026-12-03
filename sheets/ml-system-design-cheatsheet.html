@@ -209,7 +209,7 @@
       </details>
     </section>
 
-    <section>
+    <section id="routing-forecasting">
       <details class="card"><summary><h2>Worked example: delivery routing and demand forecasting</h2></summary>
       <p>"Plan routes for multi-order deliveries" and "how would you forecast demand?", both asked to a CV-heavy candidate.</p>
       <table>
@@ -288,5 +288,18 @@
       </details>
     </section>
   </main>
+  <script>
+    (function () {
+      function revealHash() {
+        var el = location.hash && document.getElementById(location.hash.slice(1));
+        if (!el) return;
+        var d = el.tagName === 'SECTION' ? el.querySelector('details') : el.closest('details');
+        while (d) { d.open = true; d = d.parentElement && d.parentElement.closest('details'); }
+        el.scrollIntoView({ block: 'start' });
+      }
+      window.addEventListener('hashchange', revealHash);
+      revealHash();
+    })();
+  </script>
 </body>
 </html>
