@@ -166,6 +166,18 @@
         <div class="note">Continuous, so \(p(x)\) is a density: probabilities are areas under it, and \(P(X = x) = 0\).</div>
         </details>
       </section>
+      <section id="birthday-problem">
+        <details class="card"><summary><h2>"At least one" via the complement: birthday problem</h2></summary>
+        <p>P(at least two of \(n\) share a birthday) \(= 1-\dfrac{365}{365}\cdot\dfrac{364}{365}\cdots\dfrac{365-n+1}{365}\approx 1-e^{-n(n-1)/(2\cdot365)}\).</p>
+        <table>
+          <tr><th>\(n\)</th><th>P(shared)</th></tr>
+          <tr><td>23</td><td>≈ 0.51</td></tr>
+          <tr><td>50</td><td>≈ 0.97</td></tr>
+          <tr><td>70</td><td>≈ 0.999</td></tr>
+        </table>
+        <div class="note">The intuition trap is \(n/365\). What matters is the number of <strong>pairs</strong>, \(\binom{50}{2}=1225\), each matching with probability 1/365. For any "at least one" question, compute 1 − P(none).</div>
+        </details>
+      </section>
       <section>
         <details class="card"><summary><h2>Question-solving checklist</h2></summary>
         <table>

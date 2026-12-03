@@ -160,7 +160,7 @@ web      1677
 store     966
 APP       119
 WEB       103
-STORE      50</code></pre><p class="why">Rare categories (&lt; 1%) can be grouped into <code>"Other"</code>. High-cardinality columns (hundreds of values) shouldn't be one-hot encoded naively.</p></div></details>
+STORE      50</code></pre><p class="why">Rare categories (&lt; 1%) can be grouped into <code>"Other"</code>. High-cardinality columns (hundreds of values) shouldn't be one-hot encoded naively. <strong>ID-like numbers (zip code, store ID) are categories:</strong> never scale them. Use target encoding (out-of-fold), frequency encoding, a prefix, or join real features (geo lat/long, region stats).</p></div></details>
       <h3 class="eda-group">Relationship with the target</h3>
       <details class="eda"><summary><code class="py"><span class="n">df</span><span class="p">[</span><span class="n">target</span><span class="p">]</span><span class="o">.</span><span class="n">value_counts</span><span class="p">(</span><span class="n">normalize</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code> <span class="tag">class balance</span></summary><div><pre class="out"><code>0    0.747
 1    0.253</code></pre><p class="why">25% positives means imbalanced classes: use ROC AUC/F1, not accuracy, and <code>stratify=y</code>.</p></div></details>
@@ -340,12 +340,13 @@ NaN        0.208    197</code></pre><p class="why">Same idea with group sizes, s
         <li><strong>Params:</strong> <code>eps</code> (neighbourhood radius) and <code>min_samples</code> (points needed within <code>eps</code>).</li>
         <li><strong>Core point:</strong> has ≥ <code>min_samples</code> neighbours. <strong>Border point:</strong> fewer neighbours but within <code>eps</code> of a core point. <strong>Noise:</strong> neither (label −1).</li>
         <li><strong>Wins over K-means:</strong> no K needed, arbitrary shapes, flags outliers.</li>
+        <li><strong>Lat/long:</strong> <code>DBSCAN(eps=50/6371000, min_samples=5, metric="haversine", algorithm="ball_tree")</code> on <code>np.radians(coords)</code>, so <code>eps</code> is in metres.</li>
         <li><strong>Fails on:</strong> clusters of varying density (one <code>eps</code> can't fit all; try HDBSCAN) and high-dimensional data.</li>
         <li><strong>Curse of dimensionality:</strong> in high dimensions points become almost equally distant, so distance-based methods (K-means, DBSCAN, kNN) lose meaning. Reduce dimensions (PCA) or use embeddings first.</li>
       </ul>
     </details></section>
 
-    <section class="step"><details><summary><h2>Embeddings &amp; transformers</h2></summary>
+    <section class="step" id="embeddings-transformers"><details><summary><h2>Embeddings &amp; transformers</h2></summary>
       <ul>
         <li><strong>Embedding:</strong> dense vector where semantically similar inputs sit close (compare with cosine similarity). Captures context better than sparse one-hot/TF-IDF.</li>
         <li><strong>Token embeddings:</strong> each token maps to a learned dense vector.</li>
@@ -353,11 +354,29 @@ NaN        0.208    197</code></pre><p class="why">Same idea with group sizes, s
         <li><strong>Self-attention:</strong> each token attends to every other token; \(Q, K, V\) are learned projections of the input:
           \[ \operatorname{Attention}(Q,K,V)=\operatorname{softmax}\!\left(\frac{QK^\mathsf{T}}{\sqrt{d_k}}\right)V \]
           Dividing by \(\sqrt{d_k}\) keeps the softmax from saturating.</li>
+        <li><strong>How an LLM is built:</strong> pre-train a decoder-only transformer on next-token prediction → supervised fine-tuning on instruction/response pairs → preference alignment (RLHF or DPO). Adapt it with prompting → RAG (knowledge) → fine-tuning (format, behaviour) → distillation into a smaller model.</li>
+        <li><strong>Full fine-tuning vs. PEFT:</strong> full updates every weight (most memory, one model copy per task). PEFT freezes the base and trains a small add-on: <strong>LoRA</strong> learns low-rank \(W + BA\) (well under 1% of params, MB-sized adapters); <strong>QLoRA</strong> does it on a 4-bit base. A hosted model you can't download is adapted through the provider's fine-tuning API on a small curated set.</li>
+        <li><strong>Sampling:</strong> <em>temperature</em> divides logits before softmax (&lt;1 sharper, 0 ≈ greedy, &gt;1 more random); <em>top-k</em> keeps the k likeliest tokens; <em>top-p</em> keeps the smallest set whose probability sums to p, so it adapts to the model's confidence.</li>
+      </ul>
+    </details></section>
+
+    <section class="step" id="retrieval-reranking"><details><summary><h2>Retrieval, BM25 &amp; reranking (RAG)</h2></summary>
+      <p><strong>Ingest:</strong> load → clean → chunk (~300–800 tokens, 10–20% overlap, split on headings) → <strong>embed</strong> each chunk → store vector + text + metadata (Chroma, FAISS, pgvector; HNSW index). <strong>RAG vs. fine-tune:</strong> RAG for knowledge, fine-tuning for style and behaviour.</p>
+      <p><strong>Stack:</strong> retrieve (BM25 + dense, top ~100) → fuse (reciprocal rank fusion) → rerank (cross-encoder, top ~20–50) → LLM.</p>
+      \[ \text{BM25}(D,Q)=\sum_{q\in Q}\text{IDF}(q)\,\frac{f(q,D)\,(k_1+1)}{f(q,D)+k_1\left(1-b+b\,\frac{|D|}{\text{avgdl}}\right)} \]
+      <ul>
+        <li><strong>IDF:</strong> rare terms count more. <strong>\(k_1\approx1.2\text{–}2\):</strong> repeats saturate. <strong>\(b\approx0.75\):</strong> long docs don't win by length. These two knobs are what make it more than TF-IDF.</li>
+        <li><strong>Why BM25 next to embeddings:</strong> exact matches (codes, IDs, acronyms, rare jargon) that dense vectors blur. No training, cheap, explainable.</li>
+        <li><strong>RRF:</strong> \( \text{score}(d)=\sum_{r} 1/(60+\text{rank}_r(d)) \). Works on ranks, so BM25 and cosine scales don't need calibrating.</li>
+        <li><strong>Bi-encoder vs. cross-encoder:</strong> a bi-encoder embeds query and doc separately (fast, indexable, used for retrieval). A cross-encoder reads them together (accurate, slow, used for reranking a short list).</li>
+        <li><strong>Choosing an embedding model:</strong> recall@k on your own labelled queries, then multilingual, context length, open weights, cost per 1M tokens. Know the reason for every component on your resume, even ones you didn't pick.</li>
+        <li><strong>Evaluate:</strong> retrieval recall@k / MRR / nDCG; answer faithfulness and correctness on a gold set.</li>
       </ul>
     </details></section>
 
     <section class="step"><details><summary><h2>Forecasting: Prophet &amp; MAPE</h2></summary>
       <p>Prophet models trend + seasonality + holidays; handles trend shifts and missing business data with little tuning.</p>
+      <p>\( y(t)=g(t)+s(t)+h(t)+\beta^\top x(t)+\varepsilon \): \(g\) piecewise-linear trend with changepoints (<code>changepoint_prior_scale</code>), \(s\) Fourier-series seasonality (<code>fourier_order</code> = sine/cosine pairs; higher = sharper, can overfit), \(h\) holidays, \(x\) extra regressors whose <strong>future values you must supply</strong>. No stationarity needed (unlike ARIMA: check with ADF/KPSS, difference if not).</p>
       \[ \text{MAPE}=\frac{100}{N}\sum_{i=1}^{N}\left|\frac{y_i-\hat y_i}{y_i}\right| \]
       <p class="why">Scale-free percentage error; undefined when \(y_i=0\) and blows up near zero (use MAE or sMAPE there).</p>
     </details></section>
@@ -383,6 +402,96 @@ NaN        0.208    197</code></pre><p class="why">Same idea with group sizes, s
         <li>Feature-count mismatch at predict time: you forgot to <code>reindex</code> test to the train columns.</li>
         <li>Forgot an argument? <code>help(train_test_split)</code> and <code>dir(sklearn.preprocessing)</code> work offline.</li>
       </ul>
+    </details></section>
+    <section class="step" id="interview-learnings"><details><summary><h2>Learnings from past interviews</h2></summary>
+
+      <h3>ML fundamentals screen: outliers, imputation, encoding an ID, RAG</h3>
+      <p class="why">~17-min rapid-fire screen: project impact, when and how to use RAG, then data-prep questions.</p>
+      <p><strong>Top 3 fixes</strong></p>
+      <ol>
+        <li><strong>IDs are categories, not numbers.</strong> Never scale a zip code, store ID or user ID. If the interviewer asks the same question twice, your answer is wrong: stop and rethink aloud.</li>
+        <li><strong>Own your side projects with specifics.</strong> "I built X: chunk size, embedding model, vector DB, k, what I'd change", never "as per my learning".</li>
+        <li><strong>Answer data-prep questions as detect → diagnose → treat</strong>, and say "fit on train only".</li>
+      </ol>
+      <table>
+        <tr><th>Asked</th><th>Ideal answer</th></tr>
+        <tr><td>When to use RAG?</td><td>The model needs private or fresh facts, with citations. Cheaper and faster to update than fine-tuning. Fine-tune for <strong>style/format/behaviour</strong>, RAG for <strong>knowledge</strong>.</td></tr>
+        <tr><td>RAG process? Chunks go straight into the vector DB?</td><td>No. Load → chunk (~300–800 tokens, 10–20% overlap) → <strong>embed</strong> → store vector + text + metadata. Query: embed → top-k ANN → (hybrid BM25 + rerank) → prompt with "cite or say I don't know" → generate. See <a href="#retrieval-reranking">retrieval</a>.</td></tr>
+        <tr><td>How do you find outliers?</td><td>IQR fences (Q1 − 1.5·IQR, Q3 + 1.5·IQR), z &gt; 3 or robust z (median/MAD), Isolation Forest / LOF for many features. Then treat: error → fix/drop; real → cap, log, robust model; sometimes it <em>is</em> the signal (fraud).</td></tr>
+        <tr><td>Impute numeric + categorical?</td><td>Ask why it's missing first. Numeric: median, group median, KNN/Iterative. Categorical: mode or a <code>"Missing"</code> level. Add an <code>is_missing</code> flag. Drop rows only if few and random. Fit on train only, inside a Pipeline.</td></tr>
+        <tr><td>Missing zip code; how to encode it?</td><td>Impute from the rest of the address (geocode). Encode as a <strong>category</strong>: target encoding (smoothed, out-of-fold), frequency encoding, a prefix for region, or best, join geo features (lat/long, density, income). One-hot only if few values.</td></tr>
+        <tr><td>Business impact of your project?</td><td>Lead with it, and state relative vs. absolute: "X fell 16% (relative) over N weeks across M cities, plus build-vs-buy savings."</td></tr>
+        <tr><td>Why change?</td><td>Forward-looking and specific to their work. Never about people.</td></tr>
+      </table>
+
+      <h3>Extract risk signals from loan-collection call recordings</h3>
+      <p class="why">ML design inside a project deep dive (RAG and speech projects), with cost estimates asked at each step.</p>
+      <p><strong>Top 3 fixes</strong></p>
+      <ol>
+        <li><strong>Never guess on your own project.</strong> For each component: what, why this one, what it beat, the metric. See <a href="#retrieval-reranking">retrieval &amp; reranking</a>.</li>
+        <li><strong>Derive every cost; don't quote one.</strong> Show the formula, then the number. A wrong number with a method beats a right one without.</li>
+        <li><strong>Defend build vs. buy with a table:</strong> domain accuracy (WER), cost at volume, latency, privacy, then a decision.</li>
+      </ol>
+      <table>
+        <tr><th>Asked</th><th>Ideal answer</th></tr>
+        <tr><td>Why BM25 for reranking?</td><td>BM25 is usually a <em>retriever</em>: it catches exact terms that dense vectors miss. Fuse with dense via RRF, then rerank with a cross-encoder. IDF + \(k_1\) saturation + \(b\) length normalisation.</td></tr>
+        <tr><td>Why self-host ASR instead of an API?</td><td>Measured WER on domain audio (alphanumerics, Hinglish), break-even volume, latency, and audio/PII staying in the VPC.</td></tr>
+        <tr><td>ASR cost per minute?</td><td>API ≈ $0.003–0.006/min, i.e. ₹0.25–0.50 (check current prices). State the formula before the number. Self-hosted ≈ GPU $/hr ÷ (60 × real-time factor): $1/hr at 50× RTF ≈ $0.0003/min.</td></tr>
+        <tr><td>LLM cost for 20k calls/day?</td><td>20k × 5 min × 150 wpm × 1.3 tok/word ≈ 19.5M input tokens/day. On a small model (~$0.1–0.2 per 1M) that's ~$2–4/day. A call transcript is 15–30× a short feedback, not 3×.</td></tr>
+        <tr><td>18 questions per transcript?</td><td>One call with a JSON schema answers all of them, so the transcript is paid for once. Add prompt caching for the shared instructions.</td></tr>
+        <tr><td>Detect profanity?</td><td>Lexicon/regex first (Hindi, English, transliterations), with the ASR profanity filter <strong>off</strong>. Use the LLM only for context and severity.</td></tr>
+        <tr><td>Embeddings + classifier for many labels?</td><td>Multi-label means a sigmoid per label (one-vs-rest) with per-label thresholds, not softmax confidence. Bootstrap labels with the LLM, then human-check a sample.</td></tr>
+      </table>
+
+      <h3>Pipeline</h3>
+      <pre><code>audio → VAD → diarise (agent / customer) → ASR (Hinglish, word timestamps)
+      → redact PII → rules (profanity lexicon, keywords)
+      → LLM: one call → JSON {intent, promise_to_pay, date, dispute,
+                              hardship, agent_compliance, sentiment, evidence}
+      → (at scale) distil into a multi-label classifier on embeddings
+      → gold set: per-signal precision / recall, drift monitoring
+      → features for collections priority, risk model, agent QA</code></pre>
+
+      <h3>GenAI and MLOps screen: LLM training, sampling, a falling recommender</h3>
+      <p class="note">Rapid-fire GenAI concepts, cloud/Airflow tooling, then two short case questions.</p>
+      <p><strong>Top 3 fixes</strong></p>
+      <ol>
+        <li><strong>Tell the LLM lifecycle as one story:</strong> pre-train → SFT → RLHF/DPO → adapt (prompt, RAG, LoRA). See <a href="#embeddings-transformers">embeddings &amp; transformers</a>.</li>
+        <li><strong>Never quote an unpublished number as fact.</strong> Say "not disclosed; estimates are ~X".</li>
+        <li><strong>Debug a metric drop in a fixed order:</strong> verify the metric → segment → pipeline health → drift → feedback loop.</li>
+      </ol>
+      <table>
+        <tr><th>Asked</th><th>Ideal answer</th></tr>
+        <tr><td>What are LLMs and how are they created?</td><td>Decoder-only transformers trained on next-token prediction over trillions of tokens, then instruction-tuned (SFT) and aligned on preferences (RLHF/DPO).</td></tr>
+        <tr><td>Training techniques for LLMs?</td><td>Pre-training, SFT, RLHF/DPO, continued pre-training on domain text, full fine-tuning, PEFT (LoRA, QLoRA, adapters, prompt tuning), distillation.</td></tr>
+        <tr><td>PEFT vs. fine-tuning?</td><td>All weights vs. a small trainable add-on on a frozen base. PEFT: far less GPU memory, tiny swappable adapters, less forgetting, close quality for most tasks.</td></tr>
+        <tr><td>Parameter count of a small hosted model? Retrain it cheaply?</td><td>Sizes of closed models usually aren't published. Adapt via the provider's fine-tuning API on a few hundred to a few thousand curated (often distilled) examples, after beating a prompt + RAG baseline.</td></tr>
+        <tr><td>What are embeddings?</td><td>Dense vectors from a trained encoder where similar meaning is close (cosine). Used for search, RAG, clustering, recommendations.</td></tr>
+        <tr><td>Temperature, top-p, top-k?</td><td>Logit scaling; nucleus set by cumulative probability; fixed k most likely tokens. Low temperature for extraction, ~0.7 with top-p 0.9 for open text.</td></tr>
+        <tr><td>GCP databases?</td><td>Cloud SQL / AlloyDB (Postgres), Spanner (global relational), Firestore (documents), Bigtable (wide-column, time series), Memorystore (Redis), BigQuery (warehouse).</td></tr>
+        <tr><td>Airflow operators?</td><td>One task template each: <code>PythonOperator</code>, <code>BashOperator</code>, SQL/BigQuery operators, <code>KubernetesPodOperator</code>; <strong>sensors</strong> wait for a file or partition; hooks hold connections.</td></tr>
+        <tr><td>Recommender fine for a month, then response rate drops?</td><td>Verify tracking → segment (platform, new vs. returning, category) → stale features or a broken join → drift (season, catalogue, prices, campaign traffic) → feedback-loop fatigue (same items shown, trained on its own clicks). Fix: retrain on recent data, add exploration and diversity, alert on drift.</td></tr>
+        <tr><td>Everything looks healthy but accuracy keeps falling?</td><td>Concept drift: P(y | x) moved. Check performance by time slice and PSI per feature, retrain on a sliding window with recency weights, add a drift-triggered retrain.</td></tr>
+        <tr><td>Market segmentation: classical ML or GenAI?</td><td>Clustering (RFM features + K-means/GMM) for structured data: cheap, reproducible, explainable. GenAI only to embed unstructured text as extra features or to describe the clusters.</td></tr>
+      </table>
+
+      <h3>Business case: does a sign-up incentive pay for itself?</h3>
+      <p class="note">Profit case after two coding questions, then targeting a small minority segment.</p>
+      <p><strong>Top 3 fixes</strong></p>
+      <ol>
+        <li><strong>Write the profit equation before any opinion.</strong> Revenue − acquisition cost − incentive, for both scenarios.</li>
+        <li><strong>State the assumption</strong> (who gets the incentive: every sign-up or only converters), then solve for break-even.</li>
+        <li><strong>"Even at a loss?" is a lifetime-value question:</strong> compare extra LTV with the first-year loss and give a payback period.</li>
+      </ol>
+      <table>
+        <tr><th>Asked</th><th>Ideal answer</th></tr>
+        <tr><td>Incentive lifts conversion 90% → 95% at a cost per user. Worth it?</td><td>Compute profit = subscribers × price − sign-ups × commission − recipients × incentive for both. If the incentive costs more than the extra 5% of subscriptions bring in, it loses money in year one.</td></tr>
+        <tr><td>What incentive value breaks even?</td><td>Set the two profits equal and solve: <code>0.05 × N × price = recipients × x</code>. Recompute if only converters receive it.</td></tr>
+        <tr><td>Can we run it at a loss?</td><td>Yes, if the extra subscribers' renewals and cross-sell (LTV) cover the loss within an acceptable payback period, or the incentive costs less than face value.</td></tr>
+        <tr><td>95% of users are in one segment. How do you reach the 5% who'd like the product?</td><td>Lookalike model: label converters inside the minority, train on behaviour (interests, spend capacity, activity) with class weights, target the top deciles, and A/B test conversion.</td></tr>
+      </table>
+      <pre><code>profit = subscribers × price − signups × commission − recipients × incentive
+break-even incentive x:  extra_subscribers × price = recipients × x</code></pre>
     </details></section>
   </main>
   <script>
