@@ -61,6 +61,10 @@
 FROM friend_requests
 GROUP BY date
 HAVING COUNT(*) &gt; 5;</code></pre>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>Average order value per user in a date range, only users with ≥ 10 transactions?</strong> <code>SELECT user_id, AVG(order_value) AS aov FROM orders WHERE order_date BETWEEN :s AND :e GROUP BY user_id HAVING COUNT(*) &gt;= 10;</code> The date filter goes in <code>WHERE</code> (rows), the count filter in <code>HAVING</code> (groups).</li>
+        </ul>
       </details>
     </section>
     <section>

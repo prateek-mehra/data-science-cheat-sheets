@@ -81,6 +81,10 @@
           <tr><td>Definition</td><td><span class="formula">\(P(A \mid B) = \dfrac{P(A \cap B)}{P(B)}\)</span>, for <span class="formula">\(P(B) \gt 0\)</span></td></tr>
         </table>
         <div class="note">Read as: among cases where B happened, what fraction also have A?</div>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>Intuition for conditional probability?</strong> Shrink the sample space to the cases where B happened, then ask what share of those also have A: P(A|B) = P(A∩B)/P(B).</li>
+        </ul>
         </details>
       </section>
       <section>
@@ -109,6 +113,10 @@
         <details class="card"><summary><h2>Bayes with total probability</h2></summary>
         <div class="math-block"><p>If \(A\) and \(\neg A\) (not \(A\)) split all possibilities:</p>\[ P(B) = P(B \mid A)\,P(A) + P(B \mid \neg A)\,P(\neg A) \]<p>Therefore:</p>\[ P(A \mid B) = \dfrac{P(B \mid A)\,P(A)}{P(B \mid A)\,P(A) + P(B \mid \neg A)\,P(\neg A)} \]</div>
         <div class="note">\(\text{Posterior} = \dfrac{\text{likelihood} \times \text{prior}}{\text{evidence}}\)</div>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>Prevalence 10%, sensitivity 95%, false-positive rate 5%: is P(disease | positive) above or below 10%?</strong> Above: 0.95·0.10 / (0.95·0.10 + 0.05·0.90) = 0.095/0.14 ≈ <strong>0.68</strong>. At 1% prevalence it drops to ≈ 0.16, because false positives from the healthy majority dominate.</li>
+        </ul>
         </details>
       </section>
       <section>
@@ -148,6 +156,10 @@
           <tr><td>Probabilities</td><td>If <span class="formula">\(P(X = 1) = p\)</span>, then <span class="formula">\(P(X = 0) = 1 - p\)</span>.</td></tr>
           <tr><td>Expectation</td><td><span class="formula">\(E[X] = p\)</span></td></tr>
         </table>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>Draw cards with replacement: probability the ace of spades appears within n draws?</strong> Complement: 1 − (51/52)<sup>n</sup>. Draws until the first ace are geometric, so the expected number of draws is 52.</li>
+        </ul>
         </details>
       </section>
       <section>
@@ -164,6 +176,10 @@
         <details class="card"><summary><h2>Gaussian (normal)</h2></summary>
         <div class="math-block"><p>Bell shaped, symmetric, defined by mean \(\mu\) and variance \(\sigma^2\):</p>\[ p(x) = \dfrac{1}{\sqrt{2\pi\sigma^2}}\, e^{-\frac{(x-\mu)^2}{2\sigma^2}} \]</div>
         <div class="note">Continuous, so \(p(x)\) is a density: probabilities are areas under it, and \(P(X = x) = 0\).</div>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>Write the normal distribution. How do you sample from it?</strong> PDF: f(x) = 1/(σ√(2π)) · exp(−(x − μ)² / (2σ²)), fully described by μ and σ. Sample: <code>np.random.normal(μ, σ)</code>; from scratch, <strong>Box–Muller</strong> (z = √(−2 ln u₁)·cos(2πu₂) for uniforms u₁, u₂) or the inverse CDF; then x = μ + σ·z.</li>
+        </ul>
         </details>
       </section>
       <section id="birthday-problem">

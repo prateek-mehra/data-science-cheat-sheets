@@ -67,6 +67,11 @@
         <tr><td>Multicollinearity</td><td>Coefficients become unstable and hard to read, but predictions can still be fine. Check VIF; fix with L2 or by dropping features.</td></tr>
         <tr><td>Scaling</td><td>Needed for regularized and gradient-based models, not for trees.</td></tr>
       </table>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>Fit a line to house price vs. time. How does gradient descent fit it?</strong> Minimise MSE. <code>m ← m − α·(2/n)Σ(ŷ−y)x</code>, <code>c ← c − α·(2/n)Σ(ŷ−y)</code>. Closed form <code>(XᵀX)⁻¹Xᵀy</code> for small data.</li>
+          <li><strong>The line underfits. What next?</strong> Add features (polynomial time terms, seasonality, location), use a more flexible model (splines, GBMs), reduce regularisation. Confirm with train vs. validation error under time-based CV.</li>
+        </ul>
       </details>
     </section>
 
@@ -81,6 +86,11 @@
         <tr><td>Other forms</td><td>Early stopping, dropout, tree depth limits, min samples per leaf, data augmentation.</td></tr>
       </table>
       <div class="note">Why L1 gives zeros: its penalty has corners on the axes, so the loss contour usually touches it at a point where some weights are 0.</div>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>Regularisation, "forget about deep learning"?</strong> L1 / lasso (sparsity), L2 / ridge (shrinkage), elastic net; tree limits (max depth, min samples per leaf, pruning); early stopping and shrinkage in boosting; fewer features; more data; tune the penalty with cross-validation.</li>
+          <li><strong>L1 vs. L2: when do you use which?</strong> L1 when you expect only a few features to matter and want automatic selection or a sparse, explainable model (it zeroes weights). L2 when many features each help a little or are correlated (it shrinks them together and is stabler; L1 picks one of a correlated group arbitrarily). Elastic net for both. In deep nets, L2 as weight decay (AdamW) is the default.</li>
+        </ul>
       </details>
     </section>
 
@@ -106,6 +116,10 @@
         <tr><td>kNN</td><td>No training; predicts from the k nearest points. Needs scaling; slow at prediction time; suffers in high dimensions.</td></tr>
         <tr><td>Naive Bayes</td><td>Assumes features are independent given the class. Fast, strong on text, poorly calibrated probabilities.</td></tr>
       </table>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>Data isn't linearly separable. How can a linear method still work?</strong> Map it to a <strong>higher</strong> dimension where it is (not lower: PCA can't separate rings). Concentric circles become separable with the feature x² + y². SVMs do it implicitly with the <strong>kernel trick</strong>: replace the dot product with K(x, z) = φ(x)·φ(z), e.g. RBF exp(−γ‖x − z‖²) or polynomial (x·z + c)^d, so the max-margin hyperplane is found in φ-space without computing φ.</li>
+        </ul>
       </details>
     </section>
 
@@ -118,6 +132,10 @@
         <tr><td>When to use</td><td>Too many correlated features, visualising embeddings, speeding up kNN or clustering.</td></tr>
       </table>
       <div class="note">Clustering (K-means, DBSCAN) is in the <a href="ml-pipeline-cheatsheet.html">ML Pipeline</a> sheet.</div>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>What is a principal component? Eigenvectors?</strong> PCA finds orthogonal directions of maximum variance: the <strong>eigenvectors of the covariance matrix</strong> of centred data, ordered by eigenvalue (the variance along each). An eigenvector v of A satisfies A·v = λ·v: A only stretches it by λ. Project onto the top k to keep most variance; check the explained-variance ratio. Standardise features first.</li>
+        </ul>
       </details>
     </section>
 
@@ -158,6 +176,15 @@
         <li><strong>Generative vs discriminative?</strong> Generative models learn <code>p(x, y)</code> (naive Bayes); discriminative models learn <code>p(y | x)</code> (logistic regression).</li>
         <li><strong>How do you know more data will help?</strong> Plot a learning curve. If validation error is still falling as data grows, more data helps; if train and validation errors are both high and close, add capacity instead.</li>
       </ul>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>AI vs. ML?</strong> AI is any system that behaves intelligently (rules, search, planning included). ML is the subset that learns patterns from data instead of hand-written rules; DL is ML with deep neural networks.</li>
+          <li><strong>GD vs. SGD?</strong> Batch GD uses the whole dataset per step (exact, slow, memory-heavy). SGD uses one sample, mini-batch a few dozen (noisy but fast; the noise helps escape sharp minima). Mini-batch is the default.</li>
+          <li><strong>Precision, mathematically and in use-case terms?</strong> TP/(TP+FP): of everything flagged positive, the share that's right. Optimise it when false alarms are costly (spam filter, auto-rejecting a staff check-in).</li>
+          <li><strong>Activation function types? Why ReLU?</strong> Sigmoid (probabilities, saturates), tanh (zero-centred, saturates), ReLU (cheap, no saturation for x &gt; 0, sparse, but can die), Leaky ReLU/GELU/SiLU (fix dying), softmax (multi-class output). Without non-linearity, stacked layers collapse to one linear map.</li>
+          <li><strong>CNN vs. RNN?</strong> CNN: local filters with shared weights over space, for grids (images). RNN: a hidden state carried across time steps, for sequences; sequential, so slow, and struggles with long-range memory.</li>
+          <li><strong>Which validation metric and optimizer did you use, and why?</strong> Name them with a reason tied to the problem: e.g. mAP@0.5 / recall at fixed precision for detection, MAPE for forecasts; AdamW for fine-tuning (robust LR), SGD+momentum when final generalisation matters.</li>
+        </ul>
       </details>
     </section>
   </main>

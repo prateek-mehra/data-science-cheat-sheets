@@ -56,6 +56,15 @@
         <tr><td>Depthwise separable conv</td><td>Depthwise then 1x1 pointwise. About 8–9x fewer operations than a 3x3 conv; the basis of MobileNet.</td></tr>
         <tr><td>Residual connections</td><td>Let gradients flow through very deep networks. See ResNet in the YOLO sheet.</td></tr>
       </table>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>How does a CNN work, end to end?</strong> Learned k×k filters slide over the input (dot product + bias per position) → ReLU → pooling or stride to downsample. Stacking grows the receptive field, so features go edges → textures → parts → objects; a head (global average pool + dense + softmax) turns the final feature map into class scores. Trained end to end with backprop on cross-entropy.</li>
+          <li><strong>What is a kernel (filter)?</strong> A small learned weight tensor (e.g. 3×3×C_in) that is slid over the input; each output value is the dot product with the patch under it. One kernel per output channel, each learning one pattern (an edge, a colour blob); the same weights are reused at every position (weight sharing).</li>
+          <li><strong>Which libraries and tools do you use for CNNs?</strong> PyTorch + torchvision / timm (pretrained backbones) or TensorFlow/Keras for modelling; Ultralytics for YOLO detection; OpenCV and Albumentations for preprocessing and augmentation; ONNX, OpenVINO or TensorRT to export and speed up inference; W&amp;B/MLflow to track runs.</li>
+          <li><strong>How does dropout behave in training vs. inference?</strong> Training: each unit is zeroed with probability p and survivors are scaled by 1/(1−p) (inverted dropout), so expected activations match. Inference (<code>model.eval()</code>): dropout is off and nothing is rescaled, so outputs are deterministic. Forgetting <code>eval()</code> gives noisy, worse predictions.</li>
+          <li><strong>What properties must an activation function have?</strong> Non-linear (else layers collapse), differentiable almost everywhere, cheap, non-saturating so gradients flow (ReLU family), and ideally zero-centred outputs.</li>
+          <li><strong>tanh vs. sigmoid: which trains faster and why?</strong> tanh: outputs are <strong>zero-centred</strong> (−1 to 1), so the next layer's gradients don't all share a sign (no zig-zag updates), and its max derivative is 1 vs. sigmoid's 0.25, so gradients vanish more slowly. Both saturate; ReLU usually beats both in hidden layers.</li>
+        </ul>
       </details>
     </section>
 
@@ -78,7 +87,7 @@
       <table>
         <tr><th>Topic</th><th>Key points</th></tr>
         <tr><td>Transfer learning</td><td>Start from pretrained weights. With little data, freeze the backbone and train the head; with more, fine-tune everything at a lower learning rate.</td></tr>
-        <tr><td>Augmentation</td><td>Flip, scale, crop, colour jitter, blur, mosaic, mixup. Only use augmentations that match real conditions (no vertical flips for upright scenes).</td></tr>
+        <tr><td>Augmentation</td><td>Flip, scale, crop, colour jitter, blur, mosaic, mixup. Only use augmentations that match real conditions (no vertical flips for upright scenes). <strong>Mosaic</strong>: 4 images tiled into one, boxes shifted with them, so labels stay exact (YOLO default; turned off for the last ~10 epochs). <strong>Cutout</strong>: erase a patch. <strong>CutMix</strong>: paste a patch from another image and mix labels by area. <strong>MixUp</strong>: blend two images and their labels. They teach robustness to occlusion and context.</td></tr>
         <tr><td>Splits</td><td>Split by camera or outlet, not by image. Frames from one camera are near-duplicates and leak across splits.</td></tr>
         <tr><td>Label noise</td><td>Measure annotator agreement first. If people disagree, the model's ceiling is their agreement.</td></tr>
         <tr><td>Active learning</td><td>Label the images the model is least sure about (low confidence, disagreement between models). Gets more from each label.</td></tr>
@@ -113,6 +122,11 @@
         <tr><td>Report latency as</td><td>p50 and p99 on the target hardware, not the mean on a dev GPU.</td></tr>
       </table>
       <div class="mine">My work: YOLOv8n spoof detector at 320x320 INT8 with OpenVINO, 75 ms a frame on an Intel UHD 630. Async FIFO capture cut broken streams from 1% to 0.1%. Scale OCR at 0.99 s p99.</div>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>Which hardware and runtimes exist for edge inference?</strong> Intel CPU/iGPU/NPU → <strong>OpenVINO</strong>; NVIDIA GPU / Jetson → <strong>TensorRT</strong>; Google Coral Edge TPU → TFLite; Hailo, Qualcomm (SNPE/QNN), Apple Neural Engine (Core ML), Rockchip NPU. <strong>ONNX Runtime</strong> is the portable layer with execution providers for most of them.</li>
+          <li><strong>Model size is fixed by the hardware. How do you squeeze out more accuracy?</strong> <strong>Knowledge distillation</strong>: train the small student on a big teacher's soft outputs (temperature-scaled logits, or feature maps) plus the labels. Also: better/cleaner data and hard examples, stronger augmentation, longer training with a cosine schedule, label smoothing, focal loss, hyperparameter search, quantisation-aware training so INT8 loses less, pruning, and a higher input resolution if latency allows.</li>
+        </ul>
       </details>
     </section>
 
@@ -152,6 +166,27 @@
         <li>How did you stop near-duplicate frames from leaking between train and test?</li>
         <li>When would you replace the VLM check with a trained model?</li>
       </ul>
+      </details>
+    </section>
+
+    <section>
+      <details class="card"><summary><h2>Classical CV: OpenCV, registration, 3D, pose</h2></summary>
+      <table>
+        <tr><th>Asked</th><th>Ideal answer</th></tr>
+        <tr><td>Name two OpenCV algorithms.</td><td>Canny edges, Haar cascades, Lucas–Kanade optical flow, SIFT/ORB features, contours, Hough transform, MOG2 background subtraction. Say what each is for.</td></tr>
+        <tr><td>Image registration?</td><td>Align two images into one frame: detect + match features (SIFT/ORB) → estimate an affine/homography with RANSAC → warp. Or intensity-based optimisation; deep nets for deformable cases.</td></tr>
+        <tr><td>3D reconstruction?</td><td>Structure-from-motion: match features across views → camera poses → triangulate → bundle adjustment; then multi-view stereo for dense depth. Stereo depth from disparity; NeRF / Gaussian splatting today.</td></tr>
+        <tr><td>How does OpenPose work? What was it trained on?</td><td>Bottom-up: a CNN predicts keypoint <strong>confidence maps</strong> and <strong>Part Affinity Fields</strong> (limb direction vectors) over several refinement stages; keypoints are grouped into people by matching on PAF scores. Trained on COCO keypoints and MPII.</td></tr>
+        <tr><td>LSTM vs. time-series transformer?</td><td>See the ML pipeline sheet's embeddings card: gated sequential memory vs. attention over the window.</td></tr>
+      </table>
+      <div class="note">For every pre-trained model in a project, know: architecture in two lines, training data, why you chose it, how you validated it on your domain.</div>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>How does a 3D point map to a pixel?</strong> Pinhole model: <code>s·[u, v, 1]ᵀ = K·[R | t]·[X, Y, Z, 1]ᵀ</code>. Extrinsics [R | t] move world to camera coordinates; intrinsics K (focal lengths fx, fy, principal point cx, cy) project to pixels; then lens-distortion correction. Calibrate with a checkerboard (<code>cv2.calibrateCamera</code>).</li>
+          <li><strong>How is a panorama stitched?</strong> Detect and describe keypoints (SIFT/ORB) → match (ratio test) → estimate a <strong>homography</strong> with RANSAC → warp one image onto the other (cylindrical projection for wide panoramas) → blend the seam (feathering or multi-band). <code>cv2.Stitcher</code> does all of it.</li>
+          <li><strong>How does Canny edge detection work?</strong> Gaussian blur → image gradients (Sobel) for magnitude and direction → <strong>non-maximum suppression</strong> thins edges to 1 px → <strong>double threshold + hysteresis</strong> keeps weak edges only if connected to strong ones.</li>
+          <li><strong>Classical feature extractors?</strong> Harris/Shi–Tomasi corners, SIFT/SURF/ORB keypoints + descriptors, HOG (gradient histograms, used with SVMs for pedestrians), LBP textures.</li>
+        </ul>
       </details>
     </section>
 
@@ -206,6 +241,25 @@ out = layers.Dense(10, activation="softmax")(x)
 model = tf.keras.Model(inp, out)
 model.compile("adam", "sparse_categorical_crossentropy", metrics=["accuracy"])</code></pre>
 
+      <h3>Walk through a detector you trained (food-ingredient detection) and defend each choice</h3>
+      <p class="note">~38-min deep dive: data → cleaning → augmentation → labels → YOLOv8n → metrics → losses → NMS → architecture → foreground/background imbalance.</p>
+      <p><strong>Top 3 fixes</strong></p>
+      <ol>
+        <li><strong>Report detection with mAP@0.5 and mAP@0.5:0.95 per class</strong>, not "accuracy"; say which mAP and on what split.</li>
+        <li><strong>Know the modern augmentations</strong> (mosaic, CutMix, MixUp, Cutout). Mosaic does <em>not</em> break detection labels.</li>
+        <li><strong>Background dominates predictions → focal loss / hard-negative mining.</strong> That's the answer they were steering to.</li>
+      </ol>
+      <table>
+        <tr><th>Asked</th><th>Ideal answer</th></tr>
+        <tr><td>How much data, and how was it collected?</td><td>Give numbers: images per day × days, after cleaning, boxes per class. Pipeline: app → storage → metadata → batch (Airflow) or real time (Cloud Run).</td></tr>
+        <tr><td>Removing blurry/dark images: doesn't that hurt real-world robustness?</td><td>Drop only unusable ones (target invisible); keep moderately hard ones, and recover them with augmentation. State the rule, e.g. a Laplacian-variance blur threshold.</td></tr>
+        <tr><td>How did you remove duplicates? How did you split?</td><td>Perceptual hash / embedding similarity; split by outlet or day so near-duplicate frames don't leak.</td></tr>
+        <tr><td>Why only flips and brightness? Why not mosaic or CutMix?</td><td>Mosaic tiles 4 images and moves the boxes with them; it's on by default in YOLO. CutMix and MixUp mix labels by area or weight. Use what matches real conditions; watch colour jitter if colour carries the class.</td></tr>
+        <tr><td>Why YOLOv8n? What else did you try?</td><td>Latency/compute on the target hardware + accuracy that met the bar. Compare on the same split: mAP, ms/frame and model size vs. SSD-MobileNet and Faster R-CNN.</td></tr>
+        <tr><td>Losses, NMS, 1×1 convs, why YOLO is fast and accurate</td><td>See the YOLO sheet's "detector in three parts" card.</td></tr>
+        <tr><td>~90% of predictions are background: how is training kept sane?</td><td>Focal loss down-weights easy negatives; hard-negative mining / OHEM; the assigner picks few positives. Not "crop ROIs" or "vary backgrounds" (that fixes context bias, a different problem).</td></tr>
+      </table>
+
       <h3>DL fundamentals: GPU memory, batch norm modes, dying ReLU, NMS, pre-training</h3>
       <p class="note">Binary-search coding, then rapid DL questions, then a recommender design. Most answers were half right.</p>
       <p><strong>Top 3 fixes</strong></p>
@@ -242,6 +296,55 @@ model.compile("adam", "sparse_categorical_crossentropy", metrics=["accuracy"])</
         <tr><td>GAN?</td><td><strong>Generator vs. discriminator</strong> minimax: G makes fakes from noise, D tells real from fake. Uses: synthetic data for rare classes, image-to-image, super-resolution. Not face verification (that's metric learning).</td></tr>
         <tr><td>Precision vs. recall?</td><td>Precision = TP/(TP+<strong>FP</strong>); recall = TP/(TP+<strong>FN</strong>).</td></tr>
         <tr><td>L2 penalty on big weights?</td><td>Squaring makes big weights cost <strong>more</strong>, so L2 shrinks them smoothly. L1's constant pull zeroes small ones (sparsity).</td></tr>
+      </table>
+
+      <h3>Project deep dive into face check-in and YOLO internals, then DL and Python basics</h3>
+      <p class="note">Every component of a resume project was probed: dlib, YOLOv8 internals, then pooling, losses, a TF classifier and a generator-based data loader.</p>
+      <p><strong>Top 3 fixes</strong></p>
+      <ol>
+        <li><strong>Know the internals of the exact version you shipped.</strong> YOLOv8 is anchor-free with a C2f backbone and an FPN+PAN neck, not "anchors + Darknet-53".</li>
+        <li><strong>NMS is post-processing</strong> (after the head), not pre-processing.</li>
+        <li><strong>Generators are the answer to "write a data loader".</strong> Lazy, O(1) memory, last partial batch kept.</li>
+      </ol>
+      <table>
+        <tr><th>Asked</th><th>Ideal answer</th></tr>
+        <tr><td>Why build in-house instead of buying?</td><td>Cost, plus control: custom anti-spoof checks for your own cheat patterns, iterate on models, data stays in-house, integrates with your app and ops metrics.</td></tr>
+        <tr><td>How does dlib face recognition work?</td><td>Detect face (HOG/CNN) → 68 landmarks → align → ResNet → 128-d embedding → distance to the enrolled embedding vs. a threshold (~0.6 L2).</td></tr>
+        <tr><td>How do you detect a blink?</td><td><strong>Eye aspect ratio</strong> from the 6 eye landmarks: (vertical distances) / (2 × horizontal). It dips below ~0.2 for a few frames, then recovers.</td></tr>
+        <tr><td>How do the three models work together?</td><td>Same person over consecutive frames → blink seen → face box's IoU with any detected phone/screen box below a threshold → accept.</td></tr>
+        <tr><td>Feature pyramid in YOLO?</td><td>Deep maps = strong semantics, low resolution; shallow = the reverse. FPN goes top-down (upsample + concat), PAN adds bottom-up; heads at P3/P4/P5 for small/medium/large objects. See the YOLO sheet's neck card.</td></tr>
+        <tr><td>YOLOv8 backbone?</td><td>CSP-Darknet with <strong>C2f</strong> blocks and <strong>SPPF</strong>; outputs strides 8/16/32. Anchor-free, decoupled head.</td></tr>
+        <tr><td>Single- vs. two-stage; where's YOLO?</td><td>Two-stage (Faster R-CNN): RPN proposals → classify + refine, more accurate, slower. Single-stage (YOLO, SSD, RetinaNet): dense predictions in one pass, fast. YOLO and SSD-MobileNet are both single-stage.</td></tr>
+        <tr><td>Stationarity: do we want it?</td><td>Classical models (ARIMA) assume it: constant mean/variance/autocovariance. Make the series stationary with differencing/log, test with ADF/KPSS. Prophet models trend and seasonality directly.</td></tr>
+        <tr><td>Clustering puts two buildings in one cluster?</td><td>Tune <code>eps</code> in metres (haversine), use HDBSCAN for varying density, add address-text similarity as a feature, snap to building footprints (OSM) and split clusters that cross footprint boundaries.</td></tr>
+        <tr><td>Pooling: what, why, types?</td><td>Downsample by summarising each window: less compute, bigger receptive field, some translation invariance. Max, average, global average (instead of flatten), strided conv as a learned alternative.</td></tr>
+        <tr><td>Backprop through pooling?</td><td>No weights; route the gradient. Max pool: all of it goes to the argmax position saved in forward, 0 elsewhere. Average pool: split equally, g/(k·k).</td></tr>
+        <tr><td>Why activation functions?</td><td>Without non-linearity, stacked layers collapse into one linear map, so the network can't model curved decision boundaries.</td></tr>
+        <tr><td>Which loss for binary vs. multi-class?</td><td>Binary: sigmoid + BCE (<code>BCEWithLogitsLoss</code>), focal if imbalanced. Multi-class: softmax + cross-entropy on logits. Multi-label: sigmoid + BCE per label. Regression: MSE/MAE/Huber.</td></tr>
+        <tr><td>Binary classifier in TensorFlow</td><td><code>Sequential([Input((n,)), Dense(64,"relu"), Dropout(0.2), Dense(1,"sigmoid")])</code>, <code>compile("adam","binary_crossentropy",[AUC()])</code>, <code>fit(..., validation_split=0.2, callbacks=[EarlyStopping(restore_best_weights=True)])</code>.</td></tr>
+      </table>
+
+      <h3>CV engineer breadth round: detection, tracking, embeddings, classical ML and CV, edge, attention</h3>
+      <p class="note">~70 min of rapid "why/how" questions from a CV-product team. Every answer is now in the topic cards below; this is the map.</p>
+      <p><strong>Top 3 fixes</strong></p>
+      <ol>
+        <li><strong>Fundamentals cold:</strong> Gaussian PDF and sampling, PCA = covariance eigenvectors, the SVM kernel trick, the attention formula. Each was "I read it but don't remember".</li>
+        <li><strong>Know your own system's maths:</strong> dlib face embeddings use Euclidean distance on 128-d vectors (not cosine on 108-d); for unit vectors the two are equivalent.</li>
+        <li><strong>Name the standard technique:</strong> DeepSORT re-ID embeddings (not gait), knowledge distillation, focal loss, homography + RANSAC.</li>
+      </ol>
+      <table>
+        <tr><th>Topic asked</th><th>Where the ideal answer lives</th></tr>
+        <tr><td>Detection = classification + regression; threshold choice; precision vs. AP vs. mAP</td><td>YOLO sheet → Thresholds, IoU and mAP</td></tr>
+        <tr><td>Tracker ID switches in crowds</td><td>YOLO sheet → Tracking: SORT vs DeepSORT</td></tr>
+        <tr><td>Face embedding distance; cosine = Euclidean when normalised; open-set false positives</td><td>YOLO sheet → Face recognition embeddings</td></tr>
+        <tr><td>K-means failure on rings; choosing K</td><td>ML pipeline → K-means</td></tr>
+        <tr><td>Non-linear separability, kernel trick; PCA and eigenvectors</td><td>Classical ML → SVM; Dimensionality reduction</td></tr>
+        <tr><td>Why small weights reduce overfitting; optimizer evolution; Adam adapts what</td><td>ML optimizers → Regularization; Timeline</td></tr>
+        <tr><td>Activation properties; tanh vs. sigmoid</td><td>CNN basics (this sheet)</td></tr>
+        <tr><td>Normal distribution PDF and sampling</td><td>Probability → Gaussian</td></tr>
+        <tr><td>Edge hardware/runtimes; accuracy at fixed model size (distillation)</td><td>Making it fast (this sheet)</td></tr>
+        <tr><td>3D → pixel projection; panorama stitching; Canny</td><td>Classical CV (this sheet)</td></tr>
+        <tr><td>Transformer block and attention computation</td><td>ML pipeline → Embeddings &amp; transformers</td></tr>
       </table>
       </details>
     </section>

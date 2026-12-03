@@ -502,6 +502,9 @@
           <p>Code questions mix intent ("where do we retry failed payments") with exact identifiers (<code>retry_payment_v2</code>, env var names). Dense embeddings capture intent; BM25 nails exact tokens that embeddings blur. Combining them lifts recall on both kinds of query.</p>
           <p><span class="gap" data-n="">Confirm: how results are fused (reciprocal rank fusion? weighted scores?) and whether there's a reranker.</span></p>
         </div></details>
+        <details class="qa"><summary>Why Jina code embeddings? (asked twice in interviews)</summary><div class="a">
+          <p>Never answer "I didn't pick it". Own the reason: it's trained on code and natural language together (so a question in English lands near the function that does it), has a long context (8k tokens, so whole functions fit), and the open weights could be self-hosted, so code never left our infra. It was already the org's embedding in pgvector, so reusing it kept one index. Then say how you'd validate or replace it: compare Hit@10 / MRR on the eval set against 1–2 alternatives (a general text embedding, a newer code model).</p>
+        </div></details>
         <details class="qa"><summary>Why pgvector instead of Pinecone / Weaviate / FAISS?</summary><div class="a">
           <p>123k vectors is small. Postgres was already in the stack, pgvector gives ANN indexes (HNSW / IVFFlat), and keeping vectors next to metadata (repo, path, commit) allows filtering and BM25 / full-text in one database. No new service to run.</p>
         </div></details>
@@ -697,6 +700,21 @@
           <p>Fixed eval set and success metric agreed with stakeholders → export (ONNX/OpenVINO/TorchScript) → FastAPI service in the shared repo template → unit tests plus golden-image integration tests in GitLab CI → Cloud Run behind Cloud Tasks → shadow mode or human-in-the-loop first → auto-approve only above a validated threshold → monitor override rates.</p>
           <p><span class="gap" data-n="">Confirm you use shadow mode / staged rollout.</span></p>
         </div></details>
+        <details class="qa"><summary>Why data science? What makes a good data scientist vs. a good software engineer?</summary><div class="a">
+          <p>Why DS: you like turning messy data into a decision someone acts on, and measuring whether it worked; give one example where a model changed an operational number. The difference: a good engineer optimises for correct, maintainable, scalable systems; a good data scientist optimises for correct decisions under uncertainty: framing the problem, choosing the metric, designing the experiment, spotting leakage and bias. The best data scientists also ship code an engineer would accept.</p>
+        </div></details>
+        <details class="qa"><summary>Why are you looking for a change? Why us?</summary><div class="a">
+          <p>Forward-looking and specific to them, never about people: "I've taken CV systems from idea to production; I want to go deeper on [their core problem: forecasting, routing, GenAI products], and you're building exactly that." Name one of their problems you'd enjoy.</p>
+        </div></details>
+        <details class="qa"><summary>How do you use GenAI in your work? Has it made you more efficient?</summary><div class="a">
+          <p>Concrete uses (code scaffolding and tests, trade-off analysis with full context, doc search, agents with custom skills), then <strong>one measured example</strong>: "built X in N days instead of M". Mention that you verify its output and keep it as a pointer, not the final answer.</p>
+        </div></details>
+        <details class="qa"><summary>You'd be the first data scientist. Why would you thrive?</summary><div class="a">
+          <p>Say you've done it: early on you were the only full-time data scientist. Then the habits: pick problems by business value, ship simple baselines fast, build the data plumbing you need, measure impact in money, communicate in business terms, own things end to end without supervision.</p>
+        </div></details>
+        <details class="qa"><summary>What do you build outside work?</summary><div class="a">
+          <p>Point to shipped, public work (this cheat-sheet site, quiz tools, agents) rather than "mostly incomplete projects".</p>
+        </div></details>
         <details class="qa"><summary>What's your biggest technical weakness?</summary><div class="a">
           <p><span class="gap" data-n="">Fill in honestly, e.g. "large-scale distributed training. My models are small and fast by design, so I'm learning it through X."</span></p>
         </div></details>
@@ -706,6 +724,7 @@
             <li>How do you measure ML success: offline metrics or a business KPI?</li>
             <li>What's the biggest data or labelling bottleneck right now?</li>
             <li>What would a great first 90 days look like for this role?</li>
+            <li><strong>To a startup founder:</strong> how do you benchmark retrieval quality today, and what's the target? What data and compute do we have? What's the runway, and when's the next raise? What would make you say this hire was a success in 6 months?</li>
           </ul>
         </div></details>
       </details>

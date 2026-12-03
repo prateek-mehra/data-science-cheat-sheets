@@ -324,6 +324,11 @@ NaN        0.208    197</code></pre><p class="why">Same idea with group sizes, s
         <tr><td>PR AUC</td><td>Area under precision vs recall</td><td>Better for imbalance: ignores the many true negatives that inflate ROC AUC.</td></tr>
       </table>
       <p class="why">Threshold trade-off: a higher threshold gives fewer FP (precision up) but more FN (recall down).</p>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>What is a confusion matrix?</strong> A table of actual vs. predicted classes: for binary, TP, FP, FN, TN. Every threshold metric comes from it (precision, recall, specificity = TN/(TN+FP), accuracy). For multi-class it's K×K; read the off-diagonal cells to see which classes get confused, and normalise rows to compare per-class recall.</li>
+          <li><strong>How do you handle an imbalanced classification problem?</strong> Stratified split, then a metric that reflects the rare class (PR-AUC, recall at a fixed precision, per-class F1), then class weights or resampling on the training fold only, and finally pick the threshold from the cost of each error, not 0.5. See the classical ML sheet's imbalance card.</li>
+        </ul>
     </details></section>
 
     <section class="step"><details><summary><h2>K-means</h2></summary>
@@ -333,6 +338,23 @@ NaN        0.208    197</code></pre><p class="why">Same idea with group sizes, s
         <li><strong>Limitations:</strong> K fixed up front; assumes convex, similar-size blobs (fails on elongated/non-convex shapes and imbalanced clusters); sensitive to outliers and feature scale (scale first).</li>
         <li><strong>Not separable?</strong> Transform the data: feature engineering, a kernel-style map to a higher-dimensional space (as in SVM), or neural-network embeddings.</li>
       </ul>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>What does K-means struggle with? (e.g. two concentric circles)</strong> It assigns points to the nearest centroid, so clusters are convex, roughly spherical blobs of similar size; rings, moons and elongated shapes get cut straight through. Also: K must be chosen, results depend on initialisation (use k-means++, several restarts), sensitive to outliers and feature scale. For rings use DBSCAN, spectral clustering, or a feature transform (radius).</li>
+          <li><strong>How do you choose K?</strong> <strong>Elbow</strong>: plot inertia (within-cluster sum of squares) against K and take the bend where adding a cluster stops helping much. <strong>Silhouette</strong>: pick K with the highest mean silhouette. Also gap statistic, and whether the clusters are useful for the business.</li>
+          <li><strong>Implement K-means from scratch.</strong> Lloyd's algorithm: init K centroids (random points or k-means++) → <strong>assign</strong> every point to its nearest centroid → <strong>update</strong> each centroid to the mean of its points → repeat until centroids stop moving. O(n·k·d) per iteration. Handle empty clusters (keep the old centroid or re-seed).<pre><code>def kmeans(X, k, iters=100, seed=0):
+    rng = np.random.default_rng(seed)
+    C = X[rng.choice(len(X), k, replace=False)]
+    for _ in range(iters):
+        d = ((X[:, None] - C[None]) ** 2).sum(-1)   # (n, k)
+        labels = d.argmin(1)                         # assign
+        newC = np.array([X[labels == j].mean(0) if (labels == j).any()
+                         else C[j] for j in range(k)])  # update
+        if np.allclose(newC, C):
+            break
+        C = newC
+    return labels, C</code></pre></li>
+        </ul>
     </details></section>
 
     <section class="step"><details><summary><h2>DBSCAN &amp; curse of dimensionality</h2></summary>
@@ -344,6 +366,10 @@ NaN        0.208    197</code></pre><p class="why">Same idea with group sizes, s
         <li><strong>Fails on:</strong> clusters of varying density (one <code>eps</code> can't fit all; try HDBSCAN) and high-dimensional data.</li>
         <li><strong>Curse of dimensionality:</strong> in high dimensions points become almost equally distant, so distance-based methods (K-means, DBSCAN, kNN) lose meaning. Reduce dimensions (PCA) or use embeddings first.</li>
       </ul>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>Other clustering methods? Why DBSCAN? How does it work end to end?</strong> K-means, GMM, hierarchical, HDBSCAN, spectral, mean-shift. DBSCAN: no k, arbitrary shapes, labels noise. Pick <code>min_samples</code> (≈ 2·dims), plot each point's k-distance sorted and take <code>eps</code> at the elbow; grow clusters from core points; the rest is noise.</li>
+        </ul>
     </details></section>
 
     <section class="step" id="embeddings-transformers"><details><summary><h2>Embeddings &amp; transformers</h2></summary>
@@ -358,6 +384,13 @@ NaN        0.208    197</code></pre><p class="why">Same idea with group sizes, s
         <li><strong>Full fine-tuning vs. PEFT:</strong> full updates every weight (most memory, one model copy per task). PEFT freezes the base and trains a small add-on: <strong>LoRA</strong> learns low-rank \(W + BA\) (well under 1% of params, MB-sized adapters); <strong>QLoRA</strong> does it on a 4-bit base. A hosted model you can't download is adapted through the provider's fine-tuning API on a small curated set.</li>
         <li><strong>Sampling:</strong> <em>temperature</em> divides logits before softmax (&lt;1 sharper, 0 ≈ greedy, &gt;1 more random); <em>top-k</em> keeps the k likeliest tokens; <em>top-p</em> keeps the smallest set whose probability sums to p, so it adapts to the model's confidence.</li>
       </ul>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>Why transformers over RNNs? What is attention?</strong> Attention lets every token look at every other in one step: softmax(QKᵀ/√d)·V, weights = relevance. No sequential bottleneck, so it's parallel on GPUs and handles long-range dependencies; the cost is O(n²) in sequence length.</li>
+          <li><strong>LSTM vs. time-series transformers?</strong> LSTM: gated memory, step by step; good on short contexts and small data. TS transformers (TFT, PatchTST, Informer): attend over the whole window, handle long range and covariates, need more data and compute. Strong baselines (Prophet, GBMs on lags) often win on small business data.</li>
+          <li><strong>LoRA vs. QLoRA?</strong> LoRA freezes the base weights and learns low-rank updates <code>W + BA</code> (r ≈ 8–64), so ~0.1–1% of params train. QLoRA does the same on a <strong>4-bit quantised</strong> base (NF4 + double quantisation + paged optimizers), so a 65B model fine-tunes on one 48 GB GPU.</li>
+          <li><strong>Walk through a transformer block. How is attention computed?</strong> Block: multi-head self-attention → add &amp; LayerNorm → position-wise feed-forward (2 linear layers, GELU) → add &amp; LayerNorm (pre-norm in modern LLMs), plus positional encodings. Attention: each token's embedding is projected to Q, K, V; scores = Q·Kᵀ/√d (how much "food" should attend to "pizza"), softmax over the row, output = weights·V, so each token's new vector mixes in the tokens relevant to it. Multiple heads learn different relations.</li>
+        </ul>
     </details></section>
 
     <section class="step" id="retrieval-reranking"><details><summary><h2>Retrieval, BM25 &amp; reranking (RAG)</h2></summary>
@@ -372,6 +405,12 @@ NaN        0.208    197</code></pre><p class="why">Same idea with group sizes, s
         <li><strong>Choosing an embedding model:</strong> recall@k on your own labelled queries, then multilingual, context length, open weights, cost per 1M tokens. Know the reason for every component on your resume, even ones you didn't pick.</li>
         <li><strong>Evaluate:</strong> retrieval recall@k / MRR / nDCG; answer faithfulness and correctness on a gold set.</li>
       </ul>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>What is GenAI? What are LLMs' issues?</strong> Models that generate new content (text, images, code) by learning the data distribution. LLM issues: hallucination, stale knowledge, no sources, cost and latency, context limits, privacy and prompt injection.</li>
+          <li><strong>Why RAG? What's special about vector embeddings?</strong> RAG fixes stale/private knowledge and hallucination by grounding answers in retrieved text with citations, without retraining. Embeddings map text to vectors where <strong>semantic similarity = geometric closeness</strong>, so "refund policy" finds "money-back rules" with no shared words.</li>
+          <li><strong>Traditional ML vs. GenAI?</strong> Traditional ML is mostly discriminative: it learns p(y | x) from labelled, usually structured data to predict a number or class (churn, fraud, demand); cheap, fast, measurable. GenAI models learn the data distribution and generate content (text, images, code); pre-trained on huge unlabelled corpora and adapted by prompting, RAG or fine-tuning. Use ML for prediction on tables, GenAI for language/unstructured tasks or when you lack labels.</li>
+        </ul>
     </details></section>
 
     <section class="step"><details><summary><h2>Forecasting: Prophet &amp; MAPE</h2></summary>
@@ -379,6 +418,13 @@ NaN        0.208    197</code></pre><p class="why">Same idea with group sizes, s
       <p>\( y(t)=g(t)+s(t)+h(t)+\beta^\top x(t)+\varepsilon \): \(g\) piecewise-linear trend with changepoints (<code>changepoint_prior_scale</code>), \(s\) Fourier-series seasonality (<code>fourier_order</code> = sine/cosine pairs; higher = sharper, can overfit), \(h\) holidays, \(x\) extra regressors whose <strong>future values you must supply</strong>. No stationarity needed (unlike ARIMA: check with ADF/KPSS, difference if not).</p>
       \[ \text{MAPE}=\frac{100}{N}\sum_{i=1}^{N}\left|\frac{y_i-\hat y_i}{y_i}\right| \]
       <p class="why">Scale-free percentage error; undefined when \(y_i=0\) and blows up near zero (use MAE or sMAPE there).</p>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>How did you handle special days in Prophet?</strong> A <code>holidays</code> dataframe with <code>lower_window</code>/<code>upper_window</code> for the days around them, extra regressors for promotions or weather, and a check of residuals on those dates.</li>
+          <li><strong>How would you forecast product demand (never done it)?</strong> Sketch it anyway: granularity (SKU × store × day), baselines, GBM on lags/calendar/promo/weather or Prophet per series, WAPE + bias, asymmetric stockout vs. spoilage cost, rolling-origin backtests. See the ML system design sheet's routing &amp; forecasting example.</li>
+          <li><strong>What seasonalities did you see, and how do you find them?</strong> For retail/delivery demand: daily (meal peaks), weekly (weekends), monthly (paydays, month-end) and yearly (festivals, weather). Find them with a seasonal decomposition (STL), ACF peaks at lags 7, 30, 365, and plots by hour/weekday; model them as Prophet seasonalities (custom ones via <code>add_seasonality</code>) or as calendar features.</li>
+          <li><strong>MAPE fell 10% but cost fell only 5%. Why?</strong> MAPE is unweighted and symmetric; cost is volume-weighted and asymmetric. If the gains came on low-volume items, or on errors that were cheap (e.g. small over-forecasts), cost moves less; some cost is fixed. Track WAPE and bias, and evaluate on a cost-weighted metric (stockout cost vs. waste cost).</li>
+        </ul>
     </details></section>
 
     <section class="step"><details><summary><h2>~40-minute plan (75 min shared with SQL)</h2></summary>
@@ -402,6 +448,10 @@ NaN        0.208    197</code></pre><p class="why">Same idea with group sizes, s
         <li>Feature-count mismatch at predict time: you forgot to <code>reindex</code> test to the train columns.</li>
         <li>Forgot an argument? <code>help(train_test_split)</code> and <code>dir(sklearn.preprocessing)</code> work offline.</li>
       </ul>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>What would you consider when optimising Python ML code?</strong> Profile first (<code>cProfile</code>, <code>line_profiler</code>). Then vectorise (NumPy/pandas, no row loops), right dtypes (<code>category</code>, <code>float32</code>), avoid repeated I/O, cache, batch inference, <code>joblib</code>/multiprocessing for CPU-bound work, GPU or ONNX for models.</li>
+        </ul>
     </details></section>
     <section class="step" id="interview-learnings"><details><summary><h2>Learnings from past interviews</h2></summary>
 
