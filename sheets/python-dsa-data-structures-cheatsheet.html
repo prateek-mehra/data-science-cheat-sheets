@@ -207,6 +207,11 @@
           <tr><td>Distance, 2D cross</td><td><code>math.dist(p, q)</code>, <code>(bx-ax)*(cy-ay) - (by-ay)*(cx-ax)</code></td><td>cross = 2 × signed triangle area; 0 means collinear</td></tr>
         </table>
         <div class="note"><code class="py"><span class="n">g</span> <span class="o">=</span> <span class="mi">0</span></code> is a clean rolling default because <code class="py"><span class="n">gcd</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span> <span class="o">=</span> <span class="n">x</span></code>.</div>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>Use digits 0–9 once each to make two numbers with the largest product.</strong> Greedy: go from 9 down to 0 and append each digit to whichever number is currently smaller, so the two stay balanced (for a fixed sum, a product is largest when the factors are close): 96420 × 87531. Check the idea on digits 1–4 first.</li>
+          <li><strong>Radius of the circle through three points?</strong> Circumradius <code>R = abc / (4·Area)</code>, side lengths from <code>math.dist</code>, area = |cross product| / 2. Collinear points (area 0) have no circle: return None or raise.</li>
+        </ul>
         </details>
       </section>
       <section>
@@ -283,6 +288,10 @@
             </ul>
           </div>
         </div>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>Sorted array where every value appears twice except one: find it in O(log n).</strong> Before the single element, pairs start at even indices; after it, at odd ones. Binary search on that: force <code>mid</code> even; if <code>a[mid] == a[mid+1]</code> the single is to the right (<code>lo = mid + 2</code>), else <code>hi = mid</code>; return <code>a[lo]</code> when <code>lo == hi</code>. Use <code>//</code>, and <code>hi = len(a) - 1</code>.</li>
+        </ul>
         </details>
       </section>
       <section>

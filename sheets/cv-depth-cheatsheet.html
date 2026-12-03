@@ -64,6 +64,9 @@
           <li><strong>How does dropout behave in training vs. inference?</strong> Training: each unit is zeroed with probability p and survivors are scaled by 1/(1−p) (inverted dropout), so expected activations match. Inference (<code>model.eval()</code>): dropout is off and nothing is rescaled, so outputs are deterministic. Forgetting <code>eval()</code> gives noisy, worse predictions.</li>
           <li><strong>What properties must an activation function have?</strong> Non-linear (else layers collapse), differentiable almost everywhere, cheap, non-saturating so gradients flow (ReLU family), and ideally zero-centred outputs.</li>
           <li><strong>tanh vs. sigmoid: which trains faster and why?</strong> tanh: outputs are <strong>zero-centred</strong> (−1 to 1), so the next layer's gradients don't all share a sign (no zig-zag updates), and its max derivative is 1 vs. sigmoid's 0.25, so gradients vanish more slowly. Both saturate; ReLU usually beats both in hidden layers.</li>
+          <li><strong>Pooling: what, why, which types?</strong> Downsample by summarising each window: less compute, a bigger receptive field, some translation invariance. Max, average, global average pooling (instead of flatten), or a strided conv as a learned alternative.</li>
+          <li><strong>How does backprop go through a pooling layer?</strong> No weights, so it just routes the gradient. Max pool: the whole upstream gradient goes to the position that was the max (saved in the forward pass), 0 elsewhere. Average pool: split equally, g / k² to each input.</li>
+          <li><strong>Write a 3-block CNN in Keras from memory.</strong> <code>for f in (32, 64, 128): x = Conv2D(f, 3, padding="same")(x); x = BatchNormalization()(x); x = ReLU()(x); x = MaxPooling2D()(x)</code> → <code>GlobalAveragePooling2D</code> → <code>Dropout(0.4)</code> → <code>Dense(10, "softmax")</code>; compile with Adam(1e-3) and <code>sparse_categorical_crossentropy</code>. Binary classifier: <code>Dense(1, "sigmoid")</code> + <code>binary_crossentropy</code> + early stopping.</li>
         </ul>
       </details>
     </section>
@@ -94,6 +97,10 @@
         <tr><td>Semi-supervised</td><td>Pseudo-label confident predictions on unlabelled data, then retrain. Review a sample so errors don't compound.</td></tr>
       </table>
       <div class="mine">My work: VLM-assisted and semi-supervised auto-annotation on self-hosted CVAT with staged human review cut model development from weeks to days. The burnt-pizza POC was dropped because labels were subjective.</div>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>How do you clean an image dataset without hurting robustness?</strong> Remove only unusable images: blur by <strong>variance of the Laplacian</strong> below a threshold, too dark, or the target not visible; keep moderately hard ones and add augmentation. Find duplicates with a <strong>perceptual hash</strong> (or embedding similarity) and split <strong>by site or day</strong>, not randomly, so near-duplicate frames don't leak into the test set.</li>
+        </ul>
       </details>
     </section>
 
@@ -166,6 +173,12 @@
         <li>How did you stop near-duplicate frames from leaking between train and test?</li>
         <li>When would you replace the VLM check with a trained model?</li>
       </ul>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>What is a GAN? What is mode collapse?</strong> A <strong>generator</strong> makes samples from noise and a <strong>discriminator</strong> tells real from fake; they train as a minimax game. <strong>Mode collapse</strong>: the generator finds a few outputs that fool the discriminator and keeps producing only those, losing diversity. Mitigations: Wasserstein loss with gradient penalty, minibatch discrimination, spectral normalisation, unrolled GANs. Uses: synthetic data for rare classes, image-to-image, super-resolution.</li>
+          <li><strong>What is an autoencoder used for?</strong> Encoder → small latent → decoder, trained to reconstruct its input without labels. Uses: compression, denoising, <strong>anomaly detection by reconstruction error</strong>, pre-training. A VAE learns a distribution over the latent and can generate.</li>
+          <li><strong>One-shot vs. few-shot learning?</strong> The number of labelled examples per new class (1 vs. k), not passes through the network. Done with metric learning (Siamese networks, prototypical networks); for LLMs, examples in the prompt. Face verification with one enrolment photo is one-shot.</li>
+        </ul>
       </details>
     </section>
 
@@ -176,7 +189,7 @@
         <tr><td>Name two OpenCV algorithms.</td><td>Canny edges, Haar cascades, Lucas–Kanade optical flow, SIFT/ORB features, contours, Hough transform, MOG2 background subtraction. Say what each is for.</td></tr>
         <tr><td>Image registration?</td><td>Align two images into one frame: detect + match features (SIFT/ORB) → estimate an affine/homography with RANSAC → warp. Or intensity-based optimisation; deep nets for deformable cases.</td></tr>
         <tr><td>3D reconstruction?</td><td>Structure-from-motion: match features across views → camera poses → triangulate → bundle adjustment; then multi-view stereo for dense depth. Stereo depth from disparity; NeRF / Gaussian splatting today.</td></tr>
-        <tr><td>How does OpenPose work? What was it trained on?</td><td>Bottom-up: a CNN predicts keypoint <strong>confidence maps</strong> and <strong>Part Affinity Fields</strong> (limb direction vectors) over several refinement stages; keypoints are grouped into people by matching on PAF scores. Trained on COCO keypoints and MPII.</td></tr>
+        <tr><td>How does OpenPose work? What was it trained on?</td><td>Bottom-up: a CNN predicts keypoint <strong>confidence maps</strong> and <strong>Part Affinity Fields</strong> (limb direction vectors) over several refinement stages; keypoints are grouped into people by matching on PAF scores. Separate models were trained on COCO keypoints and MPII; the default BODY_25 model was trained on COCO plus a foot-keypoint dataset.</td></tr>
         <tr><td>LSTM vs. time-series transformer?</td><td>See the ML pipeline sheet's embeddings card: gated sequential memory vs. attention over the window.</td></tr>
       </table>
       <div class="note">For every pre-trained model in a project, know: architecture in two lines, training data, why you chose it, how you validated it on your domain.</div>

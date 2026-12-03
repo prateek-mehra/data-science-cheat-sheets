@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GenAI Depth</title>
+  <style>
+    :root { --ink: #172026; --muted: #52616b; --line: #d7dee4; --soft: #f5f7f9; --blue: #0b67b2; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: #fff; font: 14px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    main { max-width: 900px; margin: 0 auto; padding: 24px; }
+    header { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 2px solid var(--ink); }
+    h1 { margin: 0 0 5px; font-size: 30px; line-height: 1.1; }
+    .subtitle { color: var(--muted); }
+    a { color: var(--blue); }
+    section { margin: 16px 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; }
+    h2 { margin: 0 0 10px; font-size: 18px; }
+    p { margin: 10px 0 0; }
+    code { font: 13px/1.55 "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+    ul, ol { margin: 8px 0 0; padding-left: 20px; }
+    li { margin: 3px 0; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; table-layout: fixed; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+    th { color: var(--muted); font-weight: 600; }
+    td:first-child, th:first-child { width: 26%; }
+    h3 { margin: 18px 0 4px; font-size: 15px; }
+    .note { margin-top: 10px; color: var(--muted); }
+    .mine { margin-top: 10px; padding: 8px 10px; border-left: 3px solid var(--blue); background: var(--soft); }
+    details.card > summary { cursor: pointer; list-style: none; }
+    details.card > summary::-webkit-details-marker { display: none; }
+    details.card:not([open]) > summary h2 { margin-bottom: 0; }
+    @media (max-width: 600px) { main { padding: 16px; } td:first-child, th:first-child { width: 34%; } }
+      pre { margin: 10px 0 0; padding: 12px; overflow-x: auto; background: var(--soft); border: 1px solid var(--line); border-radius: 6px; }
+    pre code { font-size: 12.5px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>GenAI Depth</h1>
+      <div class="subtitle">The GenAI and retrieval topics an ML depth round digs into, each tied to where I used it.</div>
+    </header>
+    <p><a href="../index.html">← Back to cheat sheets</a></p>
+    <p class="note">Covered elsewhere: embeddings, transformers, BM25, RRF and reranking in <a href="ml-pipeline-cheatsheet.html#retrieval-reranking">ML Pipeline</a>; the RAG pipeline (chunking strategies, retrieval evaluation, hallucination) in <a href="system-design-cheatsheet.html">Backend System Design</a>.</p>
+
+    <section id="ast-chunking">
+      <details class="card"><summary><h2>AST: syntax-aware code chunking</h2></summary>
+      <p>An <strong>abstract syntax tree (AST)</strong> is the tree a parser builds from source code: each node is a construct (module, class, function, statement, expression) with its exact start and end lines. "Abstract" because it drops surface detail like whitespace and comments-as-tokens and keeps the structure.</p>
+      <h3>From first principles, on a tiny file</h3>
+      <p><strong>Step 0: the problem.</strong> A RAG system can't embed a whole repo at once, so code must be cut into chunks. The question is <em>where to cut</em>. Take this file, <code>shop/cart.py</code>:</p>
+      <pre><code> 1  class Cart(Base):
+ 2      def add(self, item):
+ 3          self.items.append(item)
+ 4
+ 5      def total(self):
+ 6          return sum(i.price for i in self.items)
+ 7
+ 8  def checkout(cart):
+ 9      return cart.total()</code></pre>
+      <p><strong>Step 1: cutting by size is blind.</strong> Split every 4 lines and you get lines 1–4, 5–8, 9. The second chunk holds the whole of <code>total()</code> plus the first line of <code>checkout()</code> without its body; the third is a body with no signature. Each chunk mixes or loses meaning, so its embedding is muddy and the answer can't cite a clean function.</p>
+      <p><strong>Step 2: let a parser find the boundaries.</strong> A parser already knows where every class and function starts and ends, because it has to in order to run the code. It turns the text into a tree:</p>
+      <pre><code>Module
+├── ClassDef  "Cart"      lines 1–6   (bases: Base)
+│   ├── FunctionDef "add"    lines 2–3
+│   └── FunctionDef "total"  lines 5–6
+└── FunctionDef "checkout"   lines 8–9</code></pre>
+      <p>That tree is the <strong>abstract syntax tree</strong>: every node is a construct with exact start and end lines. "Abstract" because whitespace and punctuation are dropped and only structure remains. In Python, <code>ast.parse(source)</code> builds it; <code>node.lineno</code> and <code>node.end_lineno</code> give the spans.</p>
+      <p><strong>Step 3: walk the tree and cut at the nodes.</strong> Visit the top-level nodes. A function becomes one chunk. A class is opened up and each method becomes one chunk, remembering the class it came from. Copy each node's lines out of the file.</p>
+      <table>
+        <tr><th>Chunk</th><th>Text (lines)</th><th>file path</th><th>class header</th></tr>
+        <tr><td>1</td><td><code>def add(...)</code> (2–3)</td><td>shop/cart.py</td><td>class Cart(Base):</td></tr>
+        <tr><td>2</td><td><code>def total(...)</code> (5–6)</td><td>shop/cart.py</td><td>class Cart(Base):</td></tr>
+        <tr><td>3</td><td><code>def checkout(...)</code> (8–9)</td><td>shop/cart.py</td><td>(none)</td></tr>
+      </table>
+      <p><strong>Step 4: keep the context the cut removed.</strong> Chunk 2 alone says <code>def total(self)</code>, but not <em>whose</em> total. Storing the class header and file path with each chunk (as separate columns next to the vector) puts that back, so "how is the cart total computed?" retrieves chunk 2 and the answer can cite <code>shop/cart.py</code>, class <code>Cart</code>.</p>
+      <p><strong>Step 5: handle a node that's too big.</strong> If one function is longer than the chunk limit, don't truncate it (the end is lost); split it into parts that each repeat the path and class header, linked to the same parent.</p>
+
+      <h3>Reference</h3>
+      <table>
+        <tr><th>Idea</th><th>Key points</th></tr>
+        <tr><td>Why chunk code by AST</td><td>Fixed-size windows cut functions in half, so an embedding mixes two unrelated pieces of logic and the retrieved snippet is missing its signature. AST chunks follow <strong>function and class boundaries</strong>, so each chunk is a complete unit, which matches how engineers ask ("where is X handled?" → a function).</td></tr>
+        <tr><td>How</td><td>Python: the built-in <code>ast</code> module (<code>ast.parse</code>, then <code>node.lineno</code> / <code>node.end_lineno</code>). Many languages: <strong>tree-sitter</strong> grammars give the same node spans for Java, Go, TypeScript, etc.</td></tr>
+        <tr><td>Granularity</td><td>One chunk per top-level function, and one per method inside a class. Module-level code that isn't in a function (constants, config) goes into its own chunk.</td></tr>
+        <tr><td>Metadata per chunk</td><td>Store the <strong>file path</strong> and the enclosing <strong>class header</strong> (e.g. <code>class Cart(Base):</code>) as separate columns next to the vector. A method keeps its class context, answers can cite where the code lives, and the columns can be filtered or keyword-searched. Optionally prepend them to the text that gets embedded.</td></tr>
+        <tr><td>Size cap pitfall</td><td>A hard character cap (e.g. 3,000) that <strong>truncates</strong> long nodes loses information: a question like "list all error codes of a service" fails when the definitions run past the cap. Instead <strong>split</strong> an oversized node into parts that each repeat the path and class header, and keep a parent link so the whole definition can be pulled back.</td></tr>
+        <tr><td>Edge cases</td><td>Decorators (start at the first decorator line, not <code>def</code>), nested functions (keep with the parent), files that fail to parse (fall back to line-window chunks), very small functions (merge neighbours so chunks aren't tiny).</td></tr>
+        <tr><td>Compared with</td><td>Fixed tokens with overlap: simple, language-agnostic, but breaks structure. Recursive text splitters: split on blank lines and indentation; better, still not syntax-aware. AST: best for code, needs a parser per language.</td></tr>
+      </table>
+      <p><strong>Python example</strong> (tested): one chunk per function or method (decorators included), leftover module-level lines (imports, constants) as one more chunk, and long nodes split instead of truncated.</p>
+      <pre><code>import ast
+
+def chunk_python(source, path, max_chars=3000):
+    tree = ast.parse(source)
+    lines = source.splitlines()
+    chunks, used = [], set()
+
+    def add(start, end, symbol, class_header=None):
+        used.update(range(start, end + 1))
+        emit(&quot;\n&quot;.join(lines[start - 1:end]), symbol, class_header)
+
+    def emit(body, symbol, class_header=None):
+        parts = [body[i:i + max_chars] for i in range(0, len(body), max_chars)]
+        for i, part in enumerate(parts):           # split, never silently truncate
+            chunks.append({&quot;path&quot;: path, &quot;class_header&quot;: class_header,
+                           &quot;symbol&quot;: symbol, &quot;part&quot;: i, &quot;text&quot;: part})
+
+    def span(node):                                # include decorators above &quot;def&quot;
+        start = min([d.lineno for d in node.decorator_list] + [node.lineno])
+        return start, node.end_lineno
+
+    funcs = (ast.FunctionDef, ast.AsyncFunctionDef)
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef):
+            header = lines[node.lineno - 1].strip()            # e.g. &quot;class Cart(Base):&quot;
+            for item in node.body:
+                if isinstance(item, funcs):
+                    add(*span(item), item.name, class_header=header)
+        elif isinstance(node, funcs):
+            add(*span(node), node.name)
+
+    rest = [n for n in range(1, len(lines) + 1)    # module-level code: imports, constants
+            if n not in used and lines[n - 1].strip()
+            and not lines[n - 1].lstrip().startswith(&quot;class &quot;)]
+    if rest:
+        emit(&quot;\n&quot;.join(lines[n - 1] for n in rest), &quot;&lt;module&gt;&quot;)
+    return chunks</code></pre>
+      <div class="mine">Used in the codebase RAG assistant on the <a href="project-discussion.html#ecpedia">project discussion page</a>: AST chunks, class header and file path as separate pgvector columns, and a 3,000-character cap that later proved too small.</div>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>How did you chunk code?</strong> By AST at function/class boundaries, with file path and class header stored per chunk. Then give the limitation you found (the size cap) and the fix (split with repeated headers).</li>
+        </ul>
+      </details>
+    </section>
+  </main>
+  <script>
+    (function () {
+      function revealHash() {
+        var el = location.hash && document.getElementById(location.hash.slice(1));
+        if (!el) return;
+        var d = el.tagName === 'SECTION' ? el.querySelector('details') : el.closest('details');
+        while (d) { d.open = true; d = d.parentElement && d.parentElement.closest('details'); }
+        el.scrollIntoView({ block: 'start' });
+      }
+      window.addEventListener('hashchange', revealHash);
+      revealHash();
+    })();
+  </script>
+</body>
+</html>

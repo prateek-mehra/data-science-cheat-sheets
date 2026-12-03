@@ -252,6 +252,12 @@ NaN        0.208    197</code></pre><p class="why">Same idea with group sizes, s
         <li>Small CV leak: the medians are computed on the full training set, so the CV folds have seen them. Say so in one line (sklearn's <code>Pipeline</code> would avoid it).</li>
         <li>A separate <code>test.csv</code> must go through the same <code>medians</code>, <code>modes</code>, <code>reindex</code> and <code>mu</code>/<code>sd</code>.</li>
       </ul>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>How do you encode a zip code (or store ID, user ID)?</strong> It's a <strong>categorical ID</strong>, not a number: never scale or normalise it. Options: one-hot only if few values; <strong>target encoding</strong> with smoothing, fitted out-of-fold to avoid leakage; frequency encoding; truncate to a prefix (region) to cut cardinality; or join external features (income, population density, distance to store). Missing zip: impute from the rest of the address (geocode). If the interviewer repeats the question, your answer is wrong: rethink out loud.</li>
+          <li><strong>How do you find and handle outliers?</strong> Univariate: <strong>IQR fences</strong> (below Q1 − 1.5·IQR or above Q3 + 1.5·IQR), |z| &gt; 3, or a robust z with median/MAD for skewed data. Multivariate: Isolation Forest, LOF, Mahalanobis distance. Visual: box plot, scatter. Then decide: data error → fix or drop; genuine extreme → cap (winsorise), log-transform, or use a robust model (trees, Huber loss); sometimes the outlier is the signal (fraud).</li>
+          <li><strong>How do you impute numeric and categorical missing values?</strong> First ask <em>why</em> it's missing (MCAR / MAR / MNAR). Numeric: median (robust) or mean, group-wise median, KNN or IterativeImputer. Categorical: mode, or a new <strong>"Missing"</strong> category. Add an <code>is_missing</code> flag when missingness may carry signal. Drop rows only if few and random; drop the column if mostly empty. <strong>Fit the imputer on train only</strong>, inside a Pipeline.</li>
+        </ul>
     </details></section>
 
     <section class="step"><details><summary><h2>Regression swap</h2></summary>
@@ -328,6 +334,7 @@ NaN        0.208    197</code></pre><p class="why">Same idea with group sizes, s
         <ul class="asked">
           <li><strong>What is a confusion matrix?</strong> A table of actual vs. predicted classes: for binary, TP, FP, FN, TN. Every threshold metric comes from it (precision, recall, specificity = TN/(TN+FP), accuracy). For multi-class it's K×K; read the off-diagonal cells to see which classes get confused, and normalise rows to compare per-class recall.</li>
           <li><strong>How do you handle an imbalanced classification problem?</strong> Stratified split, then a metric that reflects the rare class (PR-AUC, recall at a fixed precision, per-class F1), then class weights or resampling on the training fold only, and finally pick the threshold from the cost of each error, not 0.5. See the classical ML sheet's imbalance card.</li>
+          <li><strong>Each example can have several labels. How do you model and evaluate it?</strong> Multi-label: one <strong>sigmoid per label</strong> (one-vs-rest) trained with binary cross-entropy summed over labels, and a threshold tuned per label. Not softmax, which forces labels to compete. Evaluate per-label precision/recall, then micro-average (pools all decisions, dominated by frequent labels) or macro-average (mean over labels, weights rare ones equally).</li>
         </ul>
     </details></section>
 
@@ -354,6 +361,7 @@ NaN        0.208    197</code></pre><p class="why">Same idea with group sizes, s
             break
         C = newC
     return labels, C</code></pre></li>
+          <li><strong>Market segmentation: traditional ML or GenAI?</strong> Traditional ML for structured customer data: RFM (recency, frequency, monetary) features + K-means / GMM / hierarchical clustering; cheap, reproducible, explainable, scales to millions. Use GenAI where it adds something: embedding unstructured text (reviews, tickets) as features before clustering, or naming and describing clusters for business users. Decide by data type, scale, explainability and cost.</li>
         </ul>
     </details></section>
 
@@ -390,6 +398,8 @@ NaN        0.208    197</code></pre><p class="why">Same idea with group sizes, s
           <li><strong>LSTM vs. time-series transformers?</strong> LSTM: gated memory, step by step; good on short contexts and small data. TS transformers (TFT, PatchTST, Informer): attend over the whole window, handle long range and covariates, need more data and compute. Strong baselines (Prophet, GBMs on lags) often win on small business data.</li>
           <li><strong>LoRA vs. QLoRA?</strong> LoRA freezes the base weights and learns low-rank updates <code>W + BA</code> (r ≈ 8–64), so ~0.1–1% of params train. QLoRA does the same on a <strong>4-bit quantised</strong> base (NF4 + double quantisation + paged optimizers), so a 65B model fine-tunes on one 48 GB GPU.</li>
           <li><strong>Walk through a transformer block. How is attention computed?</strong> Block: multi-head self-attention → add &amp; LayerNorm → position-wise feed-forward (2 linear layers, GELU) → add &amp; LayerNorm (pre-norm in modern LLMs), plus positional encodings. Attention: each token's embedding is projected to Q, K, V; scores = Q·Kᵀ/√d (how much "food" should attend to "pizza"), softmax over the row, output = weights·V, so each token's new vector mixes in the tokens relevant to it. Multiple heads learn different relations.</li>
+          <li><strong>How is RoBERTa pre-trained (vs. BERT)?</strong> Same architecture; <strong>masked language modelling only</strong> (no next-sentence prediction), <strong>dynamic masking</strong> (new mask each epoch), ~10× more data (~160 GB), bigger batches, longer training, byte-level BPE. Know the training story of every model on your resume.</li>
+          <li><strong>How many parameters does a closed model like gpt-4o-mini have?</strong> Not published. Third-party figures are estimates; say so rather than quoting a number as fact.</li>
         </ul>
     </details></section>
 
@@ -410,6 +420,8 @@ NaN        0.208    197</code></pre><p class="why">Same idea with group sizes, s
           <li><strong>What is GenAI? What are LLMs' issues?</strong> Models that generate new content (text, images, code) by learning the data distribution. LLM issues: hallucination, stale knowledge, no sources, cost and latency, context limits, privacy and prompt injection.</li>
           <li><strong>Why RAG? What's special about vector embeddings?</strong> RAG fixes stale/private knowledge and hallucination by grounding answers in retrieved text with citations, without retraining. Embeddings map text to vectors where <strong>semantic similarity = geometric closeness</strong>, so "refund policy" finds "money-back rules" with no shared words.</li>
           <li><strong>Traditional ML vs. GenAI?</strong> Traditional ML is mostly discriminative: it learns p(y | x) from labelled, usually structured data to predict a number or class (churn, fraud, demand); cheap, fast, measurable. GenAI models learn the data distribution and generate content (text, images, code); pre-trained on huge unlabelled corpora and adapted by prompting, RAG or fine-tuning. Use ML for prediction on tables, GenAI for language/unstructured tasks or when you lack labels.</li>
+          <li><strong>Why BM25 for reranking?</strong> Say what your system does, then why. One real design: vector search fetches the top 30, then 0.6 × embedding score + 0.4 × BM25 re-ranks them (both should be on the same scale), and the top 8 go to the LLM. BM25 adds exact-term matches dense vectors blur. Its limit as a re-scorer: it can't recover exact matches outside the top 30, so it's more often run as a parallel retriever and fused with RRF, then a cross-encoder reranks.</li>
+          <li><strong>How did you chunk code?</strong> By AST at function/class boundaries, with file path and class header stored per chunk; split (don't truncate) oversized nodes. See <a href="genai-depth-cheatsheet.html#ast-chunking">GenAI Depth → AST</a>.</li>
         </ul>
     </details></section>
 
@@ -484,7 +496,7 @@ NaN        0.208    197</code></pre><p class="why">Same idea with group sizes, s
       </ol>
       <table>
         <tr><th>Asked</th><th>Ideal answer</th></tr>
-        <tr><td>Why BM25 for reranking?</td><td>BM25 is usually a <em>retriever</em>: it catches exact terms that dense vectors miss. Fuse with dense via RRF, then rerank with a cross-encoder. IDF + \(k_1\) saturation + \(b\) length normalisation.</td></tr>
+        <tr><td>Why BM25 for reranking?</td><td>Say what your system actually does, then why. Example of a real design: vector search fetches the top 30 chunks, then a weighted score 0.6 × embedding similarity + 0.4 × BM25 re-ranks them (put both on the same scale first, e.g. min-max per query) and the top 8 go to the LLM. BM25 adds exact-term matches (codes, IDs, acronyms) that dense vectors blur: IDF + \(k_1\) saturation + \(b\) length normalisation. Know its limit: as a re-scorer it can't recover exact matches outside the top 30, so BM25 is more often run as a parallel retriever and fused with RRF, then a cross-encoder reranks.</td></tr>
         <tr><td>Why self-host ASR instead of an API?</td><td>Measured WER on domain audio (alphanumerics, Hinglish), break-even volume, latency, and audio/PII staying in the VPC.</td></tr>
         <tr><td>ASR cost per minute?</td><td>API ≈ $0.003–0.006/min, i.e. ₹0.25–0.50 (check current prices). State the formula before the number. Self-hosted ≈ GPU $/hr ÷ (60 × real-time factor): $1/hr at 50× RTF ≈ $0.0003/min.</td></tr>
         <tr><td>LLM cost for 20k calls/day?</td><td>20k × 5 min × 150 wpm × 1.3 tok/word ≈ 19.5M input tokens/day. On a small model (~$0.1–0.2 per 1M) that's ~$2–4/day. A call transcript is 15–30× a short feedback, not 3×.</td></tr>

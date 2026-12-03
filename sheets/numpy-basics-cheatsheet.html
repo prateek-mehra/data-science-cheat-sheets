@@ -207,6 +207,38 @@ print("MSE:", np.mean((predictions - y) ** 2))</code></pre>
         <div class="note"><strong>Shapes:</strong> X is (n_samples, n_features), weights is (n_features, 1), and predictions and y are (n_samples, 1). The sigmoid derivative is \(p\,(1 - p)\). The gradient includes the mean factor 2 / y.size.</div>
         </details>
       </section>
+      <section class="full">
+        <details class="card"><summary><h2>CNN forward pass from scratch (conv, ReLU, max pool, dense)</h2></summary>
+        <div class="note">Asked in an interview: "implement a simple CNN in NumPy". Shapes: image <code>(C, H, W)</code>, filters <code>(F, C, k, k)</code>. Output size <code>(H + 2p − k) // s + 1</code>. Tested: matches a direct sum over one patch.</div>
+        <pre><code>import numpy as np
+def conv2d(x, w, b, stride=1, pad=0):          # x: (C,H,W), w: (F,C,k,k)
+    x = np.pad(x, ((0,0),(pad,pad),(pad,pad)))
+    F, C, k, _ = w.shape
+    H = (x.shape[1] - k)//stride + 1; W = (x.shape[2] - k)//stride + 1
+    out = np.zeros((F, H, W))
+    for i in range(H):
+        for j in range(W):
+            patch = x[:, i*stride:i*stride+k, j*stride:j*stride+k]
+            out[:, i, j] = np.tensordot(w, patch, axes=([1,2,3],[0,1,2])) + b
+    return out
+
+relu = lambda z: np.maximum(0, z)
+
+def maxpool(x, k=2, s=2):
+    C, H, W = x.shape
+    Ho, Wo = (H-k)//s + 1, (W-k)//s + 1
+    return np.array([[[x[c, i*s:i*s+k, j*s:j*s+k].max() for j in range(Wo)]
+                      for i in range(Ho)] for c in range(C)])
+
+def dense(x, W, b):
+    return W @ x.ravel() + b                     # logits; softmax for probabilities
+
+def forward(img, p):
+    z = maxpool(relu(conv2d(img, p[&quot;w1&quot;], p[&quot;b1&quot;], pad=1)))
+    return dense(z, p[&quot;W2&quot;], p[&quot;b2&quot;])</code></pre>
+        <div class="note"><strong>Say aloud:</strong> each output value is the dot product of one filter with the patch under it, plus a bias; ReLU zeroes negatives; max pool keeps the largest value per 2×2 window (backprop sends the gradient only there); the dense layer flattens and maps to class logits. Loops are for clarity; real code vectorises with im2col.</div>
+        </details>
+      </section>
 <section class="full"><details class="card"><summary><h2>Frequently used NumPy functions</h2></summary><table><tr><th>Code</th><th>What you get</th></tr><tr><td><code>np.array([1, 2, 3])</code></td><td>Creates an array from the given values: <code>[1 2 3]</code>.</td></tr><tr><td><code>np.zeros((2, 3))</code></td><td>Creates a 2 × 3 array filled with zeros.</td></tr><tr><td><code>np.clip(a, 0, 1)</code></td><td>Clamps each value in <code>a</code> to the range 0 through 1.</td></tr><tr><td><code>np.exp(a)</code></td><td>Computes <code>e</code> raised to each value in <code>a</code>, element-wise.</td></tr><tr><td><code>np.mean(a)</code></td><td>Returns the mean of all values in <code>a</code>.</td></tr><tr><td><code>np.sum(a)</code></td><td>Returns the sum of all values in <code>a</code>.</td></tr></table></details></section>
       <section class="full">
         <details class="card"><summary><h2>Gotchas</h2></summary>

@@ -30,6 +30,8 @@
     details.card:not([open]) > summary h2 { margin-bottom: 0; }
     @media (max-width: 600px) { main { padding: 16px; } td:first-child, th:first-child { width: 32%; } }
   </style>
+  <script>window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] } };</script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js"></script>
 </head>
 <body>
   <main>
@@ -131,6 +133,7 @@
           <li><strong>What is Cloud Run, and when would you use it?</strong> Serverless containers on GCP: deploy a Docker image, get an HTTPS endpoint that autoscales from zero on request load (set min/max instances, CPU/memory, concurrency per instance). Good for stateless, bursty online inference (FastAPI + a CPU model); pay per use. Watch cold starts (keep min instances ≥ 1 for latency) and request timeouts; use GKE or Vertex AI endpoints for GPUs or long-running jobs.</li>
           <li><strong>Why Airflow?</strong> It schedules and orchestrates batch pipelines as DAGs in Python: dependencies, retries, backfills, SLAs, alerting and a UI to see each run. Use it for scheduled ETL, batch inference and retraining; not for low-latency serving or streaming. Run heavy steps in containers (<code>KubernetesPodOperator</code>) so workers stay light.</li>
           <li><strong>Walk me through your deployment process.</strong> Package the model and code in a Docker image → CI runs unit and golden-sample tests → push to a registry with a version tag → deploy: batch as a scheduled DAG writing to a table, or real time as an API service with autoscaling and secrets from env/secret manager → shadow or canary first → monitor latency, errors and prediction drift → roll back by redeploying the previous tag.</li>
+          <li><strong>What are Airflow operators and sensors?</strong> An <strong>operator</strong> is a template for one task in a DAG: <code>PythonOperator</code>, <code>BashOperator</code>, SQL operators, <code>KubernetesPodOperator</code>, cloud transfer operators. A <strong>sensor</strong> waits for a condition (a file, a partition, another DAG). <strong>Hooks</strong> hold connections. Prefer the TaskFlow <code>@task</code> decorator in new code; keep tasks idempotent.</li>
         </ul>
       </details>
     </section>
@@ -165,7 +168,10 @@
       </table>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
+          <li><strong>A recommender worked for a month, then its response rate fell. Why?</strong> (1) Verify the metric: logging, tracking or a definition change. (2) Segment it (platform, new vs. returning users, category, region) to localise the drop. (3) Pipeline health: stale features, a broken join, the model not refreshed, serving errors. (4) Drift: catalogue, season, user mix. (5) Feedback loop: the model keeps showing the same items, so users tire of them. Fix: retrain on fresh data, add exploration and diversity, and monitor per segment.</li>
           <li><strong>When would you retrain a search recommendations model?</strong> On a schedule matched to how fast behaviour changes (daily/weekly), and on triggers: input or prediction drift, a drop in online CTR/conversion, catalogue changes, or launching in a new country whose users behave differently. Validate offline and A/B before promoting.</li>
+          <li><strong>Everything looks healthy, but accuracy keeps falling. What is it?</strong> <strong>Concept drift</strong>: P(y | x) changed even though inputs look normal. Check performance by time slice, compare recent vs. training feature distributions (PSI), retrain on a sliding window with time-decayed weights, add recency features, and set a scheduled or drift-triggered retrain with a holdout to measure it.</li>
+          <li><strong>In the ML lifecycle, what is "iterative enhancement" vs. monitoring?</strong> Monitoring watches (data, prediction and business drift); enhancement acts on it: collect failure cases, relabel, retrain, swap in better models, and A/B test before promoting.</li>
         </ul>
       </details>
     </section>
@@ -213,6 +219,58 @@
         <tr><td>Business metrics</td><td>On-time %, SLA breaches, cost per delivery (km and fuel per order), orders per rider-hour, complaints/returns from delays. Extra fuel = (actual − planned km from GPS) × cost/km.</td></tr>
         <tr><td>Demand forecasting</td><td>SKU × store × day/hour. Baselines: seasonal naive, moving average. Then GBMs on lags, rolling means, calendar, price/promo, weather (or Prophet per series + hierarchy reconciliation). Metric: WAPE and bias, plus the asymmetric cost of stockout vs. spoilage for perishables. Rolling-origin backtests.</td></tr>
       </table>
+      </details>
+    </section>
+
+    <section id="call-signals">
+      <details class="card"><summary><h2>Worked example: risk signals from collection call recordings</h2></summary>
+      <p>"A lender records thousands of collection calls a day. Extract signals (promise to pay, dispute, hardship, abuse, agent compliance) and estimate the cost." Asked with a cost estimate and a build-vs-buy follow-up.</p>
+      <table>
+        <tr><th>Step</th><th>Answer outline</th></tr>
+        <tr><td>Clarify</td><td>Calls per day and average length, languages (Hindi/English code-switching), which signals, who uses them (collections priority, risk model, agent QA), latency (batch overnight is usually fine), PII rules.</td></tr>
+        <tr><td>Pipeline</td><td>Audio → VAD (strip silence) → <strong>diarisation</strong> (agent vs. customer) → ASR with word timestamps and the profanity filter <strong>off</strong> → PII redaction (card, ID, phone numbers) → cheap rule layer (profanity lexicon incl. transliterations, keywords) → LLM structured extraction → store signals with evidence spans.</td></tr>
+        <tr><td>Extraction</td><td><strong>One LLM call per transcript</strong> with a JSON schema for all signals (intent, promise-to-pay + date, dispute, hardship, compliance, sentiment per speaker), each with a quoted evidence span. Not one call per question: the transcript is paid for once; cache the shared instructions.</td></tr>
+        <tr><td>Two methods</td><td>(1) LLM prompting: no labels needed, flexible. (2) Embeddings + classifier: cheaper at scale, but needs labels. Bootstrap labels with the LLM on 5–10k calls, human-check a sample, then distil.</td></tr>
+        <tr><td>Multi-label</td><td>A call can have several signals, so use <strong>one sigmoid per label</strong> (one-vs-rest, binary cross-entropy summed over labels) with a threshold per label, not softmax confidence ranking. \( \hat y_j = \mathbb 1[\sigma(w_j^\top x + b_j) &gt; \tau_j] \).</td></tr>
+        <tr><td>Metrics</td><td>Per-signal precision and recall on a human-labelled gold set; ASR word error rate on domain audio (alphanumerics, Hinglish); business: promise-to-pay kept rate, complaint rate, agent QA coverage.</td></tr>
+        <tr><td>Monitor</td><td>Drift in signal rates per agent/region, ASR confidence, JSON failures, cost per call.</td></tr>
+      </table>
+      <p><strong>Cost estimation: state the formula, then the number.</strong></p>
+      <ul>
+        <li><strong>ASR self-hosted:</strong> \( \text{cost/min} = \dfrac{\text{GPU cost per hour}}{60 \times \text{RTF} \times \text{concurrency}} \). A ~$1/hr GPU at 50× real time handles 3,000 audio-min/hr ≈ $0.0003/min. Hosted APIs ≈ $0.003–0.006/min (check current prices).</li>
+        <li><strong>LLM tokens:</strong> \( \text{tokens/day} = \text{calls} \times \text{min} \times 150\,\tfrac{\text{words}}{\text{min}} \times 1.3\,\tfrac{\text{tokens}}{\text{word}} \). 20k calls × 5 min ≈ 19.5M tokens/day ≈ $2–4/day on a small model.</li>
+        <li><strong>Sanity check sizes:</strong> a 5-minute call ≈ 750 words ≈ 1,000 tokens, 12–30× a short text feedback, not 3×.</li>
+        <li><strong>Build vs. buy:</strong> word error rate on your audio, cost at your volume (break-even \( V = \dfrac{\text{GPU cost per day}}{p_\text{API}} \) minutes/day, treating a running GPU as a fixed cost), latency, and privacy (audio and PII staying in your cloud). End with a decision.</li>
+      </ul>
+      </details>
+    </section>
+
+    <section id="video-retrieval">
+      <details class="card"><summary><h2>Worked example: video retrieval (multimodal search)</h2></summary>
+      <p>"How would you build search over a large video library?"</p>
+      <table>
+        <tr><th>Step</th><th>Answer outline</th></tr>
+        <tr><td>Clarify</td><td>Query types (text, image, "find this moment"), library size and hours per day ingested, freshness, latency, whether speech matters.</td></tr>
+        <tr><td>Segment</td><td>Shot/scene detection or fixed clips (2–10 s); sample keyframes per clip.</td></tr>
+        <tr><td>Index</td><td>Multimodal embeddings per clip (CLIP/SigLIP-style image–text), ASR transcript text, OCR on frames, detected objects/faces as metadata. Store with video ID and timestamps in an ANN index (HNSW).</td></tr>
+        <tr><td>Retrieve</td><td>Hybrid: vector search over clip embeddings + BM25 over transcripts/OCR, fused with RRF; filter on metadata; merge adjacent clips into moments.</td></tr>
+        <tr><td>Rerank</td><td>A cross-modal reranker or a VLM on the top ~50 clips; optionally answer with timestamps cited.</td></tr>
+        <tr><td>Evaluate</td><td>Recall@k and MRR on labelled query → moment pairs, latency, cost per hour of video indexed.</td></tr>
+        <tr><td>Scale</td><td>Batch GPU embedding jobs, incremental indexing of new uploads, cheaper frame sampling for low-motion video.</td></tr>
+      </table>
+      </details>
+    </section>
+
+    <section id="incentive-case">
+      <details class="card"><summary><h2>Worked example: does a sign-up incentive pay for itself?</h2></summary>
+      <p>"An incentive lifts conversion from 90% to 95% but costs money per user. Is it worth it, and at what value does it break even?"</p>
+      <ol>
+        <li><strong>Write the profit equation before any opinion:</strong> \( \text{profit} = \text{subscribers} \times \text{price} - \text{sign-ups} \times \text{commission} - \text{recipients} \times \text{incentive} \), for both scenarios.</li>
+        <li><strong>State the assumption:</strong> does every sign-up get the incentive, or only converters?</li>
+        <li><strong>Break-even:</strong> set the profits equal: \( \Delta\text{subscribers} \times \text{price} = \text{recipients} \times x \). Example: 100 sign-ups, price 6,000, commission 1,400 → 400,000 before, 570,000 − 140,000 − 100x after, so x = 300 (≈ 316 if only the 95 converters get it).</li>
+        <li><strong>"Even at a loss?"</strong> is a lifetime-value question: extra renewals and cross-sell vs. the first-year loss, with a payback period.</li>
+        <li><strong>Reaching a small segment</strong> (5% of users likely to buy): lookalike model on behaviour with class weights, target the top deciles, A/B test conversion.</li>
+      </ol>
       </details>
     </section>
 
