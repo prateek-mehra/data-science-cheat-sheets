@@ -30,6 +30,16 @@
     details.card:not([open]) > summary h2 { margin-bottom: 0; }
     @media (max-width: 600px) { main { padding: 16px; } td:first-child, th:first-child { width: 34%; } }
     mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width: 100%; }
+    .cnn-fig { margin: 12px 0 0; }
+    .cnn-fig svg { display: block; width: 100%; height: auto; }
+    .cnn-fig figcaption { margin-top: 4px; color: var(--muted); font-size: 13px; }
+    .cnn-fig text { font-family: inherit; }
+    .cnn-fig .th { font-size: 14px; font-weight: 600; fill: #172026; }
+    .cnn-fig .ts { font-size: 12px; fill: #52616b; }
+    .legend { margin-top: 6px; padding: 4px 8px; background: var(--soft); border-radius: 4px; color: var(--muted); font-size: 13px; }
+    details.fig { margin-top: 10px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+    details.fig > summary { cursor: pointer; color: var(--blue); font-weight: 600; }
+    details.fig[open] > summary { margin-bottom: 4px; }
   </style>
   <script>window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] } };</script>
   <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js"></script>
@@ -47,13 +57,95 @@
       <details class="card" open><summary><h2>CNN basics</h2></summary>
       <table>
         <tr><th>Idea</th><th>Key points</th></tr>
-        <tr><td>Conv output size</td><td>\(\text{out} = \left\lfloor \dfrac{\text{in} + 2p - k}{s} \right\rfloor + 1\). A 3x3 conv with padding 1 and stride 1 keeps the size.</td></tr>
-        <tr><td>Padding / stride</td><td><strong>Padding:</strong> a zero border so edge pixels get full kernels and size doesn't shrink ("same" \(p = (k-1)/2\), "valid" none). <strong>Stride:</strong> step size. Larger stride downsamples faster: less compute, bigger receptive field, lost detail.</td></tr>
-        <tr><td>Parameters</td><td>\(k \cdot k \cdot C_{in} \cdot C_{out} + C_{out}\). Independent of image size: 3x3, RGB → 10 filters = 280 for any input size.</td></tr>
+        <tr><td>Conv output size</td><td>\(\text{out} = \left\lfloor \dfrac{\text{in} + 2p - k}{s} \right\rfloor + 1\). A 3x3 conv with padding 1 and stride 1 keeps the size.<div class="legend"><strong>Where:</strong> \(\text{in}\) = input height or width (pixels), \(\text{out}\) = output height or width, \(k\) = kernel (filter) size, \(p\) = padding (zero pixels added on each side), \(s\) = stride (step between filter positions), \(\lfloor\cdot\rfloor\) = round down.</div></td></tr>
+        <tr><td>Padding / stride</td><td><strong>Padding:</strong> a zero border so edge pixels get full kernels and size doesn't shrink ("same" \(p = (k-1)/2\), "valid" none). <strong>Stride:</strong> step size. Larger stride downsamples faster: less compute, bigger receptive field, lost detail.<div class="legend"><strong>Where:</strong> \(p\) = padding per side, \(k\) = kernel size (odd, e.g. 3 → \(p = 1\)).</div></td></tr>
+        <tr><td>Parameters</td><td>\(k \cdot k \cdot C_{in} \cdot C_{out} + C_{out}\). Independent of image size: 3x3, RGB → 10 filters = 280 for any input size.
+          <div class="legend"><strong>Where:</strong> \(k\) = kernel size (filter is \(k \times k\)), \(C_{in}\) = input channels (3 for RGB, or the previous layer's filter count), \(C_{out}\) = output channels = number of filters; the trailing \(+ C_{out}\) is one bias per filter.</div>
+          <p><strong>Output channels = number of filters = number of features detected.</strong> Each filter is 3×3×3 = 27 learned weights + 1 bias. It slides over every position (weight sharing) and writes one score per position, which together make one feature map. With 10 filters you get 10 maps, so the output is 32×32×10.</p>
+          <details class="fig"><summary>Diagram: one conv layer, 10 filters → 10 feature maps</summary>
+          <figure class="cnn-fig">
+            <svg viewBox="0 0 680 330" role="img" aria-labelledby="cnnf1t">
+              <title id="cnnf1t">One conv layer: a 3×3×3 filter reads one patch across R, G and B and writes one score into its feature map; 10 filters give 10 maps.</title>
+              <defs><marker id="cnnarr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#52616b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="cnnarr-o" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#EF9F27" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+              <rect x="64" y="62" width="110" height="110" rx="4" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.5"/>
+              <rect x="52" y="74" width="110" height="110" rx="4" fill="#EAF3DE" stroke="#3B6D11" stroke-width="0.5"/>
+              <rect x="40" y="86" width="110" height="110" rx="4" fill="#FCEBEB" stroke="#A32D2D" stroke-width="0.5"/>
+              <text class="ts" x="140" y="186" text-anchor="end" style="fill:#791F1F">R</text>
+              <text class="ts" x="164" y="80" text-anchor="end" style="fill:#0C447C">B</text>
+              <rect x="66" y="112" width="30" height="30" fill="none" stroke="#EF9F27" stroke-width="2"/>
+              <line x1="96" y1="127" x2="242" y2="138" stroke="#EF9F27" stroke-width="1.5" marker-end="url(#cnnarr-o)"/>
+              <rect x="262" y="112" width="40" height="40" rx="3" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.5"/>
+              <rect x="256" y="118" width="40" height="40" rx="3" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.5"/>
+              <rect x="250" y="124" width="40" height="40" rx="3" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.5"/>
+              <text class="ts" x="276" y="188" text-anchor="middle">Filter 1 (3×3×3)</text>
+              <line x1="304" y1="138" x2="476" y2="138" stroke="#EF9F27" stroke-width="1.5" marker-end="url(#cnnarr-o)"/>
+              <g fill="#EEEDFE" stroke="#534AB7" stroke-width="0.5">
+                <rect x="510" y="52" width="100" height="100" rx="4"/><rect x="505" y="57" width="100" height="100" rx="4"/>
+                <rect x="500" y="62" width="100" height="100" rx="4"/><rect x="495" y="67" width="100" height="100" rx="4"/>
+                <rect x="490" y="72" width="100" height="100" rx="4"/><rect x="485" y="77" width="100" height="100" rx="4"/>
+                <rect x="480" y="82" width="100" height="100" rx="4"/><rect x="475" y="87" width="100" height="100" rx="4"/>
+                <rect x="470" y="92" width="100" height="100" rx="4"/>
+              </g>
+              <rect x="465" y="97" width="100" height="100" rx="4" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.5"/>
+              <rect x="480" y="131" width="12" height="12" fill="#EF9F27"/>
+              <text class="ts" x="555" y="186" text-anchor="end" style="fill:#633806">Map 1</text>
+              <text class="th" x="100" y="240" text-anchor="middle">Input 32×32×3</text>
+              <text class="ts" x="100" y="260" text-anchor="middle">3 channels: R, G, B</text>
+              <text class="th" x="290" y="240" text-anchor="middle">10 filters</text>
+              <text class="ts" x="290" y="260" text-anchor="middle">each sees all 3 channels</text>
+              <text class="th" x="530" y="240" text-anchor="middle">Output 32×32×10</text>
+              <text class="ts" x="530" y="260" text-anchor="middle">10 channels = 10 feature maps</text>
+              <text class="ts" x="340" y="304" text-anchor="middle">One patch (27 numbers) → filter → one score at the same spot in its map</text>
+            </svg>
+            <figcaption>One filter → one feature map. 10 filters, each with its own weights → 10 output channels.</figcaption>
+          </figure>
+          </details>
+          <p><strong>Same filter on every channel, or different ones?</strong> (asked in an interview) Neither, exactly. Inside one filter, each input channel gets its <em>own</em> 3×3 slice of weights; the per-channel results are <strong>summed</strong> (+ bias) into one map. Different output channels use completely different filters. Weights are shared only across <em>spatial positions</em>. Weight tensor: \(C_{out} \times C_{in} \times k \times k\) = 10×3×3×3. Contrast: a <em>depthwise</em> conv gives each channel its own filter and does <em>not</em> sum.</p>
+          <details class="fig"><summary>Diagram: inside one filter, per-channel slices summed</summary>
+          <figure class="cnn-fig">
+            <svg viewBox="0 0 680 320" role="img" aria-labelledby="cnnf2t">
+              <title id="cnnf2t">Inside one filter: separate 3×3 weight slices for R, G and B multiply their own channel's patch, then are summed with a bias into one number.</title>
+              <text class="th" x="80" y="30" text-anchor="middle">Input patch</text>
+              <text class="th" x="250" y="30" text-anchor="middle">Filter 1 slices</text>
+              <rect x="50" y="50" width="60" height="60" rx="3" fill="#FCEBEB" stroke="#A32D2D" stroke-width="0.5"/>
+              <text class="th" x="80" y="80" text-anchor="middle" dominant-baseline="central" style="fill:#791F1F">R 3×3</text>
+              <rect x="50" y="130" width="60" height="60" rx="3" fill="#EAF3DE" stroke="#3B6D11" stroke-width="0.5"/>
+              <text class="th" x="80" y="160" text-anchor="middle" dominant-baseline="central" style="fill:#27500A">G 3×3</text>
+              <rect x="50" y="210" width="60" height="60" rx="3" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.5"/>
+              <text class="th" x="80" y="240" text-anchor="middle" dominant-baseline="central" style="fill:#0C447C">B 3×3</text>
+              <text class="th" x="165" y="80" text-anchor="middle" dominant-baseline="central">×</text>
+              <text class="th" x="165" y="160" text-anchor="middle" dominant-baseline="central">×</text>
+              <text class="th" x="165" y="240" text-anchor="middle" dominant-baseline="central">×</text>
+              <g fill="#FAEEDA" stroke="#854F0B" stroke-width="0.5">
+                <rect x="210" y="50" width="80" height="60" rx="3"/><rect x="210" y="130" width="80" height="60" rx="3"/><rect x="210" y="210" width="80" height="60" rx="3"/>
+              </g>
+              <text class="th" x="250" y="72" text-anchor="middle" dominant-baseline="central" style="fill:#633806">W_R</text>
+              <text class="ts" x="250" y="92" text-anchor="middle" dominant-baseline="central" style="fill:#854F0B">9 weights</text>
+              <text class="th" x="250" y="152" text-anchor="middle" dominant-baseline="central" style="fill:#633806">W_G</text>
+              <text class="ts" x="250" y="172" text-anchor="middle" dominant-baseline="central" style="fill:#854F0B">9 weights</text>
+              <text class="th" x="250" y="232" text-anchor="middle" dominant-baseline="central" style="fill:#633806">W_B</text>
+              <text class="ts" x="250" y="252" text-anchor="middle" dominant-baseline="central" style="fill:#854F0B">9 weights</text>
+              <g stroke="#52616b" stroke-width="1.5" fill="none">
+                <line x1="294" y1="80" x2="384" y2="148" marker-end="url(#cnnarr)"/>
+                <line x1="294" y1="160" x2="382" y2="160" marker-end="url(#cnnarr)"/>
+                <line x1="294" y1="240" x2="384" y2="172" marker-end="url(#cnnarr)"/>
+                <line x1="428" y1="160" x2="506" y2="160" marker-end="url(#cnnarr)"/>
+              </g>
+              <circle cx="406" cy="160" r="20" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.5"/>
+              <text class="th" x="406" y="160" text-anchor="middle" dominant-baseline="central">Σ</text>
+              <text class="ts" x="406" y="200" text-anchor="middle">+ bias</text>
+              <rect x="510" y="120" width="130" height="80" rx="4" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.5"/>
+              <text class="th" x="575" y="148" text-anchor="middle" dominant-baseline="central" style="fill:#3C3489">1 number</text>
+              <text class="ts" x="575" y="172" text-anchor="middle" dominant-baseline="central" style="fill:#534AB7">in feature map 1</text>
+              <text class="ts" x="340" y="300" text-anchor="middle">Own weights per channel, summed → 1 map. 10 filters → 10 maps.</text>
+            </svg>
+            <figcaption>Inside one filter: a separate slice per input channel, summed into a single output value.</figcaption>
+          </figure>
+          </details></td></tr>
         <tr><td>Why not flatten into an MLP?</td><td>Inductive bias. Locality + weight sharing give translation equivariance and far fewer parameters, so less data and less overfitting. An MLP must relearn each pattern at every position and ignores the 2D layout.</td></tr>
         <tr><td>Receptive field</td><td>Grows with depth, stride and dilation. Large objects need a large receptive field; small ones need high-resolution features (why FPN helps).</td></tr>
-        <tr><td>Batch norm</td><td>Normalises activations per batch; faster, stabler training. Uses running statistics at inference, so small or skewed batches hurt. Train: \(\hat{x} = \dfrac{x - \mu_B}{\sqrt{\sigma_B^2 + \varepsilon}}\), \(y = \gamma\hat{x} + \beta\), update running \(\mu, \sigma^2\). <code>eval()</code>: running stats, so it's deterministic.</td></tr>
-        <tr><td>Vanishing gradients / dying ReLU</td><td>Chain rule: early-layer gradient = product of per-layer derivatives; \(\sigma'(x) \le 0.25\), so it shrinks exponentially. ReLU fixes that but a neuron whose input is always &lt; 0 gets gradient 0 forever (high LR, negative bias). Fixes: Leaky ReLU/GELU, He init, BN, residuals.</td></tr>
+        <tr><td>Batch norm</td><td>Normalises activations per batch; faster, stabler training. Uses running statistics at inference, so small or skewed batches hurt. Train: \(\hat{x} = \dfrac{x - \mu_B}{\sqrt{\sigma_B^2 + \varepsilon}}\), \(y = \gamma\hat{x} + \beta\), update running \(\mu, \sigma^2\). <code>eval()</code>: running stats, so it's deterministic.<div class="legend"><strong>Where:</strong> \(x\) = one activation, \(\mu_B\), \(\sigma_B^2\) = mean and variance over the mini-batch \(B\), \(\varepsilon\) = small constant to avoid dividing by 0, \(\hat{x}\) = normalised value, \(\gamma\), \(\beta\) = learned scale and shift, \(y\) = output.</div></td></tr>
+        <tr><td>Vanishing gradients / dying ReLU</td><td>Chain rule: early-layer gradient = product of per-layer derivatives; \(\sigma'(x) \le 0.25\), so it shrinks exponentially. ReLU fixes that but a neuron whose input is always &lt; 0 gets gradient 0 forever (high LR, negative bias). Fixes: Leaky ReLU/GELU, He init, BN, residuals.<div class="legend"><strong>Where:</strong> \(\sigma\) = sigmoid, \(\sigma'(x)\) = its derivative (max 0.25 at \(x = 0\)).</div></td></tr>
         <tr><td>GPU memory in training</td><td>Weights + gradients + optimizer state (Adam \(\approx 2\times\) weights) + <strong>activations</strong> (\(\propto\) batch \(\times\) resolution \(\times\) depth). Dropout/regularisation ≈ nothing. Levers: AMP, gradient checkpointing, accumulation, freezing.</td></tr>
         <tr><td>Where dropout goes</td><td><code>Conv → BN → ReLU → Pool → Dropout(0.1–0.25)</code>; prefer <strong>SpatialDropout2D / Dropout2d</strong> (drops whole channels, because neighbouring pixels are correlated). Biggest effect after <code>Flatten</code> and around dense layers (p 0.3–0.5), where most parameters are. Before max-pool it's weak: the max just picks a neighbour.</td></tr>
         <tr><td>Depthwise separable conv</td><td>Depthwise then 1x1 pointwise. About 8–9x fewer operations than a 3x3 conv; the basis of MobileNet.</td></tr>
