@@ -7,7 +7,7 @@
    - code: optional snippet shown under the question.
    - learn: one or two sentences explaining the concept, shown after answering and in the report.
    Run `python3 tools/check_mcq_banks.py ml-breadth` after editing.
-   Keep the mix at 25% easy / 50% medium / 25% hard and 10 questions per stage (see AGENTS.md). */
+   Keep the mix at about 25% easy / 50% medium / 25% hard and the stages roughly even; banks may grow (see AGENTS.md). */
 window.ML_BREADTH_BANK = [
  {
   "id": "indep-and",
@@ -1308,5 +1308,83 @@ window.ML_BREADTH_BANK = [
    "Switch the output layer to a sigmoid"
   ],
   "learn": "Rescaling g to at most a threshold norm caps the step size. Gated cells (LSTM/GRU) address vanishing gradients."
+ },
+ {
+  "id": "precision-at-k",
+  "stage": "metrics",
+  "difficulty": "medium",
+  "q": "Reviewers can check K = 50,000 listings a day, so you send them the 50,000 highest-scoring ones. 15,000 of those turn out to be violations, out of 25,000 violations in total that day. What is Precision@K?",
+  "choices": [
+   "0.30",
+   "0.60",
+   "0.50",
+   "0.003"
+  ],
+  "learn": "Precision@K = positives in the top K / K = 15,000 / 50,000 = 0.30. Recall@K would be 15,000 / 25,000 = 0.60. With a fixed review capacity you rank and take the top K instead of picking a probability threshold."
+ },
+ {
+  "id": "pk-ceiling",
+  "stage": "metrics",
+  "difficulty": "hard",
+  "q": "Review capacity is K = 50,000 listings a day, but there are only 20,000 violating listings in total. What is the highest Precision@K even a perfect model can reach?",
+  "choices": [
+   "0.4",
+   "1.0",
+   "0.2",
+   "0.04"
+  ],
+  "learn": "Even a perfect ranking puts all 20,000 positives in the top K and fills the rest with negatives: 20,000 / 50,000 = 0.4. When K exceeds the number of positives, report Recall@K, which can still reach 1.0."
+ },
+ {
+  "id": "monotone",
+  "stage": "trees",
+  "difficulty": "medium",
+  "q": "Your fraud GBDT scores sellers with 3 prior violations as lower risk than sellers with 2, a quirk of sparse data. How do you make more prior violations never lower the score?",
+  "choices": [
+   "Set a +1 monotone constraint on that feature",
+   "Raise min_data_in_leaf for that one feature",
+   "Drop the feature and retrain without it",
+   "Increase scale_pos_weight for the positives"
+  ],
+  "learn": "A monotone constraint (+1) forces the score to be non-decreasing in that feature, holding others fixed: every split on it must give the higher-value leaf a value at least as large. It costs a little fit but makes the model explainable and hard to game."
+ },
+ {
+  "id": "leaf-wise",
+  "stage": "trees",
+  "difficulty": "medium",
+  "q": "How does LightGBM grow each tree by default, and what is the main risk?",
+  "choices": [
+   "Leaf-wise (best leaf first); overfits small data unless num_leaves is capped",
+   "Level-wise (whole depth at once); underfits large data unless depth is raised",
+   "Symmetric (same split per level); slow on sparse data unless features are bundled",
+   "Random splits per node; high variance unless many trees are averaged"
+  ],
+  "learn": "LightGBM splits whichever leaf most reduces the loss, giving lower loss for the same number of leaves than XGBoost's level-wise default, but deep lopsided trees overfit small data. Cap num_leaves and raise min_data_in_leaf."
+ },
+ {
+  "id": "embeddings-in-trees",
+  "stage": "trees",
+  "difficulty": "hard",
+  "q": "Why turn a 512-dimensional image embedding into a few scores (classifier probability, similarity to banned items) before feeding it to a GBDT?",
+  "choices": [
+   "Each split tests one dimension, and single dimensions mean little alone",
+   "Tree libraries cannot accept more than 255 input features per model",
+   "Embedding values can be negative, and trees cannot split on negatives",
+   "Raw embeddings would push GBDT inference latency above one second"
+  ],
+  "learn": "Trees split on one feature at a time, but an embedding's meaning lives in directions across many dimensions. A logistic head, cosine similarity to known-bad items or a kNN bad rate compress it into numbers that trees can combine with tabular features."
+ },
+ {
+  "id": "offline-online-gap",
+  "stage": "validation",
+  "difficulty": "medium",
+  "q": "A new recommender beats the old one on offline NDCG@10 measured on logged clicks, but loses on purchases in an A/B test. What is the most likely reason?",
+  "choices": [
+   "Logged data covers only items the old model showed (selection bias)",
+   "NDCG@10 is computed incorrectly whenever k is below 20",
+   "The A/B test ran on too few users to detect the true gain",
+   "Offline metrics always overstate gains by a fixed factor"
+  ],
+  "learn": "Offline metrics are measured on data the old system generated, and their target (a click) is a proxy for the business goal (a purchase). Offline metrics pick candidates; the online A/B test decides."
  }
 ];

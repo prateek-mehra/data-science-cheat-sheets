@@ -7,7 +7,7 @@
    - code: optional snippet shown under the question.
    - learn: one or two sentences explaining the concept, shown after answering and in the report.
    Run `python3 tools/check_mcq_banks.py probability` after editing.
-   Keep the mix at 25% easy / 50% medium / 25% hard and 10 questions per stage (see AGENTS.md). */
+   Keep the mix at about 25% easy / 50% medium / 25% hard and the stages roughly even; banks may grow (see AGENTS.md). */
 window.PROBABILITY_BANK =
 [
  {

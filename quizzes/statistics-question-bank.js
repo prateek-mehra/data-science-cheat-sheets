@@ -7,7 +7,7 @@
    - code: optional snippet shown under the question.
    - learn: one or two sentences explaining the concept, shown after answering and in the report.
    Run `python3 tools/check_mcq_banks.py statistics` after editing.
-   Keep the mix at 25% easy / 50% medium / 25% hard and 10 questions per stage (see AGENTS.md). */
+   Keep the mix at about 25% easy / 50% medium / 25% hard and the stages roughly even; banks may grow (see AGENTS.md). */
 window.STATISTICS_BANK = 
 [
  {
@@ -1310,5 +1310,57 @@ window.STATISTICS_BANK =
    "About 3.92"
   ],
   "learn": "(8·3.8 + 2·5.0)/(8 + 2) = 40.4/10 = 4.04. Shrinkage toward the prior keeps items with few ratings from topping the rankings; it fades as reviews accumulate."
+ },
+ {
+  "id": "ipw-total",
+  "stage": "sampling",
+  "difficulty": "medium",
+  "q": "A random 2% of the 450,000 listings in a middle score band are hand-reviewed, and 270 are found to violate policy. Using inverse probability weighting, about how many violating listings are in the band?",
+  "choices": [
+   "13,500",
+   "270",
+   "5,400",
+   "1,350"
+  ],
+  "learn": "Each reviewed item had probability π = 0.02 of being picked, so it stands for 1/π = 50 items: 270 × 50 = 13,500 (Horvitz–Thompson estimator, Σ y/π)."
+ },
+ {
+  "id": "ipw-recall",
+  "stage": "sampling",
+  "difficulty": "hard",
+  "q": "All 50,000 listings a model flags are reviewed and 20,000 are bad. A random 0.1% audit of the 4.95 million unflagged listings finds 9 bad ones. What is the model's estimated recall?",
+  "choices": [
+   "About 69%",
+   "About 99.9%",
+   "About 40%",
+   "About 0.4%"
+  ],
+  "learn": "Weight the audit finds by 1/0.001 = 1,000: about 9,000 bad listings were missed. Recall ≈ 20,000 / (20,000 + 9,000) ≈ 69%. Counting only what was seen (20,000 / 20,009) wrongly suggests 99.9%."
+ },
+ {
+  "id": "psi-calc",
+  "stage": "descriptive",
+  "difficulty": "medium",
+  "q": "A feature's four training bins each held 25% of rows. This week they hold 10%, 20%, 30% and 40%. What is the Population Stability Index, PSI = Σ (A − E)·ln(A / E)?",
+  "choices": [
+   "≈ 0.23, a moderate shift",
+   "≈ 0.02, stable",
+   "≈ 0.60, a major shift",
+   "≈ −0.23, a downward shift"
+  ],
+  "learn": "Terms: −0.15·ln 0.4 = 0.137, −0.05·ln 0.8 = 0.011, 0.05·ln 1.2 = 0.009, 0.15·ln 1.6 = 0.071, total 0.228. Every term is ≥ 0, so PSI can't be negative. Rule of thumb: < 0.1 stable, 0.1–0.25 moderate, > 0.25 major."
+ },
+ {
+  "id": "psi-tail",
+  "stage": "descriptive",
+  "difficulty": "hard",
+  "q": "A fraud model's top score band grows from 1% to 2.5% of listings while the other bins barely move, and the score PSI is about 0.03. How should you read this?",
+  "choices": [
+   "PSI looks stable, but review volume grew 2.5×; alert on the tail share",
+   "PSI is below 0.1, so the distribution is stable and nothing needs doing",
+   "Any PSI above 0.01 is major drift, so the model must be retrained now",
+   "PSI measures change in P(y | x), so this is concept drift in the labels"
+  ],
+  "learn": "PSI is dominated by the large bins, so a big relative change in a small tail bin barely moves it. Alert directly on tail metrics such as the share above the review threshold. PSI only compares input or score distributions; concept drift needs fresh labels."
  }
 ];
