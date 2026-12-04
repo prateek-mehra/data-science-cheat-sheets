@@ -264,7 +264,7 @@
       <div class="mine">My work: VLM-assisted and semi-supervised auto-annotation on self-hosted CVAT with staged human review cut model development from weeks to days. The burnt-pizza POC was dropped because labels were subjective.</div>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
-          <li><strong>How do you clean an image dataset without hurting robustness?</strong> Remove only unusable images: blur by <strong>variance of the Laplacian</strong> below a threshold, too dark, or the target not visible; keep moderately hard ones and add augmentation. Find duplicates with a <strong>perceptual hash</strong> (or embedding similarity) and split <strong>by site or day</strong>, not randomly, so near-duplicate frames don't leak into the test set.</li>
+          <li><strong>How do you clean an image dataset without hurting robustness?</strong> Remove only unusable images: blur by <strong>variance of the Laplacian</strong> below a threshold, too dark, or the target not visible; keep moderately hard ones and add augmentation. Find duplicates with a <strong><a href="#phash">perceptual hash</a></strong> (or embedding similarity) and split <strong>by site or day</strong>, not randomly, so near-duplicate frames don't leak into the test set.</li>
         </ul>
       </details>
     </section>
@@ -368,6 +368,25 @@
       </details>
     </section>
 
+    <section id="phash">
+      <details class="card"><summary><h2>Perceptual hashing (pHash) and near-duplicate images</h2></summary>
+      <p>A 64-bit fingerprint where images that <strong>look</strong> the same get almost the same bits, even after resizing, JPEG re-compression or a brightness change. Compare two images by the <strong>Hamming distance</strong>: the number of bits that differ.</p>
+      <table>
+        <tr><th>Topic</th><th>Key points</th></tr>
+        <tr><td>vs. MD5 / SHA-256</td><td>A cryptographic hash (MD5: any input → 128 bits, 32 hex characters) is built to detect <strong>any</strong> change: one pixel flips about half the output bits (avalanche effect), so it only matches byte-identical files. <code>MD5("hello") = 5d41…c592</code>, <code>MD5("Hello") = 8b1a…04d7</code>. A perceptual hash is built to <strong>ignore</strong> small changes. MD5 is also broken for security (collisions on demand since 2004); use SHA-256 there.</td></tr>
+        <tr><td>Intuition: aHash</td><td>Grayscale, shrink, bit = 1 if pixel &gt; mean. 2×2 example: \([200, 50; 180, 30]\), mean 115 → bits 1010. Brighten every pixel by 20: mean 135 → still 1010. Each bit is <strong>relative</strong> to the mean, so global brightness doesn't change the hash.</td></tr>
+        <tr><td>pHash steps</td><td>(1) Grayscale, resize to 32×32. (2) 2-D DCT: \( D(u,v) = \sum_{x=0}^{31}\sum_{y=0}^{31} I(x,y)\cos\frac{(2x+1)u\pi}{64}\cos\frac{(2y+1)v\pi}{64} \). (3) Keep the top-left 8×8 block: the 64 lowest frequencies (layout and shapes, not fine detail or JPEG noise). (4) \(m\) = median of those values, excluding \(D(0,0)\) (overall brightness). (5) bit\((u,v) = 1\) if \(D(u,v) &gt; m\) → 64 bits.</td></tr>
+        <tr><td>Why it's robust</td><td>Resizing and compression mostly change high frequencies, which are thrown away; brightness mostly changes \(D(0,0)\), which is excluded; comparing to the median keeps bits relative.</td></tr>
+        <tr><td>Compare</td><td>\( d(A,B) = \text{popcount}(A \oplus B) \), one CPU instruction. Roughly: 0–5 same photo, 6–10 probably the same with edits, &gt;15 different. Tune the threshold on labelled pairs.</td></tr>
+        <tr><td>Search millions fast</td><td><strong>Multi-index hashing</strong> (pigeonhole): split 64 bits into 4 chunks of 16. If \(d \le 3\), at least one chunk matches exactly, so keep 4 hash tables, look up exact chunk matches and compute full Hamming distance only on those candidates (~1 ms). Alternative: BK-tree.</td></tr>
+        <tr><td>Misses</td><td>Heavy crops, rotation, mirroring (hash a flipped copy too), collages, big overlays, and a <strong>different photo</strong> of the same object. For "looks similar", use image embeddings (CLIP/SigLIP) with ANN search.</td></tr>
+        <tr><td>Variants</td><td>aHash (mean), dHash (sign of horizontal gradients, fast and good), pHash (DCT, most robust of the three), PDQ (Meta's open 256-bit hash for trust &amp; safety). <code>imagehash.phash(Image.open(p))</code> in Python.</td></tr>
+      </table>
+      <p><strong>Uses.</strong> Dedup a training set and keep near-duplicates on one side of the split (no leakage); catch reposts of removed listings. In the <a href="ml-system-design-cheatsheet.html#trust-safety">Mercari trust &amp; safety design</a>: hash at upload (~1 ms), feature <code>min_hamming_to_banned</code> into the GBDT. Official brand stock photos are reused by honest sellers too, so a match is a feature, not an automatic ban, except against confirmed prohibited images.</p>
+      <div class="note">One line: MD5 asks "same bytes?", pHash asks "same picture?", embeddings ask "similar-looking?".</div>
+      </details>
+    </section>
+
     <section id="interview-learnings">
       <details class="card"><summary><h2>Learnings from past interviews</h2></summary>
 
@@ -431,7 +450,7 @@ model.compile("adam", "sparse_categorical_crossentropy", metrics=["accuracy"])</
         <tr><th>Asked</th><th>Ideal answer</th></tr>
         <tr><td>How much data, and how was it collected?</td><td>Give numbers: images per day × days, after cleaning, boxes per class. Pipeline: app → storage → metadata → batch (Airflow) or real time (Cloud Run).</td></tr>
         <tr><td>Removing blurry/dark images: doesn't that hurt real-world robustness?</td><td>Drop only unusable ones (target invisible); keep moderately hard ones, and recover them with augmentation. State the rule, e.g. a Laplacian-variance blur threshold.</td></tr>
-        <tr><td>How did you remove duplicates? How did you split?</td><td>Perceptual hash / embedding similarity; split by outlet or day so near-duplicate frames don't leak.</td></tr>
+        <tr><td>How did you remove duplicates? How did you split?</td><td><a href="#phash">Perceptual hash</a> / embedding similarity; split by outlet or day so near-duplicate frames don't leak.</td></tr>
         <tr><td>Why only flips and brightness? Why not mosaic or CutMix?</td><td>Mosaic tiles 4 images and moves the boxes with them; it's on by default in YOLO. CutMix and MixUp mix labels by area or weight. Use what matches real conditions; watch colour jitter if colour carries the class.</td></tr>
         <tr><td>Why YOLOv8n? What else did you try?</td><td>Latency/compute on the target hardware + accuracy that met the bar. Compare on the same split: mAP, ms/frame and model size vs. SSD-MobileNet and Faster R-CNN.</td></tr>
         <tr><td>Losses, NMS, 1×1 convs, why YOLO is fast and accurate</td><td>See the YOLO sheet's <a href="yolo-architecture-cheatsheet.html#detector">detector in three parts</a> card.</td></tr>
