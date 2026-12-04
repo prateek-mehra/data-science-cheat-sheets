@@ -60,15 +60,15 @@
     <section>
       <details class="card" open><summary><h2>The framework (with timings)</h2></summary>
       <table>
-        <tr><th>Step</th><th>What to cover</th></tr>
-        <tr><td>1. Clarify (5 min)</td><td>The business goal, who uses the output, scale (requests or items per day), latency budget, and what exists today. Is ML needed at all, or would a rule do?</td></tr>
-        <tr><td>2. Frame as ML (3 min)</td><td>Input, output and ML task: classification, ranking, detection, regression. Name the label and where it comes from.</td></tr>
-        <tr><td>3. Metrics (5 min)</td><td>One business metric, one offline metric that tracks it, and guardrails (latency, cost, fairness). Say which error is more costly.</td></tr>
-        <tr><td>4. Data (7 min)</td><td>Sources, labelling (human, implicit feedback, weak labels), class balance, splits that avoid leakage, freshness.</td></tr>
-        <tr><td>5. Features and model (8 min)</td><td>A simple baseline first (rules or logistic regression), then the stronger model and why. Say what each adds.</td></tr>
-        <tr><td>6. Serving (7 min)</td><td>Batch or online, where it runs (cloud, edge), latency path, caching, fallback when the model fails.</td></tr>
-        <tr><td>7. Evaluate and launch (5 min)</td><td>Offline evaluation, shadow mode, A/B test, rollout and rollback.</td></tr>
-        <tr><td>8. Monitor and iterate (5 min)</td><td>Data and prediction drift, quality on fresh labels, retraining triggers, feedback loops.</td></tr>
+        <tr><th>Step</th><th>What to cover</th><th>Handy tools to name</th></tr>
+        <tr><td>1. Clarify (5 min)</td><td>The business goal, who uses the output, scale (requests or items per day), latency budget, and what exists today. Is ML needed at all, or would a rule do?</td><td>Back-of-envelope: QPS = items/day ÷ 86,400 × peak factor (~3); p99 latency budget; cost per prediction; human review capacity.</td></tr>
+        <tr><td>2. Frame as ML (3 min)</td><td>Input, output and ML task: classification, ranking, detection, regression. Name the label and where it comes from.</td><td>One sigmoid per label for multi-label; ranking when capacity is fixed (top K); a cascade: rules → cheap model → expensive model → human.</td></tr>
+        <tr><td>3. Metrics (5 min)</td><td>One business metric, one offline metric that tracks it, and guardrails (latency, cost, fairness). Say which error is more costly.</td><td>PR-AUC for rare positives; <a href="classical-ml-cheatsheet.html#precision-at-k">Precision@K / Recall@K</a> at review capacity; NDCG@k for ranking; calibration (reliability curve, Brier score).</td></tr>
+        <tr><td>4. Data (7 min)</td><td>Sources, labelling (human, implicit feedback, weak labels), class balance, splits that avoid leakage, freshness.</td><td><a href="statistics-cheatsheet.html#ipw">IPW</a> random audit for unbiased labels and recall; active learning near the threshold; weak labels (reports, disputes, LLM pre-labels); time / entity splits; <a href="cv-depth-cheatsheet.html#phash">pHash</a> or embedding dedup.</td></tr>
+        <tr><td>5. Features and model (8 min)</td><td>A simple baseline first (rules or logistic regression), then the stronger model and why. Say what each adds.</td><td><a href="classical-ml-cheatsheet.html#lightgbm">LightGBM</a> on tabular data; <a href="#embedding-scores">embeddings compressed into scores</a>; monotonic constraints; class weights; feature store with point-in-time joins.</td></tr>
+        <tr><td>6. Serving (7 min)</td><td>Batch or online, where it runs (cloud, edge), latency path, caching, fallback when the model fails.</td><td>Precompute at upload, look up at request; parallel calls; ONNX + INT8 and micro-batching; ANN index (HNSW / FAISS); timeouts with fallbacks; fail open vs. fail closed by severity.</td></tr>
+        <tr><td>7. Evaluate and launch (5 min)</td><td>Offline evaluation, shadow mode, A/B test, rollout and rollback.</td><td>Slice metrics (country, category, new users); <strong>SHAP</strong> to explain and debug predictions; shadow mode; A/B with a power calculation; canary rollout with a kill switch.</td></tr>
+        <tr><td>8. Monitor and iterate (5 min)</td><td>Data and prediction drift, quality on fresh labels, retraining triggers, feedback loops.</td><td><a href="statistics-cheatsheet.html#psi">PSI</a> on features and scores; tail-volume alerts; recall on a fresh audit set (concept drift); SHAP drift (which features drive scores now); scheduled + triggered retraining.</td></tr>
       </table>
       <div class="note">Draw the diagram in two halves: an offline pipeline (data → labels → training → registry) and an online path (request → features → model → post-processing → action).</div>
         <p><strong>Asked in interviews</strong></p>
@@ -165,7 +165,7 @@
       <details class="card"><summary><h2>Monitoring and retraining</h2></summary>
       <table>
         <tr><th>Monitor</th><th>How</th></tr>
-        <tr><td>Input drift</td><td>Feature distributions vs training (PSI, KS test); image brightness, resolution, missing frames.</td></tr>
+        <tr><td>Input drift</td><td>Feature distributions vs training (<a href="statistics-cheatsheet.html#psi">PSI</a>, KS test); image brightness, resolution, missing frames.</td></tr>
         <tr><td>Prediction drift</td><td>Share of each predicted class, confidence distribution.</td></tr>
         <tr><td>Quality</td><td>Precision and recall on a small, regularly labelled sample of live data.</td></tr>
         <tr><td>System health</td><td>Latency, error rate, throughput, cost.</td></tr>
@@ -295,7 +295,7 @@
         <tr><td>Actions per band</td><td>Very high + high severity → hold before going live, human confirms, seller can appeal. High → live with limited visibility (no search boost, checkout held for scam head), ranked review queue. Middle → live, async decision model, escalate if flagged. Low → live, small IPW random audit. <strong>Always say what happens to the listing</strong>, especially whether a buyer can pay.</td></tr>
         <tr><td>Offline metrics</td><td>PR-AUC per head (low prevalence makes ROC-AUC look better than it is), <a href="classical-ml-cheatsheet.html#precision-at-k">precision@K and recall@K</a> with K = review capacity (P@K = reviewer hit rate, R@K = share of harm caught), calibration. Test on the IPW audit set, not on reviewed items (same bias as training).</td></tr>
         <tr><td>Online metrics</td><td>Harm prevented: scam disputes / non-delivery refunds per 1k orders, brand complaints. Audit-estimated recall. False-takedown rate (appeal overturns). Seller guardrails: listing completion, new-seller churn. Reviewer hit rate. Launch in shadow mode, then A/B.</td></tr>
-        <tr><td>Drift</td><td>Scammers adapt in weeks. PSI on features and scores, weekly audit-set recall, share of traffic routed to the async model. Retrain weekly or on trigger; push hash and blocklist updates daily.</td></tr>
+        <tr><td>Drift</td><td>Scammers adapt in weeks. <a href="statistics-cheatsheet.html#psi">PSI</a> on features and scores, plus alerts on tail volume (PSI barely moves when only the top band grows), weekly audit-set recall, share of traffic routed to the async model. Retrain weekly or on trigger; push hash and blocklist updates daily.</td></tr>
       </table>
       <p id="listing-timeline"><strong>Where the embeddings come from, and when.</strong> "Precomputed" means three different things; only one is the seller's history.</p>
       <table>

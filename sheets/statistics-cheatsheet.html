@@ -78,6 +78,22 @@
       </details>
     </section>
 
+    <section id="psi">
+      <details class="card"><summary><h2>Population Stability Index (PSI)</h2></summary>
+      <p>One number for "has this feature's (or the model score's) distribution shifted since training?". The standard drift alarm in model monitoring.</p>
+      <table>
+        <tr><th>Idea</th><th>Meaning</th></tr>
+        <tr><td>Formula</td><td>Bin on the <strong>reference</strong> (training) data, e.g. 10 deciles, and keep those bins fixed. \(E_i\) = reference share in bin \(i\), \(A_i\) = current share. <span class="formula">\(\text{PSI} = \displaystyle\sum_i (A_i - E_i)\ln\frac{A_i}{E_i}\)</span>. Each term is ≥ 0 (both factors share a sign), so PSI ≥ 0, and 0 means no change.</td></tr>
+        <tr><td>Rule of thumb</td><td>&lt; 0.1 stable · 0.1–0.25 moderate shift, investigate · &gt; 0.25 major shift, check the pipeline or retrain.</td></tr>
+        <tr><td>Link to KL</td><td><span class="formula">\(\text{PSI} = \text{KL}(A\,\|\,E) + \text{KL}(E\,\|\,A)\)</span>: symmetric (Jeffreys divergence), so it doesn't matter which period is "expected".</td></tr>
+        <tr><td>Practicalities</td><td>Add a small \(\varepsilon\) to empty bins (\(\ln 0\)). Categorical features: one bin per category (rare ones grouped). Not a test, so no p-value: useful at scale, where a KS test calls every tiny change significant.</td></tr>
+        <tr><td>Blind spots</td><td>Dominated by the big bins, so a shift in a small tail bin barely moves it. Can't see <strong>concept drift</strong> (\(P(y \mid x)\) changing with the same inputs): only fresh labels catch that.</td></tr>
+      </table>
+      <p><strong>Example.</strong> 4 bins, 25% each in training; now 10%, 20%, 30%, 40%. Terms: \((-0.15)\ln 0.4 = 0.137\), \((-0.05)\ln 0.8 = 0.011\), \((0.05)\ln 1.2 = 0.009\), \((0.15)\ln 1.6 = 0.071\). PSI = 0.228: moderate, close to major.</p>
+      <p><strong>Trust &amp; safety trap (Mercari).</strong> Score bins 0–0.2 / 0.2–0.5 / 0.5–0.8 / 0.8–1 go from 90 / 7 / 2 / 1% to 85 / 9 / 3.5 / 2.5%. PSI ≈ 0.03, "stable", yet the top band grew 2.5×, so 2.5× more listings compete for review: a scam wave or an upstream bug. Also alert on <strong>tail volume</strong> (share above the review threshold, queue size, auto-action rate), and on audit-set recall for concept drift. See <a href="ml-system-design-cheatsheet.html#trust-safety">ML System Design</a>.</p>
+      </details>
+    </section>
+
     <section>
       <details class="card"><summary><h2>Descriptive statistics</h2></summary>
       <table>
