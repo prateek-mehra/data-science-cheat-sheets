@@ -63,6 +63,21 @@
       </details>
     </section>
 
+    <section id="ipw">
+      <details class="card"><summary><h2>Inverse probability weighting (IPW)</h2></summary>
+      <p>When some groups are sampled more heavily than others, a raw count over the sample is biased toward the over-sampled groups. Weight each sampled unit by \(1/\pi_i\), where \(\pi_i\) is its chance of being sampled: it stands in for \(1/\pi_i\) units like it.</p>
+      <table>
+        <tr><th>Idea</th><th>Meaning</th></tr>
+        <tr><td>Horvitz–Thompson total</td><td><span class="formula">\(\hat T = \displaystyle\sum_{i \in \text{sample}} \frac{y_i}{\pi_i}\)</span>. Unbiased as long as every unit has \(\pi_i &gt; 0\): no group may be left unsampled.</td></tr>
+        <tr><td>Weighted mean / rate</td><td><span class="formula">\(\hat p = \dfrac{\sum y_i/\pi_i}{\sum 1/\pi_i}\)</span> (Hájek form, more stable).</td></tr>
+        <tr><td>Variance</td><td>Rarely sampled units get big weights, so one find moves the estimate a lot. Pool samples over time, report confidence intervals (bootstrap), or raise the smallest \(\pi\).</td></tr>
+        <tr><td>Uses</td><td>Stratified audits, survey weights, off-policy evaluation, correcting selection bias in labels (weight the training loss or the test set).</td></tr>
+      </table>
+      <p><strong>Example.</strong> 1,000 items in two bands. High band: 100 items, review 50 (\(\pi = 0.5\)), find 40 bad → \(40 \times 2 = 80\). Low band: 900 items, review 30 (\(\pi = 1/30\)), find 1 bad → \(1 \times 30 = 30\). Estimated bad = 110. If the model flags the high band, recall ≈ 80/110 = 73%. Counting only what was seen gives 40/41 = 98%: wrong, because the one low-band find stands for ~30 unseen.</p>
+      <p><strong>Trust &amp; safety (Mercari).</strong> 5M listings/day. Top 50k reviewed fully (\(\pi = 1\)): 20,000 bad. Middle 450k at 2% (weight 50): 270 found → 13,500. Low 4.5M at 0.1% (weight 1,000): 9 found → 9,000. Total ≈ 42,500, so recall@K ≈ 20,000 / 42,500 ≈ 47%, not the naive 99%. See <a href="ml-system-design-cheatsheet.html#trust-safety">ML System Design</a>.</p>
+      </details>
+    </section>
+
     <section>
       <details class="card"><summary><h2>Descriptive statistics</h2></summary>
       <table>
@@ -273,6 +288,17 @@
       window.addEventListener("afterprint", function () {
         opened.forEach(function (d) { d.open = false; }); opened = [];
       });
+    })();
+    (function () {
+      function revealHash() {
+        var el = location.hash && document.getElementById(location.hash.slice(1));
+        if (!el) return;
+        var d = el.tagName === 'SECTION' ? el.querySelector('details') : el.closest('details');
+        while (d) { d.open = true; d = d.parentElement && d.parentElement.closest('details'); }
+        el.scrollIntoView({ block: 'start' });
+      }
+      window.addEventListener('hashchange', revealHash);
+      revealHash();
     })();
   </script>
 </body>

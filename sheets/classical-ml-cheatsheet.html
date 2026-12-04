@@ -104,10 +104,56 @@
         <tr><td>Decision tree</td><td>Greedy splits that reduce Gini impurity or entropy (classification) or variance (regression). Deep trees overfit.</td></tr>
         <tr><td>Random forest</td><td>Bagging: many deep trees on bootstrap samples with a random subset of features per split. Averaging cuts <strong>variance</strong>. Few hyperparameters, hard to overfit by adding trees.</td></tr>
         <tr><td>Gradient boosting</td><td>Trees added one at a time, each fitting the gradient of the loss (residuals for squared error). Cuts <strong>bias</strong>. Needs learning rate, number of trees and depth tuned, with early stopping.</td></tr>
+        <tr id="gbdt-tradeoffs"><td>Why choose GBDT</td><td>Usually the most accurate on mixed tabular data. Handles missing values natively (learns which way to send them at each split). Fast inference: a few hundred shallow trees score in ~1–5 ms on a CPU. SHAP explains each prediction (useful for reviewers and appeals). Monotonic constraints (e.g. more prior violations never lowers risk). Outputs log-odds, so probabilities can be calibrated (Platt / isotonic) for thresholds.</td></tr>
+        <tr><td>GBDT weaknesses</td><td>Can't read raw text or pixels: feed it embeddings or scores from other models. Overfits with deep trees, a high learning rate or too many rounds (use early stopping). Trees are built one after another, so training is slower than a random forest's parallel trees. Can't extrapolate beyond the feature and target range seen in training (piecewise-constant). Goes stale as the data drifts (e.g. scammers adapting), so it needs regular retraining.</td></tr>
         <tr><td>XGBoost / LightGBM</td><td>Regularized boosting with second-order gradients. LightGBM grows leaf-wise with histogram bins, so it's faster on big data.</td></tr>
         <tr><td>Feature importance</td><td>Split-based importance is biased towards high-cardinality features. Prefer permutation importance or SHAP.</td></tr>
       </table>
       <div class="note">Bagging vs boosting in one line: bagging trains strong learners in parallel to reduce variance; boosting trains weak learners in sequence to reduce bias.</div>
+      </details>
+    </section>
+
+    <section id="lightgbm">
+      <details class="card"><summary><h2>LightGBM</h2></summary>
+      <p>Microsoft's gradient boosting library: the same GBDT idea (each tree fits the gradient of the loss, see <a href="#gbdt-tradeoffs">why GBDT</a>), engineered to be fast and memory-light on millions of rows and hundreds of features.</p>
+      <table>
+        <tr><th>Idea</th><th>What it does</th></tr>
+        <tr><td>Histogram binning</td><td>Buckets each feature into ≤255 bins once, then finds splits by scanning bins, not sorted raw values. Much faster and smaller in memory.</td></tr>
+        <tr><td>Leaf-wise growth</td><td>Splits the leaf with the biggest loss drop anywhere in the tree (XGBoost's default grows level by level). Lower loss for the same number of leaves, but overfits on small data: cap <code>num_leaves</code> and <code>min_data_in_leaf</code>.</td></tr>
+        <tr><td>GOSS</td><td>Gradient-based one-side sampling: keeps all rows with large gradients (badly predicted) and samples the rest, so each tree trains on fewer rows.</td></tr>
+        <tr><td>EFB</td><td>Exclusive feature bundling: merges sparse features that are rarely non-zero together (e.g. one-hot columns) into one, cutting the feature count.</td></tr>
+        <tr><td>Native categoricals</td><td>Splits a categorical feature into groups of categories directly; no one-hot needed (e.g. <code>category_id</code>, <code>brand_id</code>).</td></tr>
+        <tr><td>Missing values</td><td>Learns at each split whether missing goes left or right.</td></tr>
+      </table>
+      <h3>Hyperparameters that matter</h3>
+      <table>
+        <tr><th>Parameter</th><th>Effect</th></tr>
+        <tr><td><code>num_leaves</code></td><td>Main complexity knob (default 31). Keep below \(2^{\text{max\_depth}}\).</td></tr>
+        <tr><td><code>learning_rate</code> + <code>n_estimators</code></td><td>Small rate (0.03–0.1) with many rounds and <strong>early stopping</strong> on a validation set.</td></tr>
+        <tr><td><code>min_data_in_leaf</code></td><td>Raise it to stop tiny, noisy leaves.</td></tr>
+        <tr><td><code>feature_fraction</code>, <code>bagging_fraction</code></td><td>Row and column subsampling per tree, like a random forest, for regularization and speed.</td></tr>
+        <tr><td><code>lambda_l1</code>, <code>lambda_l2</code></td><td>Penalize large leaf values.</td></tr>
+        <tr><td><code>scale_pos_weight</code> / <code>is_unbalance</code></td><td>Up-weight the rare positive class. Recalibrate probabilities afterwards.</td></tr>
+        <tr><td><code>monotone_constraints</code></td><td>Force a feature to only raise (or lower) the score.</td></tr>
+      </table>
+<pre><code>import lightgbm as lgb
+model = lgb.LGBMClassifier(num_leaves=63, learning_rate=0.05, n_estimators=2000,
+                           min_child_samples=100, colsample_bytree=0.8, subsample=0.8,
+                           subsample_freq=1, scale_pos_weight=20)
+model.fit(X_tr, y_tr, eval_set=[(X_val, y_val)], eval_metric="average_precision",
+          categorical_feature=["category_id", "brand_id"],
+          callbacks=[lgb.early_stopping(100)])
+p = model.predict_proba(X_te)[:, 1]</code></pre>
+      <h3>LightGBM vs. XGBoost vs. CatBoost vs. random forest</h3>
+      <table>
+        <tr><th>Model</th><th>When to pick it</th></tr>
+        <tr><td>LightGBM</td><td>Largest data, fastest training, native categoricals. Watch overfitting from leaf-wise growth.</td></tr>
+        <tr><td>XGBoost</td><td>Very similar accuracy; level-wise trees are more conservative on small data. Has a histogram mode too.</td></tr>
+        <tr><td>CatBoost</td><td>Many high-cardinality categoricals (ordered target encoding avoids leakage); good defaults with little tuning.</td></tr>
+        <tr><td>Random forest</td><td>Quick strong baseline with little tuning, hard to overfit by adding trees. Usually a bit less accurate than tuned boosting; deep trees make it larger and slower to serve.</td></tr>
+      </table>
+      <p><strong>Random forest with embeddings?</strong> Yes, it runs: an embedding is just a numeric vector, one column per dimension. But it's a poor fit: each split looks at one dimension, and a single dimension of a 512-d embedding rarely means anything on its own; with random feature subsets, most splits land on near-noise dimensions, and the meaning lives in directions across dimensions. Boosting suffers the same way, only less. Better: reduce the embedding to a few <strong>meaningful scores</strong> first (a logistic head trained on the embedding, cosine similarity to known-bad listings, nearest-neighbour label rate, PCA to ~16–32 dims), then feed those to the trees.</p>
+      <p class="note">Mercari T&amp;S: one LightGBM per head (counterfeit, scam, prohibited) on seller and listing features plus embedding-derived scores; <code>is_unbalance</code> for ~0.5% prevalence; monotonic constraint on prior violations; SHAP for reviewers. See <a href="ml-system-design-cheatsheet.html#trust-safety">ML System Design</a>.</p>
       </details>
     </section>
 
@@ -235,6 +281,7 @@ n_clusters = len(set(labels)) - (-1 in labels)</code></pre>
         <tr><td>Threshold</td><td>Pick it from the cost of each error, not 0.5. A false accusation costs more than a miss, so tune for precision.</td></tr>
         <tr><td>Calibration</td><td>Check with a reliability curve. Fix with Platt scaling or isotonic regression on held-out data. Matters when probabilities drive decisions.</td></tr>
         <tr><td>ROC vs PR</td><td>ROC-AUC looks good on heavy imbalance because true negatives are plentiful. PR-AUC shows the real trade-off on the rare class.</td></tr>
+        <tr id="precision-at-k"><td>Precision@K, Recall@K</td><td>When you can only act on K items (a review queue, a top-K list), skip the threshold: rank by score and take the top K. \( \text{P@K} = \dfrac{\text{positives in top }K}{K} \), \( \text{R@K} = \dfrac{\text{positives in top }K}{\text{all positives}} \). Example: 10 items, 4 positive, 3 of them in the top 5 → P@5 = 0.6, R@5 = 0.75. If K exceeds the number of positives, even a perfect model has P@K &lt; 1, so report R@K. Compare models at the <strong>same K</strong>. Trust &amp; safety: K = daily review capacity (1% of 5M = 50k), P@K = reviewer hit rate, R@K = share of harm caught (see <a href="ml-system-design-cheatsheet.html#trust-safety">ML System Design</a>).</td></tr>
       </table>
       </details>
     </section>
