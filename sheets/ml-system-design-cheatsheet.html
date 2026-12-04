@@ -18,6 +18,8 @@
     h3 { margin: 14px 0 4px; font-size: 14px; }
     p { margin: 10px 0 0; }
     code { font: 13px/1.55 "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+    pre { overflow-x: auto; margin: 10px 0 0; padding: 14px; border-radius: 6px; background: var(--soft); }
+    pre code { font-size: 12px; }
     ul, ol { margin: 8px 0 0; padding-left: 20px; }
     li { margin: 3px 0; }
     table { width: 100%; border-collapse: collapse; margin-top: 8px; table-layout: fixed; }
@@ -295,6 +297,33 @@
         <tr><td>Online metrics</td><td>Harm prevented: scam disputes / non-delivery refunds per 1k orders, brand complaints. Audit-estimated recall. False-takedown rate (appeal overturns). Seller guardrails: listing completion, new-seller churn. Reviewer hit rate. Launch in shadow mode, then A/B.</td></tr>
         <tr><td>Drift</td><td>Scammers adapt in weeks. PSI on features and scores, weekly audit-set recall, share of traffic routed to the async model. Retrain weekly or on trigger; push hash and blocklist updates daily.</td></tr>
       </table>
+      <p id="listing-timeline"><strong>Where the embeddings come from, and when.</strong> "Precomputed" means three different things; only one is the seller's history.</p>
+      <table>
+        <tr><th>What</th><th>Whose data · when · where</th></tr>
+        <tr><td>A. Known-bad reference set</td><td>Embeddings of every listing removed in the past (all sellers) · batch, hourly or daily · ANN index (FAISS / ScaNN) with its violation type.</td></tr>
+        <tr><td>B. Seller history</td><td>This seller's past behavior, mostly plain numbers (account age, prior violations, ratings, listings in the last hour, device shared with banned accounts) · daily batch + streaming counters · feature store keyed by <code>seller_id</code>.</td></tr>
+        <tr><td>C. The new listing</td><td>Its own photos and text · <strong>while the seller is still filling in the form</strong> · cache keyed by <code>image_id</code> / <code>listing_id</code>.</td></tr>
+      </table>
+      <p>A listing isn't created at the moment of "List": it's built over 30–120 seconds, so the heavy image work runs while the seller types.</p>
+<pre><code>t = 0s      seller adds photos ──► photos upload right away
+            │                      └─► background worker (GPU):
+            │                            image_vec = image_encoder(photo)        ~20–50 ms
+            │                            phash      = perceptual_hash(photo)     ~1 ms
+            │                            nearest    = ANN search(image_vec)      ~5 ms  (uses A)
+            │                            → p_counterfeit_image, max_sim_to_banned, knn_bad_rate
+            │                            → cached under image_id
+t = 5–90s   seller types title, description, price  (image work already finished)
+            │                      └─► optional: embed text on draft autosave
+t = 90s     seller taps "List"  ──► at this point only:
+                                     text embedding (if not done)               ~10–30 ms
+                                     look up cached image scores                ~2 ms
+                                     look up seller features (B)                ~5 ms
+                                     LightGBM                                   ~2 ms</code></pre>
+      <ul>
+        <li><strong>Edits:</strong> recompute only what changed (new photo → new image embedding; a price change needs none).</li>
+        <li><strong>Not ready in time</strong> (photo added and submitted within a second): score with what's there, leave image scores missing (GBDT handles it), and send the listing to the async path.</li>
+        <li><strong>Interview line:</strong> "Reference embeddings and seller features are batch-precomputed; the new listing's image embeddings are computed on upload while the seller types, so at submit time it's lookups, one small text encoder and a GBDT."</li>
+      </ul>
       <p><strong>Mistakes I made (fix these next time)</strong></p>
       <ul>
         <li>Spent ~5 min thinking aloud through columns before naming the label. Say the skeleton out loud first: metrics → labels → features → model → serving → eval → monitoring.</li>
