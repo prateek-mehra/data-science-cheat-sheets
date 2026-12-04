@@ -80,16 +80,52 @@
       </details>
     </section>
 
-    <section>
+    <section id="metrics">
       <details class="card"><summary><h2>Metrics: business, offline, online</h2></summary>
+      <p><strong>Offline</strong> metrics are measured before launch on a fixed labelled dataset: "is the model good at predicting?". <strong>Online</strong> metrics are measured on live traffic: "did the business outcome improve?". Offline metrics pick the candidates; the online test gives the verdict.</p>
+      <table>
+        <tr><th></th><th>Offline</th><th>Online</th></tr>
+        <tr><td>When</td><td>Before deployment</td><td>Shadow mode, A/B test, after launch</td></tr>
+        <tr><td>Data</td><td>Historical labelled test set</td><td>Live traffic and real behavior</td></tr>
+        <tr><td>Speed</td><td>Minutes; compare dozens of models a day</td><td>Days to weeks per experiment</td></tr>
+        <tr><td>Cost of a mistake</td><td>None</td><td>Real users affected</td></tr>
+        <tr><td>Measures</td><td>Prediction quality</td><td>Business impact</td></tr>
+      </table>
       <table>
         <tr><th>Layer</th><th>Examples</th></tr>
         <tr><td>Business</td><td>Defect escape rate, manual review hours, revenue, retention, cost per item.</td></tr>
-        <tr><td>Offline</td><td>Precision and recall at the operating threshold (state it as an operating point, e.g. recall at a fixed human-review capacity), PR-AUC, NDCG@k and recall@k for ranking, MAE for forecasts, calibration.</td></tr>
-        <tr><td>Online</td><td>Click-through, conversion, auto-approval rate, human override rate.</td></tr>
+        <tr><td>Offline</td><td>Precision and recall at the operating threshold (state it as an operating point, e.g. recall at a fixed human-review capacity), PR-AUC, <a href="classical-ml-cheatsheet.html#precision-at-k">Precision@K / Recall@K</a>, NDCG@k for ranking, log loss, MAE for forecasts, calibration.</td></tr>
+        <tr><td>Online</td><td>Click-through, conversion, auto-approval rate, human override rate, complaints, losses.</td></tr>
         <tr><td>Guardrails</td><td>p99 latency, cost per prediction, error rate, fairness across groups.</td></tr>
       </table>
-      <div class="note">Always say how the offline metric connects to the business one, and what you'd do if they disagree (trust the online test).</div>
+      <p><strong>The chain to state:</strong> offline metric → (should predict) → online metric → (should drive) → business metric, plus guardrails you must not break. Example: Recall@K → scam refunds per 1k orders → GMV and buyer trust.</p>
+      <p><strong>Example of a disagreement.</strong> A new recommender scores NDCG@10 = 0.42 vs. 0.38 offline on logged clicks, but purchases per user fall 1% in a two-week A/B test: logged data only covers items the old model showed, and the new one learned to push cheap, click-bait items. The online result wins.</p>
+      <h3>Why offline and online disagree</h3>
+      <ul>
+        <li><strong>Selection bias:</strong> offline labels exist only where the old system acted (fix: random exploration or an <a href="statistics-cheatsheet.html#ipw">IPW</a> audit set).</li>
+        <li><strong>Proxy gap:</strong> the offline target (a click, a flag) isn't the business goal (a purchase, harm prevented).</li>
+        <li><strong>Feedback loops:</strong> once live, the model changes user or adversary behavior.</li>
+        <li><strong>Training-serving skew:</strong> features at serving time are stale, missing or computed by different code.</li>
+        <li><strong>Latency:</strong> a more accurate but slower model can lower conversion.</li>
+      </ul>
+      <h3>Worked mapping: Mercari trust &amp; safety</h3>
+      <table>
+        <tr><th>Layer</th><th>Metrics</th></tr>
+        <tr><td>Offline (IPW audit set)</td><td>PR-AUC per head, Recall@K / Precision@K at review capacity, calibration.</td></tr>
+        <tr><td>Online: harm</td><td>Scam disputes and non-delivery refunds per 1k orders, brand-rights complaints, audit-estimated recall.</td></tr>
+        <tr><td>Online: cost of mistakes</td><td>False-takedown rate (appeal overturns), reviewer hit rate.</td></tr>
+        <tr><td>Seller guardrails</td><td>Listing completion rate, new-seller churn, support tickets.</td></tr>
+        <tr><td>System guardrails</td><td>p99 scoring latency, review queue backlog, cost per listing.</td></tr>
+        <tr><td>Business</td><td>GMV, repeat purchase (buyer trust), regulatory and brand complaints.</td></tr>
+      </table>
+      <h3>How to launch</h3>
+      <ol>
+        <li><strong>Offline gate:</strong> the new model beats the current one on the primary offline metric on an unbiased set (e.g. Recall@K on the audit set), with no slice regressing.</li>
+        <li><strong>Shadow mode:</strong> score live traffic without acting; check latency, score distribution (<a href="statistics-cheatsheet.html#psi">PSI</a>) and agreement with the current model.</li>
+        <li><strong>A/B test:</strong> randomise by the <strong>entity that interacts</strong> (seller or user, not listing or request) so one seller isn't scored by both models; fix the primary metric and sample size in advance; run full weekly cycles; watch guardrails.</li>
+        <li><strong>Ramp up</strong> 1% → 10% → 50% → 100% with a kill switch and automatic rollback on guardrail breaches. See <a href="#launch">Launch</a>.</li>
+      </ol>
+      <div class="note">Interview line: "Offline metrics pick candidates; the online A/B decides. I name one offline metric, the online metric it should move, and the guardrails, and if they disagree I trust the online test and look for selection bias or a proxy gap."</div>
       </details>
     </section>
 
@@ -144,7 +180,7 @@
       </details>
     </section>
 
-    <section>
+    <section id="launch">
       <details class="card"><summary><h2>Launch: offline → shadow → A/B</h2></summary>
       <ul>
         <li><strong>Offline:</strong> beat the current system on a held-out set, broken down by slice.</li>

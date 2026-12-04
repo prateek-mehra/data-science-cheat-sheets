@@ -7,7 +7,7 @@
    - code: optional snippet shown under the question.
    - learn: one or two sentences explaining the concept, shown after answering and in the report.
    Run `python3 tools/check_mcq_banks.py ml-depth` after editing.
-   Keep the mix at 25% easy / 50% medium / 25% hard and 10 questions per stage (see AGENTS.md). */
+   Keep the mix at about 25% easy / 50% medium / 25% hard and the stages roughly even; banks may grow (see AGENTS.md). */
 window.ML_DEPTH_BANK =
 [
  {
@@ -1310,5 +1310,44 @@ window.ML_DEPTH_BANK =
    "Lowers recall but makes queries much faster"
   ],
   "learn": "ef_search is the candidate list size at query time. M and ef_construction are build-time settings that shape the graph."
+ },
+ {
+  "id": "phash-vs-md5",
+  "stage": "retrieval",
+  "difficulty": "easy",
+  "q": "A scammer re-saves a removed listing's photo as a JPEG at 90% quality and posts it again. Which fingerprint still matches the original?",
+  "choices": [
+   "Perceptual hash (pHash), within a few bits",
+   "MD5 hash of the image file's bytes",
+   "SHA-256 hash of the image file's bytes",
+   "CRC32 checksum of the image file"
+  ],
+  "learn": "Cryptographic hashes and checksums change completely when any byte changes (avalanche effect). A perceptual hash summarises what the image looks like, so re-compression, resizing or brightness changes flip only a few of its 64 bits (small Hamming distance)."
+ },
+ {
+  "id": "phash-low-freq",
+  "stage": "retrieval",
+  "difficulty": "medium",
+  "q": "Why does pHash keep only the top-left 8×8 block of the 32×32 DCT coefficients?",
+  "choices": [
+   "Low frequencies hold the layout; resizing and JPEG mostly alter high ones",
+   "High frequencies hold the layout; low ones are mostly camera sensor noise",
+   "The top-left block is the only part of a DCT whose values are non-negative",
+   "An 8×8 block is the largest size cosine similarity can compare quickly"
+  ],
+  "learn": "The top-left DCT coefficients are the lowest spatial frequencies: overall shapes and layout. Edits like resizing and compression mostly change fine detail, which is discarded. Each bit is 1 if its coefficient is above the median, and D(0,0), the overall brightness, is excluded."
+ },
+ {
+  "id": "parallel-latency",
+  "stage": "deploy",
+  "difficulty": "medium",
+  "q": "At request time a scorer needs a text embedding (30 ms), cached image scores (5 ms), seller features (10 ms) and a rules check (2 ms), all independent. Called in parallel, how long until all four are back?",
+  "choices": [
+   "About 30 ms, the slowest call",
+   "About 47 ms, the sum of the calls",
+   "About 12 ms, the mean of the calls",
+   "About 60 ms, twice the slowest call"
+  ],
+  "learn": "Independent calls run in parallel cost the maximum, not the sum. Precompute heavy work earlier (e.g. image embeddings at upload), run the remaining lookups in parallel, and give each a timeout with a fallback to protect p99."
  }
 ];
