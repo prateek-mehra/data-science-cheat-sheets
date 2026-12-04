@@ -83,7 +83,7 @@
       <table>
         <tr><th>Layer</th><th>Examples</th></tr>
         <tr><td>Business</td><td>Defect escape rate, manual review hours, revenue, retention, cost per item.</td></tr>
-        <tr><td>Offline</td><td>Precision and recall at the operating threshold, PR-AUC, NDCG@k and recall@k for ranking, MAE for forecasts, calibration.</td></tr>
+        <tr><td>Offline</td><td>Precision and recall at the operating threshold (state it as an operating point, e.g. recall at a fixed human-review capacity), PR-AUC, NDCG@k and recall@k for ranking, MAE for forecasts, calibration.</td></tr>
         <tr><td>Online</td><td>Click-through, conversion, auto-approval rate, human override rate.</td></tr>
         <tr><td>Guardrails</td><td>p99 latency, cost per prediction, error rate, fairness across groups.</td></tr>
       </table>
@@ -100,6 +100,8 @@
         <tr><td>Splits</td><td>By time for anything that changes; by entity (user, camera, book) to avoid near-duplicates leaking.</td></tr>
         <tr><td>Imbalance</td><td>Rare positives (defects, fraud): sample negatives for training, but evaluate on the true distribution.</td></tr>
         <tr><td>Feedback loops</td><td>The model's own decisions shape future labels (you only see outcomes for approved items). Keep a small random holdout that bypasses the model.</td></tr>
+        <tr><td>Spending a review budget</td><td>Split it three ways: (1) <strong>enforcement</strong>, the top scores ranked by score × severity; (2) <strong>active learning</strong>, items near the threshold, since they teach the model most; (3) a <strong>permanent audit sample across every score band</strong>, low scores included, weighted by <a href="statistics-cheatsheet.html#ipw">inverse sampling probability</a>. Only (3) gives an unbiased recall estimate. Don't sample the two extreme tails: the bottom tail teaches you nothing, and the top 5% band alone can exceed the budget.</td></tr>
+        <tr><td>Strong vs. weak labels</td><td>Strong: human moderation decisions. Weak or delayed: user reports, disputes and refunds, external complaints. Use weak labels to cover items nobody reviewed. A decision <strong>overturned on appeal</strong> becomes a negative (or is dropped), so reviewer mistakes don't become labels.</td></tr>
       </table>
       </details>
     </section>
@@ -109,6 +111,7 @@
       <table>
         <tr><th>Topic</th><th>Key points</th></tr>
         <tr><td>Feature types</td><td>Batch features (daily aggregates), near-real-time (last hour), request-time (the input itself), embeddings.</td></tr>
+        <tr id="embedding-scores"><td>Embeddings into a tree model</td><td>Don't feed a raw 512-d image or text embedding to GBDT or a random forest: a split tests one dimension, and one dimension means little on its own (the meaning is in directions across dimensions). Compress it into a few <strong>task-specific numbers</strong> first: (1) a small logistic/MLP head trained on the embedding → e.g. <code>p_counterfeit_image</code>; (2) max cosine similarity to items already removed → <code>max_sim_to_banned</code>; (3) share of the k nearest neighbours (ANN index) that were bad → <code>knn_bad_rate</code>; (4) optionally PCA to 16–32 dims. The trees then combine these with tabular features ("image matches banned listings <strong>and</strong> account is 2 days old"). See <a href="classical-ml-cheatsheet.html#lightgbm">LightGBM</a>.</td></tr>
         <tr><td>Feature store</td><td>One definition used for both training (point-in-time correct) and serving (low-latency lookup). Prevents skew.</td></tr>
         <tr><td>Training-serving skew</td><td>Different preprocessing code, stale features, or features computed with future data in training. Log the features served and train on those.</td></tr>
         <tr><td>Point-in-time joins</td><td>Join each label only with features known at that moment.</td></tr>
@@ -272,6 +275,36 @@
         <li><strong>"Even at a loss?"</strong> is a lifetime-value question: extra renewals and cross-sell vs. the first-year loss, with a payback period.</li>
         <li><strong>Reaching a small segment</strong> (5% of users likely to buy): lookalike model on behaviour with class weights, target the top deciles, A/B test conversion.</li>
       </ol>
+      </details>
+    </section>
+
+    <section id="trust-safety">
+      <details class="card"><summary><h2>Worked example: marketplace trust &amp; safety (Mercari mock)</h2></summary>
+      <p>"Mercari is a C2C marketplace with several million new listings a day in Japan and the US. Keyword rules and human moderators can't keep up with counterfeits, prohibited items and scams. Design an ML system that detects violating listings." Mock taken 4 Dec 2026 (30 min); result: lean no-hire / borderline.</p>
+      <p><strong>Constraints given:</strong> sync check ≤ 200–300 ms p99 on the listing path, otherwise async within minutes (a scam can sell fast); no large multimodal LLM on every listing; moderators can review only ~1–2% of daily listings; a false takedown churns casual sellers, a miss causes financial, legal and brand harm.</p>
+      <table>
+        <tr><th>Step</th><th>Answer outline</th></tr>
+        <tr><td>Metric framing</td><td>Not "recall first" globally: <strong>severity-tiered thresholds</strong>. State an operating point: maximize recall at a fixed review capacity (<a href="classical-ml-cheatsheet.html#precision-at-k">recall@K</a>, K = 1–2% of traffic), with stricter recall targets for scams and dangerous goods. Low precision floods the queue, and queue delay is itself missed harm.</td></tr>
+        <tr><td>Labels</td><td>Multi-label, one sigmoid head each: counterfeit, scam, prohibited. Strong: <code>violation_type</code> from moderation. Weak: user report reason codes, upheld brand-rights complaints (counterfeit), disputes or refunds with no shipment (scam). <code>appeal_outcome = overturned</code> → negative. Never take it from the order status.</td></tr>
+        <tr><td>Selection bias</td><td>Moderation only labels what a rule, report or earlier model chose, so the model never sees its own false negatives. Fix with the three-way review budget split (see Data and labels) and a <strong>permanent</strong> <a href="statistics-cheatsheet.html#ipw">IPW</a> audit slice, not a one-off review for a few days.</td></tr>
+        <tr><td>Features</td><td>Group them, don't list columns: text (title, description) · image · seller (account age, KYC, ratings, shared device/payout hashes) · behavioral (listing velocity, edits, logins from new devices) · transaction history · messages (off-platform contact attempts, privacy-restricted).</td></tr>
+        <tr><td>Sync model (≤300 ms)</td><td><strong>GBDT (LightGBM)</strong> (<a href="classical-ml-cheatsheet.html#gbdt-tradeoffs">why, and its weaknesses</a>) over tabular features + <strong>cached embeddings</strong> from a multilingual text encoder and a CLIP/SigLIP image encoder, <a href="#embedding-scores">compressed into a few scores</a> (image classifier probability, similarity to banned listings, kNN bad rate) rather than raw vectors, plus <strong>perceptual-hash match</strong> against removed listings' images (catches reposts). Not a random forest <em>regressor</em>: it's classification, and a forest can't use raw text or images.</td></tr>
+        <tr><td>Async model</td><td>A decision model (e.g. Cloudflare's Clef, ~209 ms median vendor-reported, images supported; Jev is text-only and slower) or a VLM on the <strong>uncertain middle band only</strong>. Strong for zero-shot coverage of new violation types and as a labeler. Too slow and costly for p99 sync on every listing.</td></tr>
+        <tr><td>Actions per band</td><td>Very high + high severity → hold before going live, human confirms, seller can appeal. High → live with limited visibility (no search boost, checkout held for scam head), ranked review queue. Middle → live, async decision model, escalate if flagged. Low → live, small IPW random audit. <strong>Always say what happens to the listing</strong>, especially whether a buyer can pay.</td></tr>
+        <tr><td>Offline metrics</td><td>PR-AUC per head (low prevalence makes ROC-AUC look better than it is), <a href="classical-ml-cheatsheet.html#precision-at-k">precision@K and recall@K</a> with K = review capacity (P@K = reviewer hit rate, R@K = share of harm caught), calibration. Test on the IPW audit set, not on reviewed items (same bias as training).</td></tr>
+        <tr><td>Online metrics</td><td>Harm prevented: scam disputes / non-delivery refunds per 1k orders, brand complaints. Audit-estimated recall. False-takedown rate (appeal overturns). Seller guardrails: listing completion, new-seller churn. Reviewer hit rate. Launch in shadow mode, then A/B.</td></tr>
+        <tr><td>Drift</td><td>Scammers adapt in weeks. PSI on features and scores, weekly audit-set recall, share of traffic routed to the async model. Retrain weekly or on trigger; push hash and blocklist updates daily.</td></tr>
+      </table>
+      <p><strong>Mistakes I made (fix these next time)</strong></p>
+      <ul>
+        <li>Spent ~5 min thinking aloud through columns before naming the label. Say the skeleton out loud first: metrics → labels → features → model → serving → eval → monitoring.</li>
+        <li>Picked a random forest regressor for multi-label text + image classification.</li>
+        <li>Mapped "overturned" to <code>transactions.status</code> instead of <code>appeal_outcome</code>; skipped disputes, refunds and brand complaints as weak labels.</li>
+        <li>Sampled the 0–5th and 95–100th percentiles for review (wrong strata, over budget), then said low-score items wouldn't be audited, which contradicts "recall first".</li>
+        <li>Described who audits each band but not what happens to the listing.</li>
+        <li>Online metric "customers not complaining" is too vague and lagging; skipped the drift question.</li>
+      </ul>
+      <p class="note">Scorecard: framing 3.5 · data &amp; labels 2.5 · modeling 2 · architecture 2.5 · eval &amp; monitoring 2 · communication 2.5 (out of 5).</p>
       </details>
     </section>
 
