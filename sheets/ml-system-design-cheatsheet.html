@@ -70,6 +70,17 @@
         <tr><td>7. Evaluate and launch (5 min)</td><td>Offline evaluation, shadow mode, A/B test, rollout and rollback.</td><td>Slice metrics (country, category, new users); <strong>SHAP</strong> to explain and debug predictions; shadow mode; A/B with a power calculation; canary rollout with a kill switch.</td></tr>
         <tr><td>8. Monitor and iterate (5 min)</td><td>Data and prediction drift, quality on fresh labels, retraining triggers, feedback loops.</td><td><a href="statistics-cheatsheet.html#psi">PSI</a> on features and scores; tail-volume alerts; recall on a fresh audit set (concept drift); SHAP drift (which features drive scores now); scheduled + triggered retraining.</td></tr>
       </table>
+      <p id="sledge"><strong>Clarify with SLEDGE</strong> (ask <strong>G</strong>oal first, then go round the rest):</p>
+      <table>
+        <tr><th>Letter</th><th>Ask</th><th>Example: marketplace search</th></tr>
+        <tr><td><strong>S</strong>cale</td><td>Users, items, requests per day; peak QPS; how fast items change.</td><td>5M searches/day, 300 QPS peak, 100M listings, 2M new/day</td></tr>
+        <tr><td><strong>L</strong>atency and cost</td><td>p99 budget, GPU or CPU, real time or batch.</td><td>&lt; 200 ms p99, CPU serving</td></tr>
+        <tr><td><strong>E</strong>xisting system</td><td>What runs today? It becomes the baseline.</td><td>BM25 sorted by newest</td></tr>
+        <tr><td><strong>D</strong>ecision</td><td>What the score drives (rank, block, send to review); is a human in the loop, and what's their capacity?</td><td>Sort results; no human review</td></tr>
+        <tr><td><strong>G</strong>oal</td><td>The business outcome that defines success.</td><td>Purchases per search</td></tr>
+        <tr><td><strong>E</strong>vidence</td><td>Which data and labels exist, and how delayed or biased they are.</td><td>Search logs with positions, clicks, purchases</td></tr>
+      </table>
+      <div class="note">Close the clarify step with one framing sentence: "So I'll score each (query, listing) pair for P(purchase) and sort by it." Ask about review capacity only when a human is part of the decision.</div>
       <div class="note">Draw the diagram in two halves: an offline pipeline (data → labels → training → registry) and an online path (request → features → model → post-processing → action).</div>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
