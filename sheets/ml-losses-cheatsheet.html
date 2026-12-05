@@ -97,6 +97,23 @@
         </ul>
         </details>
       </section>
+      <section class="full" id="softmax-infonce">
+        <details class="card"><summary><h2>Softmax loss → InfoNCE, from the ground up</h2></summary>
+        <table><tr><th>Step</th><th>What happens</th><th>Example</th></tr>
+          <tr><td>1. Logits</td><td>Raw last-layer scores, any real number. Called <em>logits</em> because in logistic regression the score is exactly <span class="formula">\(\mathrm{logit}(p) = \log\frac{p}{1-p}\)</span> (log-odds; sigmoid is its inverse). For softmax, <span class="formula">\(z_i - z_j = \log\frac{p_i}{p_j}\)</span>: unnormalised log-probabilities.</td><td>cat 2.0, dog 1.0, fox 0.1</td></tr>
+          <tr><td>2. Softmax</td><td><span class="formula">\(p_i = \frac{e^{z_i}}{\sum_k e^{z_k}}\)</span>. exp makes scores positive, keeps the order, stretches gaps (1 logit ahead = \(e \approx 2.7\times\) the probability); adding a constant to all logits changes nothing.</td><td>e<sup>z</sup>: 7.39, 2.72, 1.11 (sum 11.21) → p: 0.659, 0.242, 0.099</td></tr>
+          <tr><td>3. Softmax loss (cross-entropy)</td><td><span class="formula">\(L = -\log p_{\text{correct}}\)</span>. 0 when sure and right; unbounded when sure and wrong.</td><td>true = cat → 0.42; true = fox → 2.31</td></tr>
+          <tr><td>4. Gradient</td><td><span class="formula">\(\frac{\partial L}{\partial z_i} = p_i - y_i\)</span>: each wrong class is pushed down in proportion to the probability it took, so the most confusing negatives get the biggest push.</td><td>cat −0.34 (up), dog +0.24, fox +0.10 (down)</td></tr>
+          <tr><td>5. Retrieval as classification</td><td>Classes = listings; logit = two-tower score <span class="formula">\(s_j = q \cdot v_j\)</span>; label = the listing bought. But the denominator sums over 100M listings: impossible per step.</td><td><span class="formula">\(p(A \mid q) = \frac{e^{q\cdot v_A}}{\sum_{\text{all } k} e^{q\cdot v_k}}\)</span></td></tr>
+          <tr><td>6. Sampled softmax, in-batch negatives</td><td>Approximate the denominator with a few negatives. Free ones: the other listings in the batch. A B × B similarity matrix; the diagonal is the positive, each row is a B-way softmax.</td><td>q1 "switch oled": 0.8 (own), 0.1, 0.2 → p = 0.49, loss 0.71</td></tr>
+          <tr><td>7. Temperature τ</td><td>Cosine scores sit in [−1, 1], so without τ the best possible ratio is \(e^2 \approx 7.4\): probabilities can't get confident. Divide by τ (0.05–0.1, or learned as in CLIP). Small τ = sharp, focuses on hard negatives; large τ = soft.</td><td>τ = 0.1 → 8, 1, 2 → p = 0.997, loss 0.003</td></tr>
+          <tr><td>8. InfoNCE</td><td><span class="formula">\(L = -\frac{1}{B}\sum_i \log \frac{e^{s_{ii}/\tau}}{\sum_j e^{s_{ij}/\tau}}\)</span>: softmax cross-entropy where row \(i\)'s correct class is column \(i\). NCE = tell the real pair from noise; "Info" because \(I(q;v) \ge \log B - L\): bigger batch, tighter bound (CLIP used 32k).</td><td><code>F.cross_entropy(Q @ V.T / tau, torch.arange(B))</code></td></tr>
+          <tr><td>9. Refinements</td><td><strong>Symmetric</strong> (CLIP): also softmax down columns, average. <strong>logQ</strong>: <span class="formula">\(s_{ij}/\tau - \log Q(j)\)</span> so popular items aren't over-penalised as negatives. <strong>Hard negatives</strong>: shown-not-clicked, which give the largest gradients (step 4); correct for position bias.</td><td></td></tr>
+          <tr><td>10. SigLIP</td><td>No softmax: each cell is its own yes/no. <span class="formula">\(L = -\sum_{ij} \log \sigma\big(z_{ij}(s_{ij}/\tau + b)\big)\)</span>, \(z_{ij} = +1\) on the diagonal, −1 elsewhere. No batch-wide denominator, so no gathering every vector across devices; works with smaller batches.</td><td></td></tr>
+        </table>
+        <div class="note">Chain: logits → softmax → −log p(correct) → classes become listings, too many → sample negatives from the batch → divide by τ → InfoNCE. CLIP = symmetric InfoNCE; SigLIP = per-pair sigmoid. Used in <a href="ml-system-design-cheatsheet.html#search-retrieval">two-tower search retrieval</a>.</div>
+        </details>
+      </section>
       <section class="full">
         <details class="card"><summary><h2>Focal loss · hard examples get more attention</h2></summary>
         <div class="note"><span class="formula">\(\mathrm{FL}(p_t) = -\alpha_t (1-p_t)^{\gamma} \log(p_t)\)</span> &nbsp; where <span class="formula">\(p_t = \begin{cases} p & y = 1 \\ 1-p & \text{otherwise} \end{cases}\)</span></div>
@@ -128,7 +145,7 @@
           <tr><td>KL divergence</td><td><span class="formula">\(\sum p \log \frac{p}{q}\)</span></td><td>Distribution matching, knowledge distillation, VAEs. Direction matters; \(\mathrm{KL}(p \,\|\, q)\) is not symmetric.</td></tr>
           <tr><td>Dice</td><td><span class="formula">\(1 - \frac{2\sum py + \varepsilon}{\sum p + \sum y + \varepsilon}\)</span></td><td>Segmentation with sparse foreground; overlap-based objective.</td></tr>
           <tr><td>Triplet</td><td><span class="formula">\(\max(0,\, d(a,p) - d(a,n) + m)\)</span></td><td>Metric learning: anchor-positive closer than anchor-negative by margin \(m\). Anchor = a face, positive = another photo of the same person, negative = a different person; goal <span class="formula">\(d(a,p) + m \lt d(a,n)\)</span>. \(d\) is usually Euclidean on L2-normalized embeddings (e.g. 128-d face embeddings), so cosine ranks the same.</td></tr>
-          <tr><td>InfoNCE</td><td><span class="formula">\(-\log \frac{\exp(\mathrm{sim}(q,k^+)/\tau)}{\sum_j \exp(\mathrm{sim}(q,k_j)/\tau)}\)</span></td><td>Contrastive representation learning; identify a positive among negatives.</td></tr>
+          <tr><td>InfoNCE</td><td><span class="formula">\(-\log \frac{\exp(\mathrm{sim}(q,k^+)/\tau)}{\sum_j \exp(\mathrm{sim}(q,k_j)/\tau)}\)</span></td><td>Contrastive representation learning; identify a positive among negatives. See <a href="#softmax-infonce">Softmax → InfoNCE</a>.</td></tr>
           <tr><td>Pairwise ranking</td><td><span class="formula">\(-\log \sigma(s^+ - s^-)\)</span></td><td>Learn relative order for search, recommendation, and ranking.</td></tr>
         </table>
         </details>
