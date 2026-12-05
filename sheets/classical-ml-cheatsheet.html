@@ -286,6 +286,67 @@ n_clusters = len(set(labels)) - (-1 in labels)</code></pre>
       </details>
     </section>
 
+    <section id="ndcg">
+      <details class="card"><summary><h2>NDCG@k (ranking quality)</h2></summary>
+      <p><strong>The problem.</strong> A search or recommendation system returns an ordered list. <a href="#precision-at-k">Precision@K</a> only asks "how many hits are in the top K?". It ignores two things a user cares about: <em>how</em> relevant each result is (perfect match vs. somewhat related), and <em>where</em> it sits (rank 1 is seen by everyone, rank 10 by few). NDCG fixes both, one step at a time.</p>
+      <p><strong>Building it from first principles.</strong> Each result \(i\) (rank 1 at the top) has a graded relevance \(rel_i\), e.g. 0 = irrelevant, 1 = somewhat, 2 = good, 3 = perfect, from human labels or clicks/purchases.</p>
+      <ol>
+        <li><strong>Gain:</strong> a result is worth its relevance. Graded, not binary.</li>
+        <li><strong>Cumulative gain:</strong> add them up, \(\text{CG@k} = \sum_{i=1}^{k} rel_i\). Problem: shuffling the top k doesn't change CG, so it can't tell a good order from a bad one.</li>
+        <li><strong>Discount by position:</strong> divide each gain by \(\log_2(i+1)\), so rank 1 counts in full (divisor 1), rank 2 by 1.585, rank 3 by 2, rank 4 by 2.32… The log decays slowly: lower ranks still count, just less (users scan down, with fading attention).
+          \[ \text{DCG@k} = \sum_{i=1}^{k} \frac{rel_i}{\log_2(i+1)} \]</li>
+        <li><strong>Normalise:</strong> DCG has no fixed scale. A query with many relevant documents scores higher than one with few, so you can't average DCG across queries. Divide by the best DCG possible for that query, the <strong>ideal DCG</strong> (IDCG): sort all of the query's judged documents by relevance and compute DCG@k of that list.
+          \[ \text{NDCG@k} = \frac{\text{DCG@k}}{\text{IDCG@k}} \in [0, 1] \]</li>
+        <li><strong>Average</strong> NDCG@k over all queries (or users) to get the model's score.</li>
+      </ol>
+      <p><strong>Worked example.</strong> The model returns five documents with relevances 2, 3, 0, 1, 3 (in rank order). Ideal order: 3, 3, 2, 1, 0.</p>
+      <table>
+        <tr><th>Rank \(i\)</th><th>\(\log_2(i+1)\)</th><th>Model: \(rel_i\) → \(rel_i / \log_2(i+1)\)</th><th>Ideal: \(rel_i\) → gain</th></tr>
+        <tr><td>1</td><td>1</td><td>2 → 2.000</td><td>3 → 3.000</td></tr>
+        <tr><td>2</td><td>1.585</td><td>3 → 1.893</td><td>3 → 1.893</td></tr>
+        <tr><td>3</td><td>2</td><td>0 → 0</td><td>2 → 1.000</td></tr>
+        <tr><td>4</td><td>2.322</td><td>1 → 0.431</td><td>1 → 0.431</td></tr>
+        <tr><td>5</td><td>2.585</td><td>3 → 1.161</td><td>0 → 0</td></tr>
+        <tr><td><strong>Sum</strong></td><td></td><td>DCG@5 = 5.484</td><td>IDCG@5 = 6.323</td></tr>
+      </table>
+      <p>NDCG@5 = 5.484 / 6.323 = <strong>0.867</strong>. CG@5 is 9 for both lists, so only the discount reveals the worse order. Swapping the top two (3 first) lifts DCG to 5.853. Smaller k is stricter: NDCG@1 = 2/3 = 0.667, NDCG@3 = 3.893 / 5.893 = 0.661.</p>
+      <table>
+        <tr><th>Topic</th><th>Key points</th></tr>
+        <tr><td>Exponential gain</td><td>The common industry form uses gain \(2^{rel_i} - 1\), which rewards highly relevant results much more (3 → 7, 1 → 1). Same example: 10.555 / 13.347 = 0.791. Say which form you use; scores aren't comparable across them.</td></tr>
+        <tr><td>IDCG pitfall</td><td>Build the ideal list from <strong>all</strong> judged relevant documents for the query, not only the ones the model returned. In the example, if the query also had a rel-2 document the model never returned, IDCG@5 becomes 7.141 and NDCG@5 drops to 0.768: missing it is a real error.</td></tr>
+        <tr><td>Edge cases</td><td>No relevant documents → IDCG = 0; define NDCG as 0 or drop the query, and say which. Fewer than k results → missing slots add 0. Ties in model scores make the order (and NDCG) depend on tie-breaking.</td></tr>
+        <tr><td>vs. other ranking metrics</td><td><strong>P@K / R@K</strong>: binary, order-blind inside the top K. <strong>MRR</strong>: only the rank of the <em>first</em> relevant result (good for "one right answer", e.g. navigational search or a RAG retriever needing one passage). <strong>MAP</strong>: binary relevance, order-aware. <strong>NDCG</strong>: graded and order-aware, the default for search and recommendations.</td></tr>
+        <tr><td>Choosing k</td><td>Match what users actually see: k = 10 for a results page, k = 5 for a carousel, k = retrieved chunks for RAG.</td></tr>
+        <tr><td>Training for it</td><td>NDCG isn't differentiable (it depends on a sort). Learning-to-rank uses surrogates: LambdaRank / LambdaMART weight pairwise swaps by the |ΔNDCG| they would cause (LightGBM <code>objective="lambdarank"</code>, <code>metric="ndcg"</code>, <code>eval_at=[5, 10]</code>).</td></tr>
+        <tr><td>Offline vs. online</td><td>Labels from logged clicks only cover items the old model showed (position and selection bias), so a higher offline NDCG can still lose an A/B test. See <a href="ml-system-design-cheatsheet.html">ML System Design</a> (metrics).</td></tr>
+      </table>
+<pre><code>import numpy as np
+
+def dcg_at_k(rels, k, exp_gain=False):
+    rels = np.asarray(rels, dtype=float)[:k]
+    gains = 2 ** rels - 1 if exp_gain else rels
+    discounts = np.log2(np.arange(2, rels.size + 2))   # rank i -> log2(i + 1)
+    return float(np.sum(gains / discounts))
+
+def ndcg_at_k(ranked_rels, all_rels, k, exp_gain=False):
+    """ranked_rels: relevance in the model's order; all_rels: every judged doc for the query."""
+    ideal = dcg_at_k(sorted(all_rels, reverse=True), k, exp_gain)
+    return dcg_at_k(ranked_rels, k, exp_gain) / ideal if ideal > 0 else 0.0
+
+ndcg_at_k([2, 3, 0, 1, 3], [2, 3, 0, 1, 3], k=5)        # 0.867
+
+# scikit-learn: true relevance and model scores, one row per query (uses linear gain)
+from sklearn.metrics import ndcg_score
+ndcg_score([[2, 3, 0, 1, 3]], [[5, 4, 3, 2, 1]], k=5)   # 0.867</code></pre>
+      <p><strong>Asked in interviews</strong></p>
+      <ul class="asked">
+        <li><strong>Why divide by IDCG?</strong> DCG grows with how many relevant documents a query has. Normalising puts every query on 0–1 so averaging across queries is fair.</li>
+        <li><strong>Why log in the discount?</strong> It falls quickly at the top and slowly further down, matching how attention fades; it's a convention, and any decreasing discount gives a valid metric.</li>
+        <li><strong>NDCG is 0.9 but users are unhappy. Why?</strong> Labels may not reflect what users want (clicks ≠ satisfaction), k may not match what's shown, or the judged pool misses relevant items the model never surfaced.</li>
+      </ul>
+      </details>
+    </section>
+
     <section>
       <details class="card"><summary><h2>Common breadth questions</h2></summary>
       <ul>
