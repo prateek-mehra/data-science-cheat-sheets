@@ -137,6 +137,7 @@
         <tr><td>Labelling at scale</td><td>Model-assisted pre-labels with human review, active learning on uncertain items, measure annotator agreement.</td></tr>
         <tr><td>Splits</td><td>By time for anything that changes; by entity (user, camera, book) to avoid near-duplicates leaking.</td></tr>
         <tr><td>Imbalance</td><td>Rare positives (defects, fraud): sample negatives for training, but evaluate on the true distribution.</td></tr>
+        <tr id="position-bias"><td>Position bias (ranking)</td><td>Users click slot 1 more whatever is there, so raw clicks teach the ranker to copy the old ranking. <strong>Estimate</strong> the examination propensity p<sub>k</sub> = P(seen | position k) from a small randomised experiment (e.g. swap results k and 1 for 1% of traffic, or randomise the top few slots), then weight each click by 1/p<sub>k</sub> in the ranking loss (IPW). Alternative: train with position as a feature and set it to a constant at serving. The NDCG discount 1/log<sub>2</sub>(i+1) is an <em>evaluation</em> weight, not a propensity estimate. Negatives from "shown, not clicked" carry the same bias.</td></tr>
         <tr><td>Feedback loops</td><td>The model's own decisions shape future labels (you only see outcomes for approved items). Keep a small random holdout that bypasses the model.</td></tr>
         <tr><td>Spending a review budget</td><td>Split it three ways: (1) <strong>enforcement</strong>, the top scores ranked by score × severity; (2) <strong>active learning</strong>, items near the threshold, since they teach the model most; (3) a <strong>permanent audit sample across every score band</strong>, low scores included, weighted by <a href="statistics-cheatsheet.html#ipw">inverse sampling probability</a>. Only (3) gives an unbiased recall estimate. Don't sample the two extreme tails: the bottom tail teaches you nothing, and the top 5% band alone can exceed the budget.</td></tr>
         <tr><td>Strong vs. weak labels</td><td>Strong: human moderation decisions. Weak or delayed: user reports, disputes and refunds, external complaints. Use weak labels to cover items nobody reviewed. A decision <strong>overturned on appeal</strong> becomes a negative (or is dropped), so reviewer mistakes don't become labels.</td></tr>
@@ -370,6 +371,35 @@ t = 90s     seller taps "List"  ──► at this point only:
         <li>Online metric "customers not complaining" is too vague and lagging; skipped the drift question.</li>
       </ul>
       <p class="note">Scorecard: framing 3.5 · data &amp; labels 2.5 · modeling 2 · architecture 2.5 · eval &amp; monitoring 2 · communication 2.5 (out of 5).</p>
+      </details>
+    </section>
+
+    <section class="full" id="interview-learnings">
+      <details class="card"><summary><h2>Learnings from past interviews</h2></summary>
+      <h3>Mock · Marketplace search ranking and similar items</h3>
+      <p class="note">45-min ML mock. Reached every phase, including a deep dive on keyword stuffing, freshness and Japanese queries. The ranker came only after a hint.</p>
+      <ol>
+        <li><strong>Frame it in one line by minute 5:</strong> "For each query, retrieve ~1k listings (BM25 ∪ two-tower ANN), score each <em>(query, listing)</em> pair with a learning-to-rank model trained on graded labels (purchase 3 &gt; like 2 &gt; click 1 &gt; shown 0), sort, then apply business rules."</li>
+        <li><strong>Position bias needs an estimated propensity</strong>, not the NDCG log discount. See <a href="#position-bias">Position bias</a>.</li>
+        <li><strong>Serving path with numbers:</strong> split the 200 ms budget by stage, filter sold items at query time and add a BM25 + newest fallback. Name guardrails (sold-out click rate, latency, new-seller exposure, flagged share in the top 10) and randomise the A/B by user.</li>
+      </ol>
+      <table>
+        <tr><th>Asked</th><th>Ideal answer</th></tr>
+        <tr><td>What does the model predict, for which pair?</td><td>Graded relevance / P(purchase) for a (query, listing) pair; sort by it. For similar items, the pair is (seed listing, candidate).</td></tr>
+        <tr><td>Every listing is new and sells in hours. What represents it?</td><td>Content, not item IDs: an item tower over the title + image (+ category, brand/model extracted, price vs market price). Each listing gets an embedding at creation and ranks from minute one.</td></tr>
+        <tr><td>How do you order 1k candidates?</td><td>LightGBM LambdaMART on query–listing match (BM25, embedding cosine, predicted-category and brand/model match), listing (minutes since listed, likes per hour, price vs market, photo count), seller (rating, cancellations, T&amp;S risk) and user (recent categories, price range) features. Later, a multi-task DNN (click, like, purchase).</td></tr>
+        <tr><td>Newest-first vs relevance?</td><td>Use <em>minutes since listed</em> as a ranker feature (not a hard cutoff), tune the boost with an A/B test, and keep an explicit "newest" sort.</td></tr>
+        <tr><td>An item sells 2 min after showing. How fast does it leave?</td><td>The sold event goes to the stream → delete from ES and ANN within seconds, <em>plus</em> a query-time <code>is_available</code> filter as a safety net. Don't rely on missing features: LightGBM still <em>scores</em> a row with NaNs (they go down a default branch); it doesn't drop it.</td></tr>
+        <tr><td>Split the 200 ms</td><td>Query understanding ~10 ms · parallel BM25 + ANN ~40 ms · feature fetch ~30 ms · ranker on 1k rows ~30 ms · rules ~10 ms, with headroom left for p99. Cache popular queries for seconds only.</td></tr>
+        <tr><td>Keyword stuffing ("iPhone Switch PS5 Chanel" on a phone case)</td><td>Title–image consistency (image embedding vs title), a mismatch between the predicted category and the claimed brand, and a seller-level penalty for repeated stuffing. Pass the T&amp;S risk score in as a demotion or filter.</td></tr>
+        <tr><td>Japanese, slangy queries</td><td>Japanese tokenisation / n-grams for BM25. Fine-tune the text tower contrastively (InfoNCE, in-batch negatives) on query → purchased/clicked listing pairs, and add hard negatives from shown-not-clicked results, corrected for position.</td></tr>
+        <tr><td>A/B test a search ranker</td><td>Randomise by <strong>user</strong>. Primary metric = purchases per searcher, with the sample size and duration set in advance (no stopping early on a big gap, or use a sequential test). Watch guardrails; use interleaving for faster ranker comparisons.</td></tr>
+      </table>
+      <pre><code>listing events (created / price / sold / deleted / flagged)
+   → stream → ES upsert/delete + item tower → ANN upsert/delete   (seconds)
+query → understand → [BM25 ∥ ANN] → union ~1k → filter(sold, flagged)
+      → feature store → LightGBM rank → rules → top 50
+      (ranker timeout → BM25 + newest)</code></pre>
       </details>
     </section>
 
