@@ -317,7 +317,7 @@ n_clusters = len(set(labels)) - (-1 in labels)</code></pre>
         <tr><td>Edge cases</td><td>No relevant documents → IDCG = 0; define NDCG as 0 or drop the query, and say which. Fewer than k results → missing slots add 0. Ties in model scores make the order (and NDCG) depend on tie-breaking.</td></tr>
         <tr><td>vs. other ranking metrics</td><td><strong>P@K / R@K</strong>: binary, order-blind inside the top K. <strong>MRR</strong>: only the rank of the <em>first</em> relevant result (good for "one right answer", e.g. navigational search or a RAG retriever needing one passage). <strong>MAP</strong>: binary relevance, order-aware. <strong>NDCG</strong>: graded and order-aware, the default for search and recommendations.</td></tr>
         <tr><td>Choosing k</td><td>Match what users actually see: k = 10 for a results page, k = 5 for a carousel, k = retrieved chunks for RAG.</td></tr>
-        <tr><td>Training for it</td><td>NDCG isn't differentiable (it depends on a sort). Learning-to-rank uses surrogates: LambdaRank / LambdaMART weight pairwise swaps by the |ΔNDCG| they would cause (LightGBM <code>objective="lambdarank"</code>, <code>metric="ndcg"</code>, <code>eval_at=[5, 10]</code>).</td></tr>
+        <tr><td>Training for it</td><td>NDCG isn't differentiable (it depends on a sort). Learning-to-rank uses surrogates: LambdaRank / <a href="#lambdamart">LambdaMART</a> weight pairwise swaps by the |ΔNDCG| they would cause (LightGBM <code>objective="lambdarank"</code>, <code>metric="ndcg"</code>, <code>eval_at=[5, 10]</code>).</td></tr>
         <tr><td>Offline vs. online</td><td>Labels from logged clicks only cover items the old model showed (position and selection bias), so a higher offline NDCG can still lose an A/B test. See <a href="ml-system-design-cheatsheet.html">ML System Design</a> (metrics).</td></tr>
       </table>
 <pre><code>import numpy as np
@@ -343,6 +343,39 @@ ndcg_score([[2, 3, 0, 1, 3]], [[5, 4, 3, 2, 1]], k=5)   # 0.867</code></pre>
         <li><strong>Why divide by IDCG?</strong> DCG grows with how many relevant documents a query has. Normalising puts every query on 0–1 so averaging across queries is fair.</li>
         <li><strong>Why log in the discount?</strong> It falls quickly at the top and slowly further down, matching how attention fades; it's a convention, and any decreasing discount gives a valid metric.</li>
         <li><strong>NDCG is 0.9 but users are unhappy. Why?</strong> Labels may not reflect what users want (clicks ≠ satisfaction), k may not match what's shown, or the judged pool misses relevant items the model never surfaced.</li>
+      </ul>
+      </details>
+    </section>
+
+    <section id="lambdamart">
+      <details class="card"><summary><h2>LambdaMART (learning to rank), from GBDT up</h2></summary>
+      <table>
+        <tr><th>Step</th><th>Idea</th></tr>
+        <tr><td>1. Regression tree</td><td>Splits on features, predicts a number per leaf: "bm25 &gt; 8 and minutes_since_listed &lt; 60 → 2.1".</td></tr>
+        <tr><td>2. GBDT (= MART)</td><td>\(F(x) = \text{tree}_1(x) + \eta\,\text{tree}_2(x) + \dots\); each new tree fits the <strong>negative gradient</strong> of the loss w.r.t. the current scores (for MSE, the residual). Any loss works if you can say which way each score should move. MART = Multiple Additive Regression Trees. See <a href="#lightgbm">LightGBM</a>.</td></tr>
+        <tr><td>3. Ranking goal</td><td>Per query, graded labels (purchase 3, click 1, skip 0). Only the <strong>order</strong> matters, measured by <a href="#ndcg">NDCG@k</a>, which isn't differentiable (it needs a sort).</td></tr>
+        <tr><td>4. RankNet (pairwise)</td><td>For a pair where \(i\) should beat \(j\): \(P(i \succ j) = \sigma(s_i - s_j)\), loss \(-\log \sigma(s_i - s_j)\) (cross-entropy). Push strength \(\sigma(s_j - s_i)\): big when the pair is in the wrong order. Flaw: fixing ranks 50/51 counts as much as ranks 1/2.</td></tr>
+        <tr><td>5. LambdaRank</td><td>Skip the loss; define the push (the <strong>lambda</strong>) directly: \(\lambda_{ij} = \sigma(s_j - s_i)\,\lvert\Delta\text{NDCG}_{ij}\rvert\), where \(\lvert\Delta\text{NDCG}_{ij}\rvert\) is the NDCG change from swapping \(i\) and \(j\) in the current order. A doc's lambda = sum of pushes from pairs it should win, minus pairs it should lose.</td></tr>
+        <tr><td>6. LambdaMART</td><td>Each round: score and sort within each query → compute lambdas → <strong>fit a regression tree to the lambdas</strong> (they act as the negative gradient; leaves get a Newton step) → add the tree.</td></tr>
+      </table>
+      <p><strong>One round by hand.</strong> Query with purchased P (gain \(2^3-1 = 7\)), clicked C (1), skipped S (0). Current scores S 2.0, C 1.0, P 0.5, so the order is S, C, P (backwards). Discounts by position: 1, 0.631, 0.5. IDCG = 7 + 0.631 = 7.63.</p>
+      <table>
+        <tr><th>Pair (winner → loser)</th><th>\(\sigma\)(wrong-way gap)</th><th>\(\lvert\Delta\text{NDCG}\rvert\) if swapped</th><th>\(\lambda\)</th></tr>
+        <tr><td>P → S</td><td>\(\sigma(2.0 - 0.5) = 0.82\)</td><td>(7 − 0)(1 − 0.5) / 7.63 = 0.46</td><td>0.376</td></tr>
+        <tr><td>P → C</td><td>\(\sigma(1.0 - 0.5) = 0.62\)</td><td>(7 − 1)(0.631 − 0.5) / 7.63 = 0.10</td><td>0.064</td></tr>
+        <tr><td>C → S</td><td>\(\sigma(2.0 - 1.0) = 0.73\)</td><td>(1 − 0)(1 − 0.631) / 7.63 = 0.05</td><td>0.035</td></tr>
+      </table>
+      <p>Per doc: P +0.44 (push up hard), C −0.03 (about stays), S −0.41 (push down hard). The next tree learns which features separate P-like from S-like listings; after many rounds the order becomes P, C, S.</p>
+<pre><code>import lightgbm as lgb
+ranker = lgb.LGBMRanker(objective="lambdarank", n_estimators=500,
+                        learning_rate=0.05, num_leaves=63)
+ranker.fit(X_train, y_train,                    # y = graded labels 0/1/2/3
+           group=train_group_sizes,             # rows per query, e.g. [50, 48, 50, ...]
+           eval_set=[(X_val, y_val)], eval_group=[val_group_sizes], eval_at=[10])</code></pre>
+      <ul>
+        <li><code>group</code>: pairs are only compared within a query. Split train/validation <strong>by time</strong>.</li>
+        <li><strong>Position bias:</strong> multiply each click's lambdas by \(1/p_k\) (unbiased LambdaMART). See <a href="ml-system-design-cheatsheet.html#position-bias">position bias</a>.</li>
+        <li><strong>Why it's the default ranker:</strong> optimises the ranking metric itself, handles mixed tabular features without scaling, trains fast, explainable with feature importance / SHAP. The baseline a neural ranker must beat. Used in <a href="ml-system-design-cheatsheet.html#search-retrieval">search retrieval</a>.</li>
       </ul>
       </details>
     </section>
