@@ -97,6 +97,33 @@
         </ul>
         </details>
       </section>
+      <section class="full" id="cross-entropy">
+        <details class="card"><summary><h2>Cross-entropy, plainly · and softmax vs. sigmoid</h2></summary>
+        <p><strong>The forecaster view.</strong> Each morning a forecaster gives probabilities; each evening they get a penalty <span class="formula">\(-\ln(\text{probability given to what actually happened})\)</span>. <strong>Cross-entropy = the average penalty.</strong> 75% sun and sunny → 0.29; 25% rain and rainy → 1.39; 1% rain and rainy → 4.61. Four days of weather: sun, sun, rain, sun.</p>
+        <table><tr><th>Forecaster</th><th>Says every day</th><th>Sunny-day penalty</th><th>Rainy-day penalty</th><th>Average</th></tr>
+          <tr><td>A: matches reality</td><td>sun 75%, rain 25%</td><td>0.29</td><td>1.39</td><td><strong>0.56</strong> (best)</td></tr>
+          <tr><td>B: hedges</td><td>50% / 50%</td><td>0.69</td><td>0.69</td><td>0.69</td></tr>
+          <tr><td>C: overconfident</td><td>sun 99%, rain 1%</td><td>0.01</td><td>4.61</td><td>1.16 (worst)</td></tr>
+        </table>
+        <ul>
+          <li><strong>Entropy</strong> <span class="formula">\(H(p) = -\sum p \log p\)</span>: the best possible average penalty, scored by a forecaster whose beliefs equal reality (A's 0.56). Unpredictable outcomes have high entropy.</li>
+          <li><strong>Cross-entropy</strong> <span class="formula">\(H(p, q) = -\sum p \log q\)</span>: <em>your</em> average penalty. "Cross" because it combines two distributions: outcomes come from reality \(p\), penalties from the model's \(q\).</li>
+          <li><span class="formula">\(H(p,q) = H(p) + \mathrm{KL}(p \,\|\, q) \ge H(p)\)</span>: the gap is how wrong the beliefs are, so minimising cross-entropy minimises KL. Also equals the negative log-likelihood → maximum likelihood.</li>
+          <li><strong>Classifier:</strong> each training example is a "day". One-hot label → every term but the true class drops out: <span class="formula">\(L = -\log q_{\text{correct}}\)</span>, e.g. cat 0.66 → 0.42. Soft labels (label smoothing, distillation) keep the full sum.</li>
+          <li><strong>Units:</strong> \(\log_2\) → bits, \(\ln\) → nats (PyTorch). Better than MSE on probabilities: with softmax the gradient is \(p - y\) and never fades.</li>
+        </ul>
+        <h3>Softmax or sigmoid?</h3>
+        <table><tr><th></th><th>Softmax</th><th>Sigmoid</th></tr>
+          <tr><td>Question it answers</td><td>"Which <strong>one</strong> of these K classes?"</td><td>"Yes or no?", asked <strong>separately</strong> for each output</td></tr>
+          <tr><td>Outputs</td><td>Sum to 1; raising one lowers the others</td><td>Independent, each in (0, 1); sum can be anything</td></tr>
+          <tr><td>Logits 2.0, 1.0, 0.1</td><td>0.66, 0.24, 0.10 (sum 1)</td><td>0.88, 0.73, 0.52 (sum 2.13)</td></tr>
+          <tr><td>Use for</td><td>Mutually exclusive classes: one category per listing, digit 0–9, next token in an LLM, picking the positive among candidates (InfoNCE)</td><td>Binary (fraud or not); <strong>multi-label</strong> (a listing can be counterfeit <em>and</em> prohibited; image tags; call risk signals); YOLOv8 class scores; SigLIP per pair</td></tr>
+          <tr><td>Loss · PyTorch</td><td>Categorical CE · <code>nn.CrossEntropyLoss</code> (takes logits)</td><td>Binary CE per output · <code>nn.BCEWithLogitsLoss</code> (takes logits)</td></tr>
+          <tr><td>"None of these" possible?</td><td>Add a background / other class</td><td>Natural: every output can be low</td></tr>
+        </table>
+        <div class="note">Two classes: one sigmoid = a 2-class softmax (softmax over [z, 0] = σ(z)), so either works. Never softmax a multi-label problem: two true labels can't both reach 0.9 when outputs must sum to 1. Pass raw logits to the loss; don't apply softmax/sigmoid first.</div>
+        </details>
+      </section>
       <section class="full" id="softmax-infonce">
         <details class="card"><summary><h2>Softmax loss → InfoNCE, from the ground up</h2></summary>
         <table><tr><th>Step</th><th>What happens</th><th>Example</th></tr>
