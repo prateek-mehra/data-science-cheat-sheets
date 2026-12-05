@@ -209,6 +209,15 @@
         <li><strong>Shadow mode:</strong> run the new model on live traffic without acting on it; compare its outputs and latency.</li>
         <li><strong>A/B test:</strong> randomise by user or unit, pick the primary metric and sample size in advance, run for full weekly cycles, watch guardrails. See <a href="statistics-cheatsheet.html">Statistics</a> for sample size.</li>
         <li><strong>Gradual rollout:</strong> 1% → 10% → 50% → 100%, with automatic rollback on guardrail breaches.</li>
+      </ul>
+      <table id="ab-rigour">
+        <tr><th>Term</th><th>Meaning · example</th></tr>
+        <tr><td>Power calculation</td><td>Fix the sample size <em>before</em> starting. 80% power, 5% significance: n per group ≈ 16 · p(1 − p) / δ². Baseline 5% of searchers buy, smallest lift worth detecting 5.0% → 5.1% (δ = 0.001): n ≈ 16 × 0.05 × 0.95 / 0.001² ≈ 760k per group. At 150k/day per group ≈ 5 days → round up to whole weeks (7 or 14). Read the result once, at the end.</td></tr>
+        <tr><td>Peeking</td><td>Checking daily and stopping the first time p &lt; 0.05. Noise crosses 0.05 by chance, so the false-positive rate can climb from 5% to 20%+. Stopping for <strong>harm</strong> (a guardrail breach) is fine.</td></tr>
+        <tr><td>Sequential testing</td><td>The valid way to look early. Group sequential (O'Brien–Fleming): e.g. 4 planned looks, early ones need p &lt; 0.0001, the last ≈ 0.05. Or always-valid p-values (mSPRT), used by many A/B platforms.</td></tr>
+        <tr><td>Interleaving</td><td>For rankers: each user gets one merged list. Team-draft: coin flip, then A and B take turns adding their best result not yet shown; a click or purchase credits the ranker that contributed it. Same user and query judge both, so user-to-user variance cancels: often 10–100× fewer users. Measures preference, not GMV size, so interleave to pick the winner fast, then A/B to confirm business impact.</td></tr>
+      </table>
+      <ul>
         <li>When an A/B test isn't possible (operations, safety), use a before/after comparison with a control group, or human audit of a sample.</li>
       </ul>
         <p><strong>Asked in interviews</strong></p>
@@ -459,13 +468,13 @@ t = 90s     seller taps "List"  ──► at this point only:
         <tr><th>Asked</th><th>Ideal answer</th></tr>
         <tr><td>What does the model predict, for which pair?</td><td>Graded relevance / P(purchase) for a (query, listing) pair; sort by it. For similar items, the pair is (seed listing, candidate).</td></tr>
         <tr><td>Every listing is new and sells in hours. What represents it?</td><td>See <a href="#search-retrieval">Search retrieval</a>. Content, not item IDs: an item tower over the title + image (+ category, brand/model extracted, price vs market price). Each listing gets an embedding at creation and ranks from minute one.</td></tr>
-        <tr><td>How do you order 1k candidates?</td><td>LightGBM LambdaMART on query–listing match (BM25, embedding cosine, predicted-category and brand/model match), listing (minutes since listed, likes per hour, price vs market, photo count), seller (rating, cancellations, T&amp;S risk) and user (recent categories, price range) features. Later, a multi-task DNN (click, like, purchase).</td></tr>
+        <tr><td>How do you order 1k candidates?</td><td>LightGBM <a href="classical-ml-cheatsheet.html#lambdamart">LambdaMART</a> on query–listing match (BM25, embedding cosine, predicted-category and brand/model match), listing (minutes since listed, likes per hour, price vs market, photo count), seller (rating, cancellations, T&amp;S risk) and user (recent categories, price range) features. Later, a multi-task DNN (click, like, purchase).</td></tr>
         <tr><td>Newest-first vs relevance?</td><td>Baseline: a multiplicative <a href="#freshness-boost">freshness boost</a> on BM25. Ranker: use <em>minutes since listed</em> as a ranker feature (not a hard cutoff), tune the boost with an A/B test, and keep an explicit "newest" sort.</td></tr>
         <tr><td>An item sells 2 min after showing. How fast does it leave?</td><td>The sold event goes to the stream → delete from ES and ANN within seconds, <em>plus</em> a query-time <code>is_available</code> filter as a safety net. Don't rely on missing features: LightGBM still <em>scores</em> a row with NaNs (they go down a default branch); it doesn't drop it.</td></tr>
         <tr><td>Split the 200 ms</td><td>Query understanding ~10 ms · parallel BM25 + ANN ~40 ms · feature fetch ~30 ms · ranker on 1k rows ~30 ms · rules ~10 ms, with headroom left for p99. Cache popular queries for seconds only.</td></tr>
         <tr><td>Keyword stuffing ("iPhone Switch PS5 Chanel" on a phone case)</td><td>Title–image consistency (image embedding vs title), a mismatch between the predicted category and the claimed brand, and a seller-level penalty for repeated stuffing. Pass the T&amp;S risk score in as a demotion or filter.</td></tr>
         <tr><td>Japanese, slangy queries</td><td>Japanese tokenisation / n-grams for BM25. Fine-tune the text tower contrastively (InfoNCE, in-batch negatives) on query → purchased/clicked listing pairs, and add hard negatives from shown-not-clicked results, corrected for position.</td></tr>
-        <tr><td>A/B test a search ranker</td><td>Randomise by <strong>user</strong>. Primary metric = purchases per searcher, with the sample size and duration set in advance (no stopping early on a big gap, or use a sequential test). Watch guardrails; use interleaving for faster ranker comparisons.</td></tr>
+        <tr><td>A/B test a search ranker</td><td>See <a href="#ab-rigour">A/B rigour</a>. Randomise by <strong>user</strong>. Primary metric = purchases per searcher, with the sample size and duration set in advance (no stopping early on a big gap, or use a sequential test). Watch guardrails; use interleaving for faster ranker comparisons.</td></tr>
       </table>
       <pre><code>listing events (created / price / sold / deleted / flagged)
    → stream → ES upsert/delete + item tower → ANN upsert/delete   (seconds)
