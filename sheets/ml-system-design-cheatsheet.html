@@ -165,7 +165,17 @@
         <tr><td>Feature store</td><td>One definition used for both training (point-in-time correct) and serving (low-latency lookup). Prevents skew.</td></tr>
         <tr><td>Training-serving skew</td><td>Different preprocessing code, stale features, or features computed with future data in training. Log the features served and train on those.</td></tr>
         <tr><td>Point-in-time joins</td><td>Join each label only with features known at that moment.</td></tr>
+        <tr id="freshness-boost"><td>Freshness boost (search baseline)</td><td><strong>score = BM25 × (1 + w · decay(age))</strong>, decay = 0.5<sup>age / half-life</sup> (1 when new, 0.5 after one half-life). <strong>Multiply, don't add</strong>: an irrelevant new item (BM25 ≈ 0) stays low, and it works whatever a query's BM25 scale. Example (half-life 6 h, w = 1): A BM25 12, 10 min → 23.8; B 18, 2 days → 18.1; C 15, 3 h → 25.6 → order C, A, B (BM25 alone: B, C, A; newest: A, C, B). Set the half-life per category from its median time-to-sell; tune half-life and w online (interleaving / A/B), not on newest-first logs, which carry <a href="#position-bias">position bias</a>. Base age on the <em>first</em> listing so delete-and-repost doesn't reset it (seller + near-duplicate title, or <a href="cv-depth-cheatsheet.html#phash">pHash</a>). Keep a "Newest" sort. In the learning-to-rank stage this becomes a feature (<em>minutes since listed</em>) and the model learns the curve.</td></tr>
       </table>
+      <pre><code>"function_score": {
+  "query": { "match": { "title": "nintendo switch oled" } },
+  "functions": [
+    { "weight": 1 },                                            // the "1 +"
+    { "exp": { "listed_at": { "origin": "now", "scale": "6h", "decay": 0.5 } }, "weight": 1.0 }
+  ],
+  "score_mode": "sum",        // 1 + w · decay
+  "boost_mode": "multiply"    // × BM25
+}</code></pre>
       </details>
     </section>
 
@@ -399,7 +409,7 @@ t = 90s     seller taps "List"  ──► at this point only:
         <tr><td>What does the model predict, for which pair?</td><td>Graded relevance / P(purchase) for a (query, listing) pair; sort by it. For similar items, the pair is (seed listing, candidate).</td></tr>
         <tr><td>Every listing is new and sells in hours. What represents it?</td><td>Content, not item IDs: an item tower over the title + image (+ category, brand/model extracted, price vs market price). Each listing gets an embedding at creation and ranks from minute one.</td></tr>
         <tr><td>How do you order 1k candidates?</td><td>LightGBM LambdaMART on query–listing match (BM25, embedding cosine, predicted-category and brand/model match), listing (minutes since listed, likes per hour, price vs market, photo count), seller (rating, cancellations, T&amp;S risk) and user (recent categories, price range) features. Later, a multi-task DNN (click, like, purchase).</td></tr>
-        <tr><td>Newest-first vs relevance?</td><td>Use <em>minutes since listed</em> as a ranker feature (not a hard cutoff), tune the boost with an A/B test, and keep an explicit "newest" sort.</td></tr>
+        <tr><td>Newest-first vs relevance?</td><td>Baseline: a multiplicative <a href="#freshness-boost">freshness boost</a> on BM25. Ranker: use <em>minutes since listed</em> as a ranker feature (not a hard cutoff), tune the boost with an A/B test, and keep an explicit "newest" sort.</td></tr>
         <tr><td>An item sells 2 min after showing. How fast does it leave?</td><td>The sold event goes to the stream → delete from ES and ANN within seconds, <em>plus</em> a query-time <code>is_available</code> filter as a safety net. Don't rely on missing features: LightGBM still <em>scores</em> a row with NaNs (they go down a default branch); it doesn't drop it.</td></tr>
         <tr><td>Split the 200 ms</td><td>Query understanding ~10 ms · parallel BM25 + ANN ~40 ms · feature fetch ~30 ms · ranker on 1k rows ~30 ms · rules ~10 ms, with headroom left for p99. Cache popular queries for seconds only.</td></tr>
         <tr><td>Keyword stuffing ("iPhone Switch PS5 Chanel" on a phone case)</td><td>Title–image consistency (image embedding vs title), a mismatch between the predicted category and the claimed brand, and a seller-level penalty for repeated stuffing. Pass the T&amp;S risk score in as a demotion or filter.</td></tr>
