@@ -272,6 +272,57 @@
       </details>
     </section>
 
+    <section id="search-retrieval">
+      <details class="card"><summary><h2>Search retrieval: BM25 + two-tower ANN</h2></summary>
+      <p>Marketplace search (100M listings, &lt; 200 ms p99): retrieve ~1k candidates from two sources, then a ranker orders them. BM25 handles exact words; two-tower handles meaning.</p>
+      <pre><code>listing posted → analyzer → ES inverted index        ┐  (sold → delete)
+               → item tower → vector → ANN upsert    ┘
+query → BM25 top ~500  ∪  query tower → ANN top ~500 → filter → LambdaMART → top 50</code></pre>
+
+      <h3>BM25 baseline in Elasticsearch</h3>
+      <p><strong>BM25</strong> = Σ<sub>t</sub> IDF(t) · tf·(k1+1) / (tf + k1·(1 − b + b·len/avg_len)), k1 ≈ 1.2, b ≈ 0.75: rare words count more, repeats saturate, short-field matches count more. Exact token matches only. See <a href="genai-depth-cheatsheet.html#bm25">BM25 (GenAI depth)</a>.</p>
+      <table>
+        <tr><th>Analyzer step</th><th>Title <code>ﾆﾝﾃﾝﾄﾞｰｽｲｯﾁ有機ELﾓﾃﾞﾙ ﾎﾜｲﾄ 美品</code></th></tr>
+        <tr><td>1. Normalise (NFKC)</td><td>Half-width → full-width: <code>ニンテンドースイッチ有機ELモデル ホワイト 美品</code></td></tr>
+        <tr><td>2. Kuromoji (search mode)</td><td>Finds word boundaries (Japanese has no spaces): <code>ニンテンドー | スイッチ | 有機 | EL | モデル | ホワイト | 美品</code></td></tr>
+        <tr><td>3. Lowercase, stop words</td><td><code>… | 有機 | el | …</code> → written to the inverted index (token → listing IDs)</td></tr>
+        <tr><td>4. Synonyms (at <em>query</em> time, <code>synonym_graph</code>)</td><td>Query <code>switch oled</code> → {switch, スイッチ} {oled, 有機 el}. Without it: zero overlap, BM25 = 0. Query-time, so editing the list needs no re-index.</td></tr>
+        <tr><td>5. n-gram copy (<code>title.ngram</code>)</td><td>Bigrams catch bad splits: <code>ちいかわぬいぐるみ</code> vs <code>ちいかわ ぬいぐるみ</code> share 7 of 8 bigrams. But noisy: <code>ポケカ</code> shares only <code>ポケ</code> with <code>ポケモンカード</code>, and also hits <code>ポケット</code>. Lower weight; slang still needs a synonym or embeddings.</td></tr>
+      </table>
+      <pre><code>"function_score": { "query": { "bool": {
+    "must":   { "multi_match": { "query": "switch oled",
+                "fields": ["title^3", "title.ngram", "brand^2", "category_name", "description^0.5"] } },
+    "filter": [ { "term": { "status": "on_sale" } }, { "term": { "ts_flagged": false } } ] } },
+  "functions": [ { "weight": 1 }, { "exp": { "listed_at": { "origin": "now", "scale": "6h", "decay": 0.5 } } } ],
+  "score_mode": "sum", "boost_mode": "multiply" }      // × <a href="#freshness-boost">freshness boost</a></code></pre>
+
+      <h3>Where BM25 breaks</h3>
+      <table>
+        <tr><th>Limitation</th><th>Example</th></tr>
+        <tr><td>Vocabulary mismatch</td><td><code>switch oled</code> vs <code>ニンテンドースイッチ 有機ELモデル</code>: no overlap without hand-kept synonyms.</td></tr>
+        <tr><td>Slang, mixed scripts, typos</td><td><code>ポケカ</code> = Pokémon card; Nintendo / ニンテンドー / nintedo are three tokens; a rare typo gets a high IDF.</td></tr>
+        <tr><td>No meaning or attributes</td><td>"Switch OLED <strong>case</strong>", "<strong>box only</strong>", "<strong>ジャンク</strong>" (broken) score like the console.</td></tr>
+        <tr><td>Keyword stuffing</td><td>Saturation stops one repeated word, not many different ones ("iPhone Switch PS5 Chanel").</td></tr>
+        <tr><td>Text only</td><td>Can't see the photo, so can't catch a title–image mismatch or rescue a vague title ("ゲーム機 美品").</td></tr>
+        <tr><td>No quality, behaviour or personalisation</td><td>Price, seller rating, purchases and the buyer's taste are invisible; nothing to train.</td></tr>
+      </table>
+      <p><strong>Still kept:</strong> exact identifiers (model numbers like HEG-001, card numbers), instant indexing, no training, explainable, the fallback when the ranker times out. It's also a <strong>ranker feature</strong> (BM25 per field, exact brand/model match).</p>
+
+      <h3>Two-tower + ANN</h3>
+      <table>
+        <tr><th>Piece</th><th>Key points</th></tr>
+        <tr><td>Towers</td><td>Query tower: text → q (e.g. 128-d). Item tower: title + photo + category + price → v. Relevance = q · v. They only meet at the dot product, so <strong>item vectors are computed once at listing time</strong>; at search time only the query tower runs (~5 ms). Content input (not item IDs) means a 1-minute-old listing already has a good vector.</td></tr>
+        <tr><td>Example</td><td>q = [0.9, 0.1, 0.4]: Switch OLED [0.8, 0.2, 0.5] → 0.94; Switch Lite [0.7, 0.6, 0.1] → 0.73; Pokémon card [0.1, 0.9, 0.2] → 0.26.</td></tr>
+        <tr><td>ANN</td><td>Exact search = 100M × 128 ≈ 13 billion multiply-adds per query: too slow. <a href="genai-depth-cheatsheet.html#hnsw">HNSW</a> (layered neighbour graph, few ms, ~95% recall@100) or IVF (k-means clusters, search the nearest few). FAISS, ScaNN, Vertex Vector Search, pgvector. Upsert on create, delete on sold.</td></tr>
+        <tr><td>Training (InfoNCE)</td><td>Pairs (query, purchased/clicked listing). In a batch of B, the other B−1 listings are free <strong>in-batch negatives</strong>: loss = −log( exp(s<sub>pos</sub>/τ) / Σ<sub>j</sub> exp(s<sub>j</sub>/τ) ), τ ≈ 0.05. <strong>logQ correction</strong>: subtract log(sampling frequency) so popular items aren't over-penalised. <strong>Hard negatives</strong>: shown-not-clicked, corrected for <a href="#position-bias">position bias</a>.</td></tr>
+        <tr><td>Similar items</td><td>Same index: look up the nearest neighbours of the current listing's v, then a light re-rank (price, condition).</td></tr>
+        <tr><td>CLIP / SigLIP</td><td>CLIP is a two-tower (image, text) trained with this softmax loss; SigLIP swaps it for an independent sigmoid per pair (no batch-wide normalisation).</td></tr>
+        <tr><td>Limitation</td><td>One dot product: no cross features (price vs this query's intent), no seller or freshness signals. Two-tower is for recall; the ranker gives precision.</td></tr>
+      </table>
+      <div class="note">Interview line: "BM25 with a Japanese analyzer, synonyms and a freshness boost is the baseline and catches exact matches; a two-tower model trained with InfoNCE on purchases adds meaning, slang and cross-script matches, with new listings embedded at creation into an HNSW index. I union the top ~500 of each and let LambdaMART order them, with BM25 as one of its features."</div>
+      </details>
+    </section>
+
     <section id="routing-forecasting">
       <details class="card"><summary><h2>Worked example: delivery routing and demand forecasting</h2></summary>
       <p>"Plan routes for multi-order deliveries" and "how would you forecast demand?", both asked to a CV-heavy candidate.</p>
@@ -407,7 +458,7 @@ t = 90s     seller taps "List"  ──► at this point only:
       <table>
         <tr><th>Asked</th><th>Ideal answer</th></tr>
         <tr><td>What does the model predict, for which pair?</td><td>Graded relevance / P(purchase) for a (query, listing) pair; sort by it. For similar items, the pair is (seed listing, candidate).</td></tr>
-        <tr><td>Every listing is new and sells in hours. What represents it?</td><td>Content, not item IDs: an item tower over the title + image (+ category, brand/model extracted, price vs market price). Each listing gets an embedding at creation and ranks from minute one.</td></tr>
+        <tr><td>Every listing is new and sells in hours. What represents it?</td><td>See <a href="#search-retrieval">Search retrieval</a>. Content, not item IDs: an item tower over the title + image (+ category, brand/model extracted, price vs market price). Each listing gets an embedding at creation and ranks from minute one.</td></tr>
         <tr><td>How do you order 1k candidates?</td><td>LightGBM LambdaMART on query–listing match (BM25, embedding cosine, predicted-category and brand/model match), listing (minutes since listed, likes per hour, price vs market, photo count), seller (rating, cancellations, T&amp;S risk) and user (recent categories, price range) features. Later, a multi-task DNN (click, like, purchase).</td></tr>
         <tr><td>Newest-first vs relevance?</td><td>Baseline: a multiplicative <a href="#freshness-boost">freshness boost</a> on BM25. Ranker: use <em>minutes since listed</em> as a ranker feature (not a hard cutoff), tune the boost with an A/B test, and keep an explicit "newest" sort.</td></tr>
         <tr><td>An item sells 2 min after showing. How fast does it leave?</td><td>The sold event goes to the stream → delete from ES and ANN within seconds, <em>plus</em> a query-time <code>is_available</code> filter as a safety net. Don't rely on missing features: LightGBM still <em>scores</em> a row with NaNs (they go down a default branch); it doesn't drop it.</td></tr>
