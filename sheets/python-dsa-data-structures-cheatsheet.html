@@ -558,6 +558,30 @@
         </div>
         </details>
       </section>
+      <section class="full" id="pass-by">
+        <details class="card"><summary><h2>Passing arguments: immutable acts like pass by value, mutable like pass by reference</h2></summary>
+        <p>Python passes a reference to the object (&ldquo;call by sharing&rdquo;). In practice: <strong>immutable</strong> arguments (<code class="py"><span class="nb">int</span></code>, <code class="py"><span class="nb">float</span></code>, <code class="py"><span class="nb">str</span></code>, <code class="py"><span class="nb">tuple</span></code>, <code class="py"><span class="nb">frozenset</span></code>) behave like <strong>pass by value</strong>, because any &ldquo;change&rdquo; builds a new object and the caller keeps the old one. <strong>Mutable</strong> arguments (<code class="py"><span class="nb">list</span></code>, <code class="py"><span class="nb">dict</span></code>, <code class="py"><span class="nb">set</span></code>, <code class="py"><span class="n">deque</span></code>, objects) behave like <strong>pass by reference</strong>: in-place changes reach the caller.</p>
+        <pre><code class="py"><span class="k">def</span> <span class="n">f</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">s</span><span class="p">,</span> <span class="n">a</span><span class="p">)</span><span class="p">:</span>
+    <span class="n">n</span> <span class="o">+=</span> <span class="mi">1</span>          <span class="c1"># int: new object, caller's n unchanged</span>
+    <span class="n">s</span> <span class="o">+=</span> <span class="s2">"!"</span>        <span class="c1"># str: new object, caller's s unchanged</span>
+    <span class="n">a</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>     <span class="c1"># list: same object, caller sees [1]</span>
+    <span class="n">a</span> <span class="o">=</span> <span class="p">[</span><span class="mi">9</span><span class="p">]</span>         <span class="c1"># rebinding: only the local name moves</span>
+
+<span class="n">n</span><span class="p">,</span> <span class="n">s</span><span class="p">,</span> <span class="n">a</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"hi"</span><span class="p">,</span> <span class="p">[</span><span class="p">]</span>
+<span class="n">f</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">s</span><span class="p">,</span> <span class="n">a</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">s</span><span class="p">,</span> <span class="n">a</span><span class="p">)</span>      <span class="c1"># 0 hi [1]</span></code></pre>
+        <div class="split">
+          <ul>
+            <li>Mutating (<code class="py"><span class="n">append</span></code>, <code class="py"><span class="n">pop</span></code>, <code class="py"><span class="n">a</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">x</span></code>, <code class="py"><span class="n">d</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">v</span></code>, <code class="py"><span class="n">a</span> <span class="o">+=</span> <span class="p">[</span><span class="n">x</span><span class="p">]</span></code>) is seen by the caller. Rebinding (<code class="py"><span class="n">a</span> <span class="o">=</span> <span class="o">...</span></code>) is not.</li>
+            <li>DFS/backtracking: a shared <code class="py"><span class="n">path</span></code> list works because every call edits the same object. Undo with <code class="py"><span class="n">path</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span></code> after recursing.</li>
+          </ul>
+          <ul>
+            <li>Saving a result: append a copy, <code class="py"><span class="n">res</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">path</span><span class="p">[:]</span><span class="p">)</span></code>. Appending <code class="py"><span class="n">path</span></code> itself stores one list that ends up empty.</li>
+            <li>A counter or best-so-far (<code class="py"><span class="nb">int</span></code>) can't be updated through a parameter: return it, use <code class="py"><span class="k">nonlocal</span></code>, or keep it on <code class="py"><span class="n">self</span></code>.</li>
+          </ul>
+        </div>
+        </details>
+      </section>
       <section class="full">
         <details class="card"><summary><h2>Syntax traps worth memorizing</h2></summary>
         <div class="split">
