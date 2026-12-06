@@ -101,6 +101,7 @@
       <details class="card"><summary><h2>Trees, random forests and boosting</h2></summary>
       <table>
         <tr><th>Model</th><th>Key points</th></tr>
+        <tr><td>In plain words</td><td><strong>Decision tree:</strong> a flowchart of yes/no questions ("price &lt; ¥3000?" → "account newer than 7 days?"); follow the answers down to an end box, which gives the prediction (e.g. "scam").<br><strong>Gini impurity:</strong> how mixed a box is. 0 = every item is the same class (all scam); highest when evenly mixed (half scam, half fine).<br><strong>Entropy:</strong> another measure of how mixed a box is, with the same idea and a different formula. 0 = pure, 1 = a 50/50 mix of two classes.<br>When building the tree, pick the question that leaves the boxes underneath as un-mixed as possible.</td></tr>
         <tr><td>Decision tree</td><td>Greedy splits that reduce Gini impurity or entropy (classification) or variance (regression). Deep trees overfit.</td></tr>
         <tr><td>Random forest</td><td>Bagging: many deep trees on bootstrap samples with a random subset of features per split. Averaging cuts <strong>variance</strong>. Few hyperparameters, hard to overfit by adding trees.</td></tr>
         <tr><td>Gradient boosting</td><td>Trees added one at a time, each fitting the gradient of the loss (residuals for squared error). Cuts <strong>bias</strong>. Needs learning rate, number of trees and depth tuned, with early stopping.</td></tr>
