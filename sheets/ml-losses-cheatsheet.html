@@ -151,6 +151,17 @@
           <tr><td>8. InfoNCE</td><td><span class="formula">\(L = -\frac{1}{B}\sum_i \log \frac{e^{s_{ii}/\tau}}{\sum_j e^{s_{ij}/\tau}}\)</span>: softmax cross-entropy where row \(i\)'s correct class is column \(i\). NCE = tell the real pair from noise; "Info" because \(I(q;v) \ge \log B - L\): bigger batch, tighter bound (CLIP used 32k).</td><td><code>F.cross_entropy(Q @ V.T / tau, torch.arange(B))</code></td></tr>
           <tr><td>9. Refinements</td><td><strong>Symmetric</strong> (CLIP): also softmax down columns, average. <strong>logQ</strong>: <span class="formula">\(s_{ij}/\tau - \log Q(j)\)</span> so popular items aren't over-penalised as negatives. <strong>Hard negatives</strong>: shown-not-clicked, which give the largest gradients (step 4); correct for position bias.</td><td></td></tr>
           <tr><td>10. SigLIP</td><td>No softmax: each cell is its own yes/no. <span class="formula">\(L = -\sum_{ij} \log \sigma\big(z_{ij}(s_{ij}/\tau + b)\big)\)</span>, \(z_{ij} = +1\) on the diagonal, −1 elsewhere. No batch-wide denominator, so no gathering every vector across devices; works with smaller batches.</td><td></td></tr>
+          <tr id="clip-vs-siglip"><td>10a. CLIP vs SigLIP, worked</td><td>Batch of 3 (image, caption) pairs; cells are similarities, the diagonal is correct:
+            <table>
+              <tr><th></th><th>"red Nike shoe"</th><th>"Pokémon card"</th><th>"iPhone 13"</th></tr>
+              <tr><td>shoe photo</td><td><strong>0.9</strong></td><td>0.1</td><td>0.2</td></tr>
+              <tr><td>card photo</td><td>0.2</td><td><strong>0.8</strong></td><td>0.1</td></tr>
+              <tr><td>phone photo</td><td>0.3</td><td>0.1</td><td><strong>0.7</strong></td></tr>
+            </table>
+            <ul>
+              <li><strong>CLIP (softmax), a multiple-choice question:</strong> "which of these N captions is yours?" The shoe row becomes p("red Nike shoe") = e<sup>0.9</sup> / (e<sup>0.9</sup> + e<sup>0.1</sup> + e<sup>0.2</sup>) ≈ 0.5, and the loss pushes it to 1. Rows compete, so each image's loss depends on every caption in the batch. With only 3 choices the question is too easy, hence batches of ~32k and gathering the full matrix across GPUs.</li>
+              <li><strong>SigLIP (sigmoid), 9 true/false questions:</strong> (shoe, "red Nike shoe") is a match, so push σ(0.9) → 1; (shoe, "Pokémon card") isn't, so push σ(0.1) → 0; and so on for every cell. Cells are independent, with no row normalisation, so it's cheaper and still learns well with small batches.</li>
+            </ul></td><td>Mercari: fine-tuning on (photo, title) or (query, title) pairs on a limited GPU budget can't use 32k batches, so start from a SigLIP encoder.</td></tr>
         </table>
         <div class="note">Chain: logits → softmax → −log p(correct) → classes become listings, too many → sample negatives from the batch → divide by τ → InfoNCE. CLIP = symmetric InfoNCE; SigLIP = per-pair sigmoid. Used in <a href="ml-system-design-cheatsheet.html#search-retrieval">two-tower search retrieval</a>.</div>
         </details>
