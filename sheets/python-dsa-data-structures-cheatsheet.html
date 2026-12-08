@@ -117,7 +117,7 @@
         <div class="note">Use tuples for grid coordinates, graph edges, memo keys.</div>
         </details>
       </section>
-      <section>
+      <section id="dict">
         <details class="card"><summary><h2>Dict: hash map</h2></summary>
         <table>
           <tr><th>Task</th><th>Syntax</th><th>Cost</th></tr>
@@ -252,7 +252,7 @@
         <div class="note">BFS, sliding window max/min, recent k elements.</div>
         </details>
       </section>
-      <section>
+      <section id="heap">
         <details class="card"><summary><h2>Heap: priority queue</h2></summary>
         <table>
           <tr><th>Task</th><th>Syntax</th><th>Cost</th></tr>
@@ -606,6 +606,58 @@
       <section class="full" id="interview-learnings">
         <details class="card"><summary><h2>Learnings from past interviews</h2></summary>
 
+        <h3>Design a class: transit check-in averages, and a priority task queue with waiting time</h3>
+        <p class="note">Problem-solving round: two "implement this class" questions in ~50 min, any editor, screen shared. Judged on approach, not on passing every test.</p>
+        <p><strong>Top 3 fixes</strong></p>
+        <ol>
+          <li><strong>Key each dict by what you look up.</strong> Check-out arrives with a person's id, so key the active trips by <code>id</code>, not by station. One <code>id → (station, t)</code> dict replaces a station → ids list plus a separate checked-in set.</li>
+          <li><strong>A running average needs the count.</strong> Store <code>[total, count]</code> per key and divide on read. Storing only the average loses \(n\).</li>
+          <li><strong>Model time with a clock.</strong> A task's wait is the clock when it starts; then advance the clock by its duration. Adding the current task's own duration is the off-by-one.</li>
+        </ol>
+        <table>
+          <tr><th>Asked</th><th>Ideal answer</th><th>Cost</th></tr>
+          <tr><td>Riders check in at a station and check out at another; return the average trip time between two stations</td><td><code>active: id → (station, t)</code>; <code>stats: (start, end) → [total, trips]</code>; check-out pops the id and updates the route. See <a href="#dict">Dict</a>.</td><td>O(1) each</td></tr>
+          <tr><td>Reject a second check-in, or a check-out without a check-in</td><td><code>id in active</code> answers both; no extra set needed</td><td>O(1)</td></tr>
+          <tr><td>Run the highest-priority task first, FIFO on ties; report the average waiting time of executed tasks</td><td>Heap of <code>(-priority, seq, id, duration)</code>; <code>seq</code> breaks ties by insertion order. See <a href="#heap">Heap</a>.</td><td>O(log n) add/execute, O(1) average</td></tr>
+          <tr><td>All tasks arrive at t = 0: what is each task's wait?</td><td>The sum of durations executed before it: <code>wait = clock</code>, then <code>clock += duration</code></td><td>O(1)</td></tr>
+        </table>
+        <pre><code>import heapq
+
+class Transit:
+    def __init__(self):
+        self.active = {}                    # id -&gt; (station, t)
+        self.stats = {}                     # (start, end) -&gt; [total, trips]
+    def check_in(self, id, station, t):
+        if id in self.active: raise ValueError("already checked in")
+        self.active[id] = (station, t)
+    def check_out(self, id, station, t):
+        if id not in self.active: raise ValueError("not checked in")
+        start, t0 = self.active.pop(id)
+        s = self.stats.setdefault((start, station), [0, 0])
+        s[0] += t - t0; s[1] += 1
+    def get_average_time(self, start, end):
+        total, n = self.stats[(start, end)]
+        return total / n
+
+class Scheduler:
+    def __init__(self):
+        self.heap, self.seq = [], 0
+        self.clock = self.wait_sum = self.done = 0
+    def add_task(self, task_id, priority, duration):
+        heapq.heappush(self.heap, (-priority, self.seq, task_id, duration))
+        self.seq += 1
+    def execute_task(self):
+        if not self.heap: return None
+        _, _, task_id, duration = heapq.heappop(self.heap)
+        self.wait_sum += self.clock         # waited until now
+        self.done += 1
+        self.clock += duration
+        return task_id
+    def get_average_waiting_time(self):
+        return self.wait_sum / self.done if self.done else 0.0
+
+# durations 20 (priority 5) then 10 (priority 1): waits 0 and 20 -&gt; average 10.0</code></pre>
+
         <h3>Implement an LRU cache</h3>
         <p class="note">Coding round after a project deep dive and ML design. Explain, code, test.</p>
         <p><strong>Top 3 fixes</strong></p>
@@ -678,6 +730,19 @@ single_non_duplicate([1, 1, 2, 3, 3, 4, 4])   # 2</code></pre>
       window.addEventListener("afterprint", function () {
         opened.forEach(function (d) { d.open = false; }); opened = [];
       });
+    })();
+  </script>
+  <script>
+    (function () {
+      function revealHash() {
+        var el = location.hash && document.getElementById(location.hash.slice(1));
+        if (!el) return;
+        var d = el.tagName === 'SECTION' ? el.querySelector('details') : el.closest('details');
+        while (d) { d.open = true; d = d.parentElement && d.parentElement.closest('details'); }
+        el.scrollIntoView({ block: 'start' });
+      }
+      window.addEventListener('hashchange', revealHash);
+      revealHash();
     })();
   </script>
 </body>
