@@ -147,3 +147,4 @@ It needs only the Python standard library, listens on `localhost:8000` (`--port`
 1. Create `sheets/<topic>-cheatsheet.html` following the format above. Put images in `assets/images/` (referenced as `../assets/images/...`).
 2. Add it to the right stage in [`index.html`](index.html) as `sheets/<topic>-cheatsheet.html`.
 3. Add a row to the table above, a node to the map, and a preview screenshot (1100×700, first card open) in `assets/previews/`.
+4. Add `<script src="../assets/card-link.js"></script>` before `</body>`, then run `python3 tools/build_search_index.py` so the sheet shows up in search. Run it after editing a sheet too.

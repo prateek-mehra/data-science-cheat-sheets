@@ -60,3 +60,9 @@
 - Every task statement names the exact variables or file the grader reads, and states rounding and edge-case rules so there is one correct answer. Regenerate `_hidden/answers.json` with the reference solution whenever the data changes.
 - Set each test's model `floor` and `target` from the reference models `solution.py` prints: `floor` near a naive or single-feature baseline, `target` near a solid reference model. Offer 40, 60 and 75 minutes in `duration_options` and mark the standard length in `duration_minutes`.
 - Submissions are written to `assessments/submissions/<test-id>/<stamp>/` by the server. Don't edit the generated files by hand. When asked to review one, read `AUTOGRADE.md`, `notebook.ipynb`, `answers.json`, `grade.json` and `meta.json`, judge cleaning, joins, leakage, validation, feature choices and code clarity beyond the auto score, and write the review to `REVIEW.md` in that folder (markdown: a summary table with auto score and time used, then **Strengths**, **Weaknesses** and **Learnings**, with the code fix for each mistake). Its presence unlocks the score on the practice page.
+
+## Cheat sheet search
+
+- The search box on [index.html](index.html) reads [assets/search-index.js](assets/search-index.js), a generated file. After changing anything in `sheets/`, or a sheet's link in the index, run `python3 tools/build_search_index.py` and commit the result. `--check` fails if it is out of date.
+- It covers the cheat sheets only, never quizzes, so a search doesn't give away answers.
+- Every sheet ends with `<script src="../assets/card-link.js"></script>` before `</body>`, which opens and highlights the card a result points to. Add it to new sheets.
