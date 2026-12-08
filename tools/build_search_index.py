@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Build assets/search-index.js, the data behind the search box on index.html.
+
+Run after changing any file in sheets/ or its link in index.html:
+    python3 tools/build_search_index.py
+    python3 tools/build_search_index.py --check   # fails if the index is out of date
+
+One entry per card (<section> with an <h2>). Uses only the standard library.
+"""
+import html
+import json
+import re
+import sys
+from html.parser import HTMLParser
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "assets" / "search-index.js"
+# Elements whose end closes a snippet. Table cells are joined into one snippet per row.
+BLOCKS = {"p", "li", "tr", "pre", "div", "h3", "h4", "summary", "ul", "ol", "table"}
+SKIP = {"script", "style", "svg"}
+GREEK = "alpha beta gamma delta epsilon varepsilon eta theta lambda mu pi rho sigma tau phi omega".split()
+SYMBOLS = dict(zip(GREEK, "αβγδεεηθλμπρστφω"))
+SYMBOLS.update(le="≤", ge="≥", lt="<", gt=">", times="×", cdot="·", sum="Σ", prod="Π", partial="∂",
+               infty="∞", approx="≈", to="→", leftarrow="←", sqrt="√", propto="∝", pm="±", ne="≠", hat="", top="T")
+
+
+def slug(text):
+    # Must match slug() in assets/card-link.js.
+    return "card-" + re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+def plain_math(text):
+    """Make LaTeX readable in a snippet."""
+    def clean(m):
+        t = m.group(1)
+        t = re.sub(r"\\d?frac\{([^{}]*)\}\{([^{}]*)\}", r"(\1)/(\2)", t)
+        t = re.sub(r"\\(?:text|mathrm|operatorname|mathbf)\{([^{}]*)\}", r"\1", t)
+        t = t.replace("{,}", ",")
+        t = re.sub(r"\\([A-Za-z]+)", lambda k: SYMBOLS.get(k.group(1), k.group(1) if k.group(1) in ("log", "ln", "max", "min", "exp") else " "), t)
+        return re.sub(r"[\\{}]", "", t)
+    return re.sub(r"\\[(\[](.*?)\\[)\]]", clean, text, flags=re.S)
+
+
+class Cards(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.cards, self.card, self.buf, self.h2 = [], None, [], None
+        self.depth = self.skip = 0
+
+    def flush(self):
+        text = re.sub(r"\s+", " ", plain_math("".join(self.buf))).strip(" ·")
+        self.buf = []
+        if self.card and len(text) > 1:
+            self.card["x"].append(re.sub(r"(\s·)+\s", " · ", text))
+
+    def handle_starttag(self, tag, attrs):
+        if tag in SKIP:
+            self.skip += 1
+        elif tag == "section":
+            self.flush()
+            self.depth += 1
+            if self.depth == 1:
+                self.card = {"id": dict(attrs).get("id", ""), "t": "", "x": []}
+        elif tag == "h2":
+            self.flush()
+            self.h2 = []
+        elif tag in BLOCKS:
+            self.flush()
+        elif tag == "br":
+            self.buf.append(" ")
+
+    def handle_endtag(self, tag):
+        if tag in SKIP:
+            self.skip = max(0, self.skip - 1)
+        elif tag == "h2" and self.h2 is not None:
+            title = re.sub(r"\s+", " ", plain_math("".join(self.h2))).strip()
+            if self.card and not self.card["t"]:
+                self.card["t"] = title
+                self.card["id"] = self.card["id"] or slug(title)
+            self.h2 = None
+        elif tag in ("td", "th"):
+            self.buf.append(" · ")
+        elif tag == "section":
+            self.flush()
+            self.depth -= 1
+            if self.depth == 0 and self.card:
+                if self.card["t"] and self.card["x"]:
+                    self.cards.append(self.card)
+                self.card = None
+        elif tag in BLOCKS:
+            self.flush()
+
+    def handle_data(self, data):
+        if self.skip:
+            return
+        (self.h2 if self.h2 is not None else self.buf).append(data)
+
+
+def build():
+    index = (ROOT / "index.html").read_text(encoding="utf-8")
+    entries = []
+    for path, label in re.findall(r'<a href="(sheets/[^"#]+\.html)">(.*?)</a>', index):
+        name = re.sub(r"\s*\(.*\)$", "", html.unescape(label))
+        source = (ROOT / path).read_text(encoding="utf-8")
+        parser = Cards()
+        parser.feed(source)
+        cards = parser.cards
+        if sum(len(t) for c in cards for t in c["x"]) < 500:
+            # A page drawn by JavaScript (the YOLO timeline): use its long strings.
+            strings = re.findall(r"'((?:[^'\\\n]|\\.){30,})'", "".join(re.findall(r"<script>(.*?)</script>", source, re.S)))
+            texts = [re.sub(r"<[^>]+>", " ", s).replace("\\'", "'") for s in strings]
+            cards = [{"id": "", "t": name, "x": [t for t in texts if " " in t]}]
+        seen = set()
+        for c in cards:
+            if c["id"] in seen:  # two sections share an id: card-link.js renames the later one
+                c["id"] = slug(c["t"])
+            seen.add(c["id"])
+            entries.append({"s": name, "u": path + ("#" + c["id"] if c["id"] else ""), "t": c["t"], "x": c["x"]})
+    lines = ",\n".join(json.dumps(e, ensure_ascii=False, separators=(",", ":")) for e in entries)
+    return "// Generated by tools/build_search_index.py. Do not edit.\nwindow.SEARCH_INDEX = [\n" + lines + "\n];\n", len(entries)
+
+
+if __name__ == "__main__":
+    text, count = build()
+    if "--check" in sys.argv:
+        if not OUT.exists() or OUT.read_text(encoding="utf-8") != text:
+            sys.exit("Search index is out of date. Run: python3 tools/build_search_index.py")
+        print("Search index is up to date.")
+    else:
+        OUT.write_text(text, encoding="utf-8")
+        print(f"Wrote {OUT.relative_to(ROOT)}: {count} cards, {len(text.encode()) // 1024} KB")

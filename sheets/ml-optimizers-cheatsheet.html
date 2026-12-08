@@ -130,6 +130,7 @@
           <li><strong>Gradient:</strong> direction of steepest increase; descent steps opposite to it.</li>
           <li><strong>Learning rate:</strong> too high → overshoot / divergence; too low → slow convergence or stalling.</li>
           <li><strong>Chain rule → backprop:</strong> <span class="formula">\(\frac{\partial L}{\partial w_1} = \frac{\partial L}{\partial a_n} \prod_{k} \frac{\partial a_{k}}{\partial a_{k-1}} \cdot \frac{\partial a_1}{\partial w_1}\)</span>; computes gradients layer by layer, output to input.</li>
+          <li><strong>Backprop is not gradient descent.</strong> Backprop <em>computes</em> \(\frac{\partial L}{\partial w}\) for every weight; the optimizer (gradient descent, Adam) <em>uses</em> it to update: <span class="formula">\(w \leftarrow w - \eta \frac{\partial L}{\partial w}\)</span>. So what multiplies together and vanishes is the layers' <em>derivatives</em>, not the weight updates.</li>
           <li><strong>Vanishing gradients:</strong> product of many factors \(\lt 1\) → tiny early-layer gradients; common with sigmoid/tanh (saturate; \(\sigma' \le 0.25\)). Fix: ReLU, residual connections, normalization, good init.</li>
           <li><strong>Exploding gradients:</strong> factors \(\gt 1\) → huge updates / NaNs. Fix: gradient clipping, lower \(\eta\), good init.</li>
           <li><strong>Initialization</strong> keeps activation variance stable across layers. Xavier/Glorot <span class="formula">\(\mathrm{Var}(w) = \frac{2}{n_{in} + n_{out}}\)</span> for tanh/sigmoid; He/Kaiming <span class="formula">\(\mathrm{Var}(w) = \frac{2}{n_{in}}\)</span> for ReLU.</li>
@@ -155,10 +156,11 @@
           <tr><td><b>Dropout</b></td><td>Randomly zero activations with prob. \(p\) during training; scale survivors by \(1/(1-p)\); off at inference.</td><td>Prevents co-adaptation; acts like an ensemble of thinned networks.</td></tr>
           <tr><td><b>Early stopping</b></td><td>Stop when validation loss stops improving (patience); keep the best checkpoint.</td><td>Limits effective capacity / training time.</td></tr>
           <tr><td><b>Batch norm</b></td><td><span class="formula">\(\hat x = \frac{x - \mu_B}{\sqrt{\sigma_B^2 + \varepsilon}},\ y = \gamma \hat x + \beta\)</span>; running stats at inference.</td><td>Stabilizes activations, allows higher \(\eta\); batch noise gives a mild regularizing effect.</td></tr>
-          <tr><td>Data / capacity</td><td>Data augmentation; reduce model size.</td><td>More effective data or fewer parameters to memorize with.</td></tr>
+          <tr><td>Data / capacity</td><td>Collect more data; data augmentation; reduce model size.</td><td>More effective data or fewer parameters to memorize with.</td></tr>
         </table>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
+          <li><strong>Training accuracy 99%, validation 80%. What do you do?</strong> Overfitting: the train–validation gap is high variance. First rule out leakage or a split mismatch. Then, in order: more data or augmentation, a simpler model, L2 / dropout, early stopping. Don't lead with batch norm: it's there for stable training, and its regularizing effect is a mild side effect.</li>
           <li><strong>How do small weights prevent overfitting?</strong> Large weights let the network build a very steep, wiggly function that fits noise, so tiny input changes swing the output. A penalty λ‖w‖ keeps the function smooth and lower-capacity, trading a bit of bias for less variance. L2 = a Gaussian prior on weights; L1 = Laplace prior, which gives sparsity.</li>
         </ul>
         </details>
@@ -198,5 +200,6 @@
       revealHash();
     })();
   </script>
+  <script src="../assets/card-link.js"></script>
 </body>
 </html>

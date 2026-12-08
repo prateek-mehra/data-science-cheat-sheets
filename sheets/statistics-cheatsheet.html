@@ -233,7 +233,32 @@
         <tr><td>6. Analyze</td><td>Report the lift with a confidence interval, then check guardrails.</td></tr>
       </table>
       <div class="math-block"><p>Sample size per group for a difference of \(\delta\) in means:</p>\[ n = \dfrac{2\,(z_{1-\alpha/2} + z_{1-\beta})^2\,\sigma^2}{\delta^2} \]<p>For conversion rates, use \(\sigma^2 = p(1-p)\). With \(\alpha = 0.05\) and 80% power this is roughly:</p>\[ n \approx \dfrac{16\,\sigma^2}{\delta^2} \]<p><strong>Example:</strong> baseline \(p = 0.10\), detect \(+1\) point (\(\delta = 0.01\)):</p>\[ n \approx \dfrac{16 \times 0.1 \times 0.9}{0.01^2} = 14{,}400 \text{ per group} \]</div>
-      <div class="note">Halving the MDE needs four times the users.</div>
+      <div class="note">Halving the MDE needs four times the users. To lose fewer sales while testing, see <a href="#bandits">bandits</a>.</div>
+      </details>
+    </section>
+
+    <section id="bandits">
+      <details class="card"><summary><h2>Multi-armed bandits (explore vs. exploit)</h2></summary>
+      <p><strong>The problem.</strong> Several options (arms), unknown payoffs, and every visitor sent to a bad one costs you. <strong>Explore</strong> to learn which is best; <strong>exploit</strong> what looks best so far. The goal is low <strong>regret</strong>: the reward lost compared with always choosing the best arm.</p>
+      <table>
+        <tr><th>Method</th><th>How it picks the next arm</th></tr>
+        <tr><td>\(\varepsilon\)-greedy</td><td>With probability \(\varepsilon\) (say 10%) a random arm, otherwise the best so far. Simple, but keeps wasting traffic on arms already known to be bad unless \(\varepsilon\) decays.</td></tr>
+        <tr><td>UCB</td><td>The highest <em>optimistic</em> estimate: \(\hat\mu_a + \sqrt{2\ln t / n_a}\). Rarely tried arms (small \(n_a\)) get a bigger bonus. Deterministic.</td></tr>
+        <tr><td>Thompson sampling</td><td>Keep a belief per arm, e.g. \(\text{Beta}(1 + \text{sales},\ 1 + \text{no-sales})\). Draw one sample from each and play the highest. Uncertain arms sometimes draw high, so they still get tried. Strong default for clicks and sales.</td></tr>
+        <tr><td>Contextual bandit</td><td>Also uses features of the user, so different people can get different best arms.</td></tr>
+      </table>
+      <h3>Bandit or A/B test?</h3>
+      <table>
+        <tr><th>Use</th><th>When</th></tr>
+        <tr><td>A/B/n test</td><td>You need a clean estimate of <em>how much</em> better, with a confidence interval, guardrails or slow outcomes. Fixed equal split.</td></tr>
+        <tr><td>Bandit</td><td>You mostly want the reward now: many options, quick feedback, short-lived content (headlines, promotions). Traffic shifts to winners as evidence builds.</td></tr>
+      </table>
+      <p><strong>Worked example.</strong> Three pages truly convert at 5%, 6% and 8%; 30,000 visitors. An equal split expects \(10{,}000 \times (0.05 + 0.06 + 0.08) = 1{,}900\) sales. Thompson sampling averages about 2,360 (simulated). Always showing the best would be 2,400.</p>
+      <div class="note">Watch out: delayed sales, rates that change over time (use a sliding window or discounting), and biased estimates for losing arms, because they get little traffic.</div>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>Three versions of a page. Find the best while losing few sales?</strong> "An equal A/B/C split works, but it keeps sending two-thirds of visitors to worse pages. Since you want few lost sales, I'd use a bandit such as Thompson sampling, which moves traffic to the winner as evidence builds. If you need a precise measure of the lift, I'd run a fixed A/B test instead."</li>
+        </ul>
       </details>
     </section>
 
@@ -317,5 +342,6 @@
       revealHash();
     })();
   </script>
+  <script src="../assets/card-link.js"></script>
 </body>
 </html>

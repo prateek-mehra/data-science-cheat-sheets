@@ -73,5 +73,6 @@ const archTab=document.getElementById('architectureTab'),changeTab=document.getE
 function setView(showChanges){archTab.classList.toggle('active',!showChanges);changeTab.classList.toggle('active',showChanges);archTab.setAttribute('aria-selected',String(!showChanges));changeTab.setAttribute('aria-selected',String(showChanges));archView.style.display=showChanges?'none':'grid';changeView.style.display=showChanges?'block':'none'}
 archTab.addEventListener('click',()=>setView(false));changeTab.addEventListener('click',()=>setView(true));
 </script>
+  <script src="../assets/card-link.js"></script>
 </body>
 </html>

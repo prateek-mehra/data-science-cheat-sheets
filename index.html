@@ -23,6 +23,23 @@
     ul.sheets.sub { margin: 0 0 6px 16px; border-left: 2px solid var(--line); padding-left: 10px; }
     ul.sheets.sub a { padding: 8px 2px; font-size: 14px; }
     @media (max-width: 700px) { main { padding: 14px; } }
+    #search { position: relative; margin: 14px 0 0; }
+    #q { width: 100%; height: 44px; padding: 0 44px 0 14px; border: 1px solid var(--muted); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; appearance: none; }
+    #q:focus { outline: 2px solid var(--blue); outline-offset: -1px; border-color: var(--blue); }
+    #q::-webkit-search-cancel-button { display: none; }
+    #q-clear { position: absolute; top: 0; right: 0; width: 44px; height: 44px; border: 0; background: none; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; }
+    #q-clear[hidden], #browse[hidden] { display: none; }
+    #q-status { margin: 10px 2px 0; color: var(--muted); }
+    #q-status:empty { display: none; }
+    #results { list-style: none; margin: 4px 0 0; padding: 0; }
+    .result { padding: 14px 2px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+    .result a { display: block; text-decoration: none; }
+    .result .where { display: block; color: var(--muted); font-size: 12px; }
+    .result .title { display: block; margin: 2px 0 4px; color: var(--blue); font-size: 16px; font-weight: 700; }
+    .result a:hover .title { text-decoration: underline; }
+    .result .snippet { font-size: 14px; line-height: 1.5; }
+    .result mark { background: #fff0a8; color: inherit; border-radius: 2px; }
+    @media print { #search, #q-status { display: none; } }
   </style>
 </head>
 <body>
@@ -31,6 +48,13 @@
       <h1>Cheat Sheet Index</h1>
       <div class="subtitle">A small, printable collection for quick revision.</div>
     </header>
+    <form id="search" role="search">
+      <input id="q" type="search" placeholder="Search all cheat sheets" aria-label="Search all cheat sheets" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+      <button id="q-clear" type="button" aria-label="Clear search" hidden>×</button>
+    </form>
+    <div id="q-status" role="status"></div>
+    <ul id="results"></ul>
+    <div id="browse">
     <details class="stage-grp"><summary><h2 class="stage">Assessment / Coding round</h2></summary>
     <ul class="sheets">
       <li><a href="sheets/python-fundamentals.html">Python Fundamentals</a></li>
@@ -109,6 +133,8 @@
       </details></li>
     </ul>
     </details>
+    </div>
   </main>
+  <script src="assets/search.js"></script>
 </body>
 </html>

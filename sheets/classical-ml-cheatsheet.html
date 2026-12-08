@@ -188,6 +188,7 @@ p = model.predict_proba(X_te)[:, 1]</code></pre>
       <table>
         <tr><th>Method</th><th>Key points</th></tr>
         <tr><td>PCA</td><td>Projects onto directions of largest variance (eigenvectors of the covariance matrix). Linear. Scale features first. Choose k from explained variance (e.g. 95%).</td></tr>
+        <tr><td>PCA builds new axes</td><td>It does <strong>not</strong> pick the best original features. Each component is a weighted mix of all of them, e.g. "size" = 0.7·height + 0.7·weight. Keeping a subset of the originals is <em>feature selection</em> (L1, importance scores).</td></tr>
         <tr><td>t-SNE / UMAP</td><td>Non-linear, for visualisation. Distances between clusters aren't meaningful. UMAP is faster and keeps more global structure.</td></tr>
         <tr><td>When to use</td><td>Too many correlated features, visualising embeddings, speeding up kNN or clustering.</td></tr>
       </table>
@@ -287,7 +288,7 @@ n_clusters = len(set(labels)) - (-1 in labels)</code></pre>
       <details class="card"><summary><h2>Imbalance, thresholds and calibration</h2></summary>
       <table>
         <tr><th>Topic</th><th>Key points</th></tr>
-        <tr><td>Metric first</td><td>Accuracy misleads on imbalanced data. Use PR-AUC, recall at a fixed precision, or F1.</td></tr>
+        <tr><td>Metric first</td><td>Accuracy misleads on imbalanced data: with 1% fraud, always saying "not fraud" is 99% accurate and has 0% recall. Open with that example. Use PR-AUC, recall at a fixed precision, or F1.</td></tr>
         <tr><td>Fixes</td><td>Class weights, undersample the majority, oversample or SMOTE the minority (on the training fold only), focal loss.</td></tr>
         <tr><td>Threshold</td><td>Pick it from the cost of each error, not 0.5. A false accusation costs more than a miss, so tune for precision.</td></tr>
         <tr><td>Calibration</td><td>Check with a reliability curve. Fix with Platt scaling or isotonic regression on held-out data. Matters when probabilities drive decisions.</td></tr>
@@ -426,5 +427,6 @@ ranker.fit(X_train, y_train,                    # y = graded labels 0/1/2/3
       revealHash();
     })();
   </script>
+  <script src="../assets/card-link.js"></script>
 </body>
 </html>
