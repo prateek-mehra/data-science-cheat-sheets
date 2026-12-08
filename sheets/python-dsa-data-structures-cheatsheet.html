@@ -612,13 +612,13 @@
         <ol>
           <li><strong>Key each dict by what you look up.</strong> Check-out arrives with a person's id, so key the active trips by <code>id</code>, not by station. One <code>id → (station, t)</code> dict replaces a station → ids list plus a separate checked-in set.</li>
           <li><strong>A running average needs the count.</strong> Store <code>[total, count]</code> per key and divide on read. Storing only the average loses \(n\).</li>
-          <li><strong>Model time with a clock.</strong> A task's wait is the clock when it starts; then advance the clock by its duration. Adding the current task's own duration is the off-by-one.</li>
+          <li><strong>Model time with a clock, and read the priority direction from the example.</strong> A task's wait is the clock when it starts (the <em>sum</em> of earlier durations), then advance the clock by its duration. Here priority 1 ran before 2, so lower number = higher priority: push <code>priority</code>, not <code>-priority</code>.</li>
         </ol>
         <table>
           <tr><th>Asked</th><th>Ideal answer</th><th>Cost</th></tr>
           <tr><td>Riders check in at a station and check out at another; return the average trip time between two stations</td><td><code>active: id → (station, t)</code>; <code>stats: (start, end) → [total, trips]</code>; check-out pops the id and updates the route. See <a href="#dict">Dict</a>.</td><td>O(1) each</td></tr>
           <tr><td>Reject a second check-in, or a check-out without a check-in</td><td><code>id in active</code> answers both; no extra set needed</td><td>O(1)</td></tr>
-          <tr><td>Run the highest-priority task first, FIFO on ties; report the average waiting time of executed tasks</td><td>Heap of <code>(-priority, seq, id, duration)</code>; <code>seq</code> breaks ties by insertion order. See <a href="#heap">Heap</a>.</td><td>O(log n) add/execute, O(1) average</td></tr>
+          <tr><td>Run the highest-priority task first (lower number = higher), FIFO on ties; report the average waiting time of executed tasks</td><td>Min-heap of <code>(priority, seq, id, duration)</code>; <code>seq</code> breaks ties by insertion order. See <a href="#heap">Heap</a>.</td><td>O(log n) add/execute, O(1) average</td></tr>
           <tr><td>All tasks arrive at t = 0: what is each task's wait?</td><td>The sum of durations executed before it: <code>wait = clock</code>, then <code>clock += duration</code></td><td>O(1)</td></tr>
         </table>
         <pre><code>import heapq
@@ -643,8 +643,8 @@ class Scheduler:
     def __init__(self):
         self.heap, self.seq = [], 0
         self.clock = self.wait_sum = self.done = 0
-    def add_task(self, task_id, priority, duration):
-        heapq.heappush(self.heap, (-priority, self.seq, task_id, duration))
+    def add_task(self, task_id, task_name, priority, duration):
+        heapq.heappush(self.heap, (priority, self.seq, task_id, duration))   # lower = first
         self.seq += 1
     def execute_task(self):
         if not self.heap: return None
@@ -656,7 +656,23 @@ class Scheduler:
     def get_average_waiting_time(self):
         return self.wait_sum / self.done if self.done else 0.0
 
-# durations 20 (priority 5) then 10 (priority 1): waits 0 and 20 -&gt; average 10.0</code></pre>
+s = Scheduler()
+s.add_task(1, "Write report", 2, 20)
+s.add_task(2, "Debug code", 1, 20)
+s.add_task(3, "Attend meeting", 3, 50)
+s.execute_task(); s.get_average_waiting_time()   # 2, 0.0
+s.execute_task(); s.get_average_waiting_time()   # 1, 10.0  (0 + 20) / 2
+s.execute_task(); s.get_average_waiting_time()   # 3, 20.0  (0 + 20 + 40) / 3</code></pre>
+        <p><strong>Bugs that stopped the first draft running</strong> (check these before saying "done"):</p>
+        <ul class="asked">
+          <li><strong>State at class level</strong> (<code>h = []</code> in the class body) is shared by every instance. Initialise it in <code>__init__</code>.</li>
+          <li><strong><code>import heapq</code> inside the class body</strong> isn't visible in methods (class scope doesn't enclose them): <code>NameError</code>. Import at the top of the module.</li>
+          <li><strong>Forgetting <code>self.</code></strong> on an attribute you update (<code>avg = ...</code>) gives <code>UnboundLocalError</code>; using <code>self.id</code> for an argument gives <code>AttributeError</code>.</li>
+          <li><strong>One value shape per dict.</strong> Assigning a number to a key and later calling <code>.append</code> on it fails. Use <code>[total, count]</code> from the start.</li>
+          <li><strong>The guard must test what you stored.</strong> Adding <code>(station, id)</code> tuples to a set, then checking <code>id in the_set</code>, never matches.</li>
+          <li><strong>Return what the spec says.</strong> <code>execute_task</code> must return the task id, so put it in the heap entry.</li>
+          <li><strong>Running average:</strong> <code>(avg * n + x) / (n + 1)</code>, not <code>(avg + x) / (n + 1)</code>; simpler still, keep the sum and the count.</li>
+        </ul>
 
         <h3>Implement an LRU cache</h3>
         <p class="note">Coding round after a project deep dive and ML design. Explain, code, test.</p>
