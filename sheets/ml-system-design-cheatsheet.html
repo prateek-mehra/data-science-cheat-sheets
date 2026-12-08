@@ -179,7 +179,7 @@
       </details>
     </section>
 
-    <section>
+    <section id="serving">
       <details class="card"><summary><h2>Serving patterns</h2></summary>
       <table>
         <tr><th>Pattern</th><th>When and trade-offs</th></tr>
@@ -458,6 +458,30 @@ t = 90s     seller taps "List"  ──► at this point only:
 
     <section class="full" id="interview-learnings">
       <details class="card"><summary><h2>Learnings from past interviews</h2></summary>
+      <h3>Keep listing-flagging latency low</h3>
+      <p class="note">A ~15-min ML question inside a problem-solving round, after a project deep dive. The first idea (precompute embeddings) was accepted in part; the follow-up got only "break it down and A/B test".</p>
+      <ol>
+        <li><strong>Start with the budget, then split it by stage.</strong> "The seller waits for the sync check, so I'll give it ~300 ms p99: rules ~5 ms, feature fetch ~20 ms, small model ~30 ms, with headroom left for p99." Anything slower moves off the critical path.</li>
+        <li><strong>Name concrete levers, not a process.</strong> Cascade, async publish-then-review, precompute and cache, a cheaper model, a timeout with a fallback. "Profile and A/B test" is how you'd check them, not an answer on its own.</li>
+        <li><strong>Tie the sync/async split to risk.</strong> Most listings can go live and be scored in the background with a takedown path. Hold only the risky ones (restricted categories, new sellers with risk signals) for the full check. See <a href="#trust-safety">Trust &amp; safety</a>.</li>
+      </ol>
+      <table>
+        <tr><th>Asked</th><th>Ideal answer</th></tr>
+        <tr><td>Listings are checked before going live and sellers won't wait. How do you keep latency low?</td><td>Budget first, then a <strong>cascade</strong>: rules and blocklists (ms) → a small model, e.g. GBDT over cached features (tens of ms) → a heavy model or VLM only for the uncertain band → human review. See <a href="#serving">Serving patterns</a>.</td></tr>
+        <tr><td>Precomputing embeddings helps. It's still too slow: now what?</td><td>(1) <strong>Async</strong> for low-risk listings: publish now, deep-scan in the background, take down if it fails. (2) <strong>Cache</strong> seller risk features; embed the photo on upload while the seller types. (3) <strong>Cheaper model</strong>: distil or quantise (INT8), batch on GPU. (4) <strong>Timeout + fallback</strong>: if the model misses its budget, use a rules-only verdict or hold for review.</td></tr>
+        <tr><td>Which listings must stay synchronous?</td><td>High-severity categories (drugs, weapons, medicine), new or flagged sellers, and listings a rule already hit. The rest go async: a few minutes of exposure costs less than slowing every seller.</td></tr>
+        <tr><td>How do you find where the time goes?</td><td>Trace each stage and track p95/p99 per stage, not the end-to-end average. Cut the biggest stage first; watch precision and recall per category so a speed-up doesn't hide a quality drop.</td></tr>
+      </table>
+      <pre><code>listing submitted
+  → rules / blocklists (~5 ms) ── hit → block or review queue
+  → features: cached seller risk + image embedding made on upload (~20 ms)
+  → small model (~30 ms) → risk score
+       low risk          → publish now; heavy model / VLM async → takedown if bad
+       high risk or
+       restricted        → hold → heavy model → review queue
+  model timeout          → rules-only verdict, or hold for review</code></pre>
+      <p class="note">A question worth asking the interviewer: "If moderators only label what was flagged, how do you measure what you miss?" The answer is a random audit sample with <a href="statistics-cheatsheet.html#ipw">IPW</a>; see <a href="#trust-safety">Trust &amp; safety</a>.</p>
+
       <h3>Mock · Marketplace search ranking and similar items</h3>
       <p class="note">45-min ML mock. Reached every phase, including a deep dive on keyword stuffing, freshness and Japanese queries. The ranker came only after a hint.</p>
       <ol>
