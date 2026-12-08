@@ -528,7 +528,7 @@
         </div>
         </details>
       </section>
-      <section class="full">
+      <section class="full" id="reset-state">
         <details class="card"><summary><h2>Multi-test-case submissions: reset state first</h2></summary>
         <p>When a solution keeps state on the class object (<code class="py"><span class="n">self</span><span class="o">.</span><span class="n">seen</span></code>, <code class="py"><span class="n">self</span><span class="o">.</span><span class="n">change</span></code>), reset all of it <strong>at the very start of the solving method</strong>. The judge can call the method many times on the same object, so anything left over from the previous test leaks into the next one and gives wrong answers.</p>
         <pre><code class="py"><span class="k">class</span> <span class="n">Solution</span><span class="p">:</span>
@@ -616,56 +616,95 @@
         </ol>
         <table>
           <tr><th>Asked</th><th>Ideal answer</th><th>Cost</th></tr>
-          <tr><td>Riders check in at a station and check out at another; return the average trip time between two stations</td><td><code>active: id → (station, t)</code>; <code>stats: (start, end) → [total, trips]</code>; check-out pops the id and updates the route. See <a href="#dict">Dict</a>.</td><td>O(1) each</td></tr>
+          <tr><td>Riders check in at a station and check out at another; return the average trip time between two stations</td><td><code>active: id → (station, t)</code>; <code>route_stats: (start, end) → [total, trips]</code>; check-out pops the id and updates the route. See <a href="#dict">Dict</a>.</td><td>O(1) each</td></tr>
           <tr><td>Reject a second check-in, or a check-out without a check-in</td><td><code>id in active</code> answers both; no extra set needed</td><td>O(1)</td></tr>
-          <tr><td>Run the highest-priority task first (lower number = higher), FIFO on ties; report the average waiting time of executed tasks</td><td>Min-heap of <code>(priority, seq, id, duration)</code>; <code>seq</code> breaks ties by insertion order. See <a href="#heap">Heap</a>.</td><td>O(log n) add/execute, O(1) average</td></tr>
+          <tr><td>Run the highest-priority task first (lower number = higher), FIFO on ties; report the average waiting time of executed tasks</td><td>Min-heap of <code>(priority, seq, taskId)</code>, durations in <code>tasks</code>; <code>seq</code> breaks ties by insertion order. See <a href="#heap">Heap</a>.</td><td>O(log n) add/execute, O(1) average</td></tr>
           <tr><td>All tasks arrive at t = 0: what is each task's wait?</td><td>The sum of durations executed before it: <code>wait = clock</code>, then <code>clock += duration</code></td><td>O(1)</td></tr>
         </table>
         <pre><code>import heapq
 
-class Transit:
+class TrainSystem:
     def __init__(self):
-        self.active = {}                    # id -&gt; (station, t)
-        self.stats = {}                     # (start, end) -&gt; [total, trips]
-    def check_in(self, id, station, t):
-        if id in self.active: raise ValueError("already checked in")
-        self.active[id] = (station, t)
-    def check_out(self, id, station, t):
-        if id not in self.active: raise ValueError("not checked in")
+        self.active = {}        # id -&gt; (start_station, check_in_time); one open trip per rider
+        self.route_stats = {}   # (start_station, end_station) -&gt; [total_time, trips]
+
+    def checkIn(self, id, stationName, t):
+        if id in self.active:
+            raise ValueError("already checked in")
+        self.active[id] = (stationName, t)
+
+    def checkOut(self, id, stationName, t):
+        if id not in self.active:
+            raise ValueError("not checked in")
         start, t0 = self.active.pop(id)
-        s = self.stats.setdefault((start, station), [0, 0])
-        s[0] += t - t0; s[1] += 1
-    def get_average_time(self, start, end):
-        total, n = self.stats[(start, end)]
-        return total / n
+        stats = self.route_stats.setdefault((start, stationName), [0, 0])
+        stats[0] += t - t0
+        stats[1] += 1
 
-class Scheduler:
+    def getAverageTime(self, startStation, endStation):
+        total, trips = self.route_stats[(startStation, endStation)]
+        return total / trips
+
+
+class TaskScheduler:
     def __init__(self):
-        self.heap, self.seq = [], 0
-        self.clock = self.wait_sum = self.done = 0
-    def add_task(self, task_id, task_name, priority, duration):
-        heapq.heappush(self.heap, (priority, self.seq, task_id, duration))   # lower = first
-        self.seq += 1
-    def execute_task(self):
-        if not self.heap: return None
-        _, _, task_id, duration = heapq.heappop(self.heap)
-        self.wait_sum += self.clock         # waited until now
-        self.done += 1
-        self.clock += duration
-        return task_id
-    def get_average_waiting_time(self):
-        return self.wait_sum / self.done if self.done else 0.0
+        self.heap = []          # (priority, seq, taskId); lower priority number runs first
+        self.tasks = {}         # taskId -&gt; (taskName, priority, estimatedTime)
+        self.seq = 0            # insertion counter: FIFO among equal priorities
+        self.clock = 0          # when the next task will start (all tasks arrive at t = 0)
+        self.total_wait = 0     # sum of waits of executed tasks
+        self.executed = 0       # count of executed tasks
 
-s = Scheduler()
-s.add_task(1, "Write report", 2, 20)
-s.add_task(2, "Debug code", 1, 20)
-s.add_task(3, "Attend meeting", 3, 50)
-s.execute_task(); s.get_average_waiting_time()   # 2, 0.0
-s.execute_task(); s.get_average_waiting_time()   # 1, 10.0  (0 + 20) / 2
-s.execute_task(); s.get_average_waiting_time()   # 3, 20.0  (0 + 20 + 40) / 3</code></pre>
+    def addTask(self, taskId, taskName, priority, estimatedTime):
+        self.tasks[taskId] = (taskName, priority, estimatedTime)
+        heapq.heappush(self.heap, (priority, self.seq, taskId))
+        self.seq += 1
+
+    def executeTask(self):
+        if not self.heap:
+            return None
+        _, _, taskId = heapq.heappop(self.heap)
+        self.total_wait += self.clock           # it waited until now
+        self.executed += 1
+        self.clock += self.tasks[taskId][2]     # it runs for its estimated time
+        return taskId
+
+    def getAverageWaitingTime(self):
+        return self.total_wait / self.executed if self.executed else 0.0
+
+
+# The problem's example
+s = TaskScheduler()
+s.addTask(1, "Write report", 2, 20)
+s.addTask(2, "Debug code", 1, 20)
+s.addTask(3, "Attend meeting", 3, 50)
+s.executeTask(); s.getAverageWaitingTime()   # 2, 0.0
+s.executeTask(); s.getAverageWaitingTime()   # 1, 10.0  (0 + 20) / 2
+s.executeTask(); s.getAverageWaitingTime()   # 3, 20.0  (0 + 20 + 40) / 3</code></pre>
         <p><strong>Bugs that stopped the first draft running</strong> (check these before saying "done"):</p>
         <ul class="asked">
-          <li><strong>State at class level</strong> (<code>h = []</code> in the class body) is shared by every instance. Initialise it in <code>__init__</code>.</li>
+          <li><strong>State at class level is shared by every instance.</strong> The first draft put <code>checkedInSet = set()</code> (and <code>h = []</code>, <code>tasks = {}</code>) in the class body. Anything assigned there is created <em>once</em>, when Python reads the class, and belongs to the class. <code>self.checkedInSet</code> isn't found on the instance, so Python falls back to that one shared set, and <code>.add()</code> changes it for every instance.
+<pre><code># --- as written in the interview: state in the class body ---
+class TrainSystem:
+    checkedInSet = set()              # created ONCE, owned by the class
+
+    def checkIn(self, id, stationName, t):
+        if id in self.checkedInSet:
+            return "More than one checkin not allowed."
+        self.checkedInSet.add(id)     # mutates the one shared set
+
+network_a = TrainSystem()
+network_b = TrainSystem()             # a separate system... or the next test case
+network_a.checkIn(45, "Leyton", 3)
+print(network_b.checkIn(45, "Paradise", 8))   # More than one checkin not allowed.
+print(network_a.checkedInSet is network_b.checkedInSet)  # True</code></pre>
+            Why it matters:
+            <ul>
+              <li><strong>Separate systems mix data:</strong> two networks (or two schedulers) see each other's riders, trips and averages.</li>
+              <li><strong>Test cases leak:</strong> judges create a fresh object per test case, so test 2 starts with test 1's riders. Each test passes alone and fails as a suite. See <a href="#reset-state">reset state first</a>.</li>
+              <li><strong>Half-shared state:</strong> mutating (<code>self.h.append</code>, <code>self.tasks[k] = v</code>) changes the shared object, but assigning (<code>self.time += 1</code>) creates a per-instance copy that hides the class one. The draft ended up with a shared heap and per-instance counters.</li>
+            </ul>
+            Fix: create every mutable thing in <code>__init__</code>, so each instance starts clean (the full <code>__init__</code> for both classes is in the code above). Class-level attributes are fine only for constants shared on purpose (<code>MAX_RIDERS = 100</code>). Same trap as <code>def f(x, cache=[])</code>.</li>
           <li><strong><code>import heapq</code> inside the class body</strong> isn't visible in methods (class scope doesn't enclose them): <code>NameError</code>. Import at the top of the module.</li>
           <li><strong>Forgetting <code>self.</code></strong> on an attribute you update (<code>avg = ...</code>) gives <code>UnboundLocalError</code>; using <code>self.id</code> for an argument gives <code>AttributeError</code>.</li>
           <li><strong>One value shape per dict.</strong> Assigning a number to a key and later calling <code>.append</code> on it fails. Use <code>[total, count]</code> from the start.</li>
