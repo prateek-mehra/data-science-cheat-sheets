@@ -121,6 +121,12 @@
           <tr><td>Loss · PyTorch</td><td>Categorical CE · <code>nn.CrossEntropyLoss</code> (takes logits)</td><td>Binary CE per output · <code>nn.BCEWithLogitsLoss</code> (takes logits)</td></tr>
           <tr><td>"None of these" possible?</td><td>Add a background / other class</td><td>Natural: every output can be low</td></tr>
         </table>
+        <p><strong>Which one? Ask: "can more than one answer be true?"</strong> Yes or no → one sigmoid. Exactly one of K → softmax. Several, or none → one sigmoid per label.</p>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>For "cat, dog or bird", why not three separate sigmoids?</strong> You can (one-vs-rest; YOLOv8 does this for its classes), but sigmoids don't know about each other. Logits 2.0, 1.0, 0.1 give 88% cat, 73% dog <em>and</em> 52% bird: 213% in total, which can't all be true. Softmax gives 66 / 24 / 10. It builds in "exactly one", so the numbers are real shares you can threshold, and raising cat lowers the others during training, so the model learns to tell them apart directly. <strong>Sigmoids win when "none of these" is possible:</strong> on a photo of a car all three can be low, while softmax must still split 100% among cat, dog and bird.</li>
+          <li><strong>One line:</strong> "Softmax if exactly one class is true, because the classes should compete. Sigmoids if several, or none, can be true."</li>
+        </ul>
         <div class="note"><strong>Softmax and sigmoid are functions, not losses.</strong> They turn scores into probabilities; cross-entropy then scores those probabilities. "Softmax loss" is shorthand for softmax + cross-entropy. Logistic regression = weighted sum → sigmoid → log loss (binary cross-entropy).</div>
         <div class="note">Two classes: one sigmoid = a 2-class softmax (softmax over [z, 0] = σ(z)), so either works. Never softmax a multi-label problem: two true labels can't both reach 0.9 when outputs must sum to 1. Pass raw logits to the loss; don't apply softmax/sigmoid first.</div>
         </details>
