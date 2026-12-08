@@ -598,6 +598,9 @@
             <li><code class="py"><span class="nb">dict</span><span class="o">.</span><span class="n">values</span><span class="p">()</span></code> and <code class="py"><span class="nb">dict</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span></code> are views, wrap with <code class="py"><span class="nb">list</span><span class="p">()</span></code> if needed.</li>
             <li><code class="py"><span class="n">heapq</span></code> compares tuple elements left to right.</li>
             <li><code class="py"><span class="n">copy</span> <span class="o">=</span> <span class="n">a</span><span class="p">[:]</span></code> shallow-copies a list.</li>
+            <li><code>raise ValueError(...)</code> stops; <code>return ValueError(...)</code> just returns an object.</li>
+            <li>Dicts have no <code>.remove</code>: use <code>del d[k]</code> or <code>d.pop(k)</code>.</li>
+            <li>Totals use <code>total += x</code>; <code>total = x</code> silently keeps only the last value.</li>
           </ul>
         </div>
         </details>
@@ -613,6 +616,12 @@
           <li><strong>Key each dict by what you look up.</strong> Check-out arrives with a person's id, so key the active trips by <code>id</code>, not by station. One <code>id → (station, t)</code> dict replaces a station → ids list plus a separate checked-in set.</li>
           <li><strong>A running average needs the count.</strong> Store <code>[total, count]</code> per key and divide on read. Storing only the average loses \(n\).</li>
           <li><strong>Model time with a clock, and read the priority direction from the example.</strong> A task's wait is the clock when it starts (the <em>sum</em> of earlier durations), then advance the clock by its duration. Here priority 1 ran before 2, so lower number = higher priority: push <code>priority</code>, not <code>-priority</code>.</li>
+        </ol>
+        <p><strong>Before you say "done": run the given example to its last call.</strong> Both first drafts failed on the example's first line, and a later rewrite printed the right average for calls 1 and 2 and the wrong one only on call 3. Do this every time:</p>
+        <ol>
+          <li>Paste the prompt's example under the class and run it. If you can't run code, dry-run it out loud, one call per line, writing down every attribute after each call.</li>
+          <li>Check <em>every</em> call against the expected output, not the first one or two. A bug that drops earlier values stays hidden while those values are 0.</li>
+          <li>For each <code>self.x</code> a method reads (including <code>self.x += ...</code>), confirm <code>__init__</code> sets it, especially after renaming something.</li>
         </ol>
         <table>
           <tr><th>Asked</th><th>Ideal answer</th><th>Cost</th></tr>
@@ -681,7 +690,7 @@ s.addTask(3, "Attend meeting", 3, 50)
 s.executeTask(); s.getAverageWaitingTime()   # 2, 0.0
 s.executeTask(); s.getAverageWaitingTime()   # 1, 10.0  (0 + 20) / 2
 s.executeTask(); s.getAverageWaitingTime()   # 3, 20.0  (0 + 20 + 40) / 3</code></pre>
-        <p><strong>Bugs that stopped the first draft running</strong> (check these before saying "done"):</p>
+        <p><strong>Bugs from the first draft and a later rewrite</strong> (each one would have shown up by running the example):</p>
         <ul class="asked">
           <li><strong>State at class level is shared by every instance.</strong> The first draft put <code>checkedInSet = set()</code> (and <code>h = []</code>, <code>tasks = {}</code>) in the class body. Anything assigned there is created <em>once</em>, when Python reads the class, and belongs to the class. <code>self.checkedInSet</code> isn't found on the instance, so Python falls back to that one shared set, and <code>.add()</code> changes it for every instance.
 <pre><code># --- as written in the interview: state in the class body ---
@@ -711,6 +720,10 @@ print(network_a.checkedInSet is network_b.checkedInSet)  # True</code></pre>
           <li><strong>The guard must test what you stored.</strong> Adding <code>(station, id)</code> tuples to a set, then checking <code>id in the_set</code>, never matches.</li>
           <li><strong>Return what the spec says.</strong> <code>execute_task</code> must return the task id, so put it in the heap entry.</li>
           <li><strong>Running average:</strong> <code>(avg * n + x) / (n + 1)</code>, not <code>(avg + x) / (n + 1)</code>; simpler still, keep the sum and the count.</li>
+          <li><strong>Accumulate with <code>+=</code>, not <code>=</code>.</strong> <code>self.total_wait = self.clock</code> keeps only the latest task's wait. On the example the waits are 0, 20, 40, so it prints averages 0, 10, 13.3 instead of 0, 10, 20: right for two calls only because the first wait was 0.</li>
+          <li><strong>Rename everywhere, including <code>__init__</code>.</strong> After a rename, <code>self.total_wait += self.clock</code> read an attribute <code>__init__</code> no longer set: <code>AttributeError</code> on the first <code>executeTask</code>. <code>+=</code> reads before it writes, so the attribute must already exist.</li>
+          <li><strong><code>raise</code> an error, don't <code>return</code> it.</strong> <code>return ValueError("not checked in")</code> hands back an exception object as if it were a normal result, and the caller carries on.</li>
+          <li><strong>Dicts have no <code>.remove</code>.</strong> Use <code>del d[k]</code>, or <code>d.pop(k)</code>, which also returns the value: <code>start, t0 = self.active.pop(id)</code> reads and deletes in one step.</li>
         </ul>
 
         <h3>Implement an LRU cache</h3>
