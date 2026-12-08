@@ -46,13 +46,14 @@
     <section>
       <details class="card" open><summary><h2>How the phone screen uses the LPs</h2></summary>
       <ul>
-        <li>Expect <strong>2–3 LP questions</strong> in a 45–60 minute screen, often next to an ML depth or coding section. Each answer gets about 5 minutes including follow-ups.</li>
+        <li>This 60-minute screen covers <strong>Science Depth, Science Breadth and one principle: Deliver Results</strong> (from the recruiter). Coding and the other principles come in the later loop.</li>
+        <li><strong>Deliver Results:</strong> lead with S1 (proxy attendance, 22% to 2%). If the Depth section already used S1, switch to S13 (eight pipelines, 75% less audit effort). Allow about 5 minutes including follow-ups.</li>
         <li>Answer in <strong>STAR</strong>: Situation and Task in about 20 seconds, Action for most of the answer, Result with a number, then one line on what you learned.</li>
         <li>Say <strong>"I"</strong>, not "we". The interviewer is scoring what you decided and did. Name the team only to set the scene.</li>
         <li>Lead with a metric in the Result: precision, recall, latency, cost, or time saved. Every story below has one.</li>
         <li>Expect follow-ups: <em>Why that approach? What did you trade off? What would you do differently? How did you know it worked? Who disagreed?</em></li>
         <li>One story can cover several LPs, but don't use the same story twice in one interview. Have a backup ready for each LP.</li>
-        <li>For this screen (Print On Demand Science), lead with the quality-inspection and order-check stories: S13, S5, S6 and S8. The next card has the details.</li>
+        <li>For other principles on this team (Print On Demand Science), lead with the quality-inspection and order-check stories: S13, S5, S6 and S8. The next card has the details.</li>
       </ul>
       </details>
     </section>
@@ -64,7 +65,7 @@
         <tr><th>What the team does</th><th>My closest story, and how to frame it</th></tr>
         <tr><td>Print quality inspection</td><td>S13 and S5: automated visual audits on 100k+ images a day with 75% less manual effort, and filters tuned for precision. Present it as defect detection on a production line, where a missed defect and a false reject cost different amounts.</td></tr>
         <tr><td>Fulfillment accuracy</td><td>S6: checking about 90k orders a day against their tickets with 100% precision and recall. Present it as making sure the right item goes into the right order.</td></tr>
-        <tr><td>Manufacturing throughput and cost</td><td>S1 and S2: INT8 CPU inference at 75 ms a frame, $0.00023 per frame for the VLM check, and AWS S3 writes cut from $12 to under $1 a day. Present it as building science systems that hold up under cost and latency limits.</td></tr>
+        <tr><td>Manufacturing throughput and cost</td><td>S1 and S2: INT8 inference on an integrated GPU at 75 ms a frame, $0.00023 per frame for the VLM check, and AWS S3 writes cut from $12 to under $1 a day. Present it as building science systems that hold up under cost and latency limits.</td></tr>
         <tr><td>Semi-supervised learning on large multimodal data</td><td>S8: VLM-assisted, semi-supervised auto-annotation with human review, which cut development time from weeks to days. S4: multi-label text classification.</td></tr>
         <tr><td>Generative and discriminative models, NLP</td><td>S2 (VLM), S9 (RAG with Gemini), S4 (benchmarking 15 LLMs and classifiers), S11 (Whisper).</td></tr>
         <tr><td>Reader behavior, risk detection</td><td>S4 is the closest: classifying customer feedback and routing it to the right team. Don't claim engagement or recommender-system experience.</td></tr>
@@ -75,7 +76,7 @@
         <li><strong>Insist on the Highest Standards:</strong> a misprinted book reaches a reader. Use S5's precision-first threshold and S3's test coverage.</li>
         <li><strong>Dive Deep:</strong> manufacturing defects hide in the long tail. Use S1's broken RTSP streams.</li>
         <li><strong>Are Right, A Lot:</strong> use S10. Checking label agreement before modelling matters for print defects too, since "acceptable quality" can be subjective, just like "burnt".</li>
-        <li><strong>Frugality and Invent and Simplify:</strong> use S6 (markers, not a model) and S1 (CPU edge inference).</li>
+        <li><strong>Frugality and Invent and Simplify:</strong> use S6 (markers, not a model) and S1 (edge inference on an integrated GPU).</li>
       </ul>
       <div class="gap">Be ready for gaps from your JD notes. You have no PhD or publications, no recommender or operations-research optimization work, and no print or book-domain experience. Answer plainly: "I haven't done X. The closest thing I've done is Y, and here's how I'd approach X." Don't stretch the restaurant work into claims about print.</div>
       </details>
@@ -94,7 +95,7 @@
         <tr><td>Insist on the Highest Standards</td><td>S3 Shared CI platform</td><td>S5 Pizza blank filter</td></tr>
         <tr><td>Think Big</td><td>S3 Shared CI platform</td><td>S2 Camera inspection VLM</td></tr>
         <tr><td>Bias for Action</td><td>S2 Camera inspection VLM</td><td>S11 Whisper on GPU</td></tr>
-        <tr><td>Frugality</td><td>S1 Edge model on CPU, AWS S3 cost cut</td><td>S2 VLM at $0.00023/frame</td></tr>
+        <tr><td>Frugality</td><td>S1 Edge model on an integrated GPU, AWS S3 cost cut</td><td>S2 VLM at $0.00023/frame</td></tr>
         <tr><td>Earn Trust</td><td>S5 Pizza blank filter</td><td>S9 Secret redaction guards</td></tr>
         <tr><td>Dive Deep</td><td>S1 Broken RTSP streams</td><td>S4 Feedback classification</td></tr>
         <tr><td>Have Backbone; Disagree and Commit</td><td><em>Needs a story (see gaps)</em></td><td>S10 Dropped POC</td></tr>
@@ -113,7 +114,7 @@
       <table class="star">
         <tr><td>S</td><td>Across 550+ outlets, 22% of staff attendance was proxy (someone checking in for a colleague). Payroll paid for hours nobody worked, and outlet managers couldn't trust the data.</td></tr>
         <tr><td>T</td><td>I owned building an attendance system that ran on the existing CCTV cameras, with no new hardware at the outlets.</td></tr>
-        <tr><td>A</td><td>I read RTSP streams with OpenCV, matched faces with dlib (99.8% authorization precision), added eye-aspect-ratio blink liveness, and trained a YOLOv8n spoof detector for photos shown on phones. I quantised it to INT8 with OpenVINO at 320x320 so it ran at 75 ms a frame on an Intel UHD 630 CPU. I tuned it for 100% precision (69.8% recall), because a false accusation hurts an employee more than a missed proxy. I added an outlet-level embedding-distance check (100% precision, 70% recall). When 1% of streams broke, I traced it to capture timing and moved to async FIFO capture, which cut breaks to 0.1% with 2–3 s median completion. Saving a 1 fps AVI instead of frames cut S3 writes from about $12/day to under $1/day.</td></tr>
+        <tr><td>A</td><td>I read RTSP streams with OpenCV, matched faces with dlib (99.8% authorization precision), added eye-aspect-ratio blink liveness, and trained a YOLOv8n spoof detector for photos shown on phones. I quantised it to INT8 with OpenVINO at 320x320 so it ran at 75 ms a frame on an Intel UHD 630 integrated GPU. I tuned it for 100% precision (69.8% recall), because a false accusation hurts an employee more than a missed proxy. I added an outlet-level embedding-distance check (100% precision, 70% recall). When 1% of streams broke, I traced it to capture timing and moved to async FIFO capture, which cut breaks to 0.1% with 2–3 s median completion. Saving a 1 fps AVI instead of frames cut S3 writes from about $12/day to under $1/day.</td></tr>
         <tr><td>R</td><td>Proxy attendance fell from 22% to 2%, saving about USD 20k, at 11,200 check-ins a day.</td></tr>
         <tr><td>L</td><td>Choose the operating point from the cost of each kind of error to the people affected, not from F1.</td></tr>
       </table>
@@ -254,7 +255,7 @@
         <tr><td>Insist on the Highest Standards</td><td>"A time you refused to ship something that wasn't good enough." Use S3 (100% test coverage on a shared pipeline) or S5's precision threshold.</td></tr>
         <tr><td>Think Big</td><td>"A time you went beyond the immediate problem." Use S3: one platform for 15 repos instead of fixing one build.</td></tr>
         <tr><td>Bias for Action</td><td>"A calculated risk with incomplete information." Use S2: shipped a VLM check before training a detector.</td></tr>
-        <tr><td>Frugality</td><td>"Doing more with less." Use S1 (INT8 on a CPU at the outlet, S3 cost from $12 to under $1 a day) or S2 ($0.00023 a frame).</td></tr>
+        <tr><td>Frugality</td><td>"Doing more with less." Use S1 (INT8 on the outlet PC's integrated GPU, S3 cost from $12 to under $1 a day) or S2 ($0.00023 a frame).</td></tr>
         <tr><td>Earn Trust</td><td>"How you got skeptical stakeholders to rely on your work." Use S5 and the attendance business KPI dashboard.</td></tr>
         <tr><td>Dive Deep</td><td>"A time the metrics looked fine but something was wrong." Use S1: tracing broken streams from 1% to 0.1% with async FIFO capture.</td></tr>
         <tr><td>Have Backbone; Disagree and Commit</td><td>"A time you disagreed with your manager." See the gap below. Don't make up a conflict.</td></tr>
