@@ -76,7 +76,7 @@
         </details>
       </section>
       <section>
-        <details class="card"><summary><h2>Binary cross-entropy (BCE)</h2></summary>
+        <details class="card"><summary><h2>Binary cross-entropy (BCE) = log loss</h2></summary>
         <div class="note"><span class="formula">\(L = -\frac{1}{N} \sum \left[ y \log p + (1-y) \log(1-p) \right]\)</span></div>
         <ul>
           <li><strong>Use:</strong> binary classification or multi-label classification (one independent yes/no target per class).</li>
@@ -121,6 +121,7 @@
           <tr><td>Loss · PyTorch</td><td>Categorical CE · <code>nn.CrossEntropyLoss</code> (takes logits)</td><td>Binary CE per output · <code>nn.BCEWithLogitsLoss</code> (takes logits)</td></tr>
           <tr><td>"None of these" possible?</td><td>Add a background / other class</td><td>Natural: every output can be low</td></tr>
         </table>
+        <div class="note"><strong>Softmax and sigmoid are functions, not losses.</strong> They turn scores into probabilities; cross-entropy then scores those probabilities. "Softmax loss" is shorthand for softmax + cross-entropy. Logistic regression = weighted sum → sigmoid → log loss (binary cross-entropy).</div>
         <div class="note">Two classes: one sigmoid = a 2-class softmax (softmax over [z, 0] = σ(z)), so either works. Never softmax a multi-label problem: two true labels can't both reach 0.9 when outputs must sum to 1. Pass raw logits to the loss; don't apply softmax/sigmoid first.</div>
         </details>
       </section>
