@@ -84,6 +84,14 @@
           <li><strong>Common pitfall:</strong> do not apply sigmoid twice if the loss already expects logits.</li>
           <li>For imbalance, consider positive-class weights, sampling, or focal loss; tune calibration separately.</li>
         </ul>
+        <h3 id="bce-gradient">Why the gradient is just \(p - y\)</h3>
+        <p>By the chain rule, \(\frac{\partial L}{\partial z} = \frac{\partial L}{\partial p} \cdot \frac{\partial p}{\partial z}\). Two slopes:</p>
+        <ol>
+          <li><strong>Sigmoid's slope.</strong> \(p = (1 + e^{-z})^{-1}\), so \(\frac{dp}{dz} = \frac{e^{-z}}{(1+e^{-z})^2} = \frac{1}{1+e^{-z}} \cdot \frac{e^{-z}}{1+e^{-z}} = p(1-p)\). Largest (0.25) at \(z = 0\); near 0 when the model is confident.</li>
+          <li><strong>Log loss's slope.</strong> From \(L = -[y \ln p + (1-y)\ln(1-p)]\) and \(\frac{d}{dp}\ln p = \frac{1}{p}\): \(\frac{\partial L}{\partial p} = -\frac{y}{p} + \frac{1-y}{1-p} = \frac{p - y}{p(1-p)}\). Huge exactly where sigmoid is flat.</li>
+          <li><strong>Multiply:</strong> the \(p(1-p)\) cancels, leaving \(\frac{\partial L}{\partial z} = p - y\): prediction minus truth.</li>
+        </ol>
+        <p><strong>Why it matters.</strong> Truly spam (\(y = 1\)) but confidently wrong: \(z = -6\), \(p = 0.0025\). Log loss: gradient \(\approx -1\), a full push. Squared error instead: \((p-y) \cdot p(1-p) \approx -0.0025\), almost none, so training stalls on its worst mistakes. That's why sigmoid pairs with log loss, not MSE.</p>
         </details>
       </section>
       <section>

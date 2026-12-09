@@ -256,10 +256,30 @@
       <table>
         <tr><th>Method</th><th>How it picks the next arm</th></tr>
         <tr><td>\(\varepsilon\)-greedy</td><td>With probability \(\varepsilon\) (say 10%) a random arm, otherwise the best so far. Simple, but keeps wasting traffic on arms already known to be bad unless \(\varepsilon\) decays.</td></tr>
-        <tr><td>UCB</td><td>The highest <em>optimistic</em> estimate: \(\hat\mu_a + \sqrt{2\ln t / n_a}\). Rarely tried arms (small \(n_a\)) get a bigger bonus. Deterministic.</td></tr>
+        <tr><td>UCB (Upper Confidence Bound)</td><td>The highest <em>optimistic</em> estimate: \(\hat\mu_a + \sqrt{2\ln t / n_a}\). Rarely tried arms (small \(n_a\)) get a bigger bonus. Deterministic.</td></tr>
         <tr><td>Thompson sampling</td><td>Keep a belief per arm, e.g. \(\text{Beta}(1 + \text{sales},\ 1 + \text{no-sales})\). Draw one sample from each and play the highest. Uncertain arms sometimes draw high, so they still get tried. Strong default for clicks and sales.</td></tr>
         <tr><td>Contextual bandit</td><td>Also uses features of the user, so different people can get different best arms.</td></tr>
       </table>
+      <h3 id="ucb-explained">UCB = Upper Confidence Bound, simply</h3>
+      <p><strong>Idea:</strong> "optimism in the face of uncertainty." For each arm, take its observed rate plus a <em>bonus for how little you know</em>, and play the highest total. Like choosing a restaurant: the one you've tried once might be great, so it gets the benefit of the doubt.</p>
+      <p>Score \(= \hat\mu_a + \sqrt{2\ln t / n_a}\): observed rate + bonus. \(t\) = total plays so far; \(n_a\) = plays of this arm. Few plays → big bonus; as \(n_a\) grows the bonus shrinks and the estimate takes over.</p>
+      <table>
+        <tr><th>Page (after \(t = 1{,}000\))</th><th>Rate + bonus = score</th></tr>
+        <tr><td>A: 36 sales / 600</td><td>0.060 + 0.152 = 0.212</td></tr>
+        <tr><td>B: 15 / 300</td><td>0.050 + 0.215 = 0.265</td></tr>
+        <tr><td>C: 7 / 100</td><td>0.070 + 0.372 = <strong>0.442 → show C</strong></td></tr>
+      </table>
+      <p>C wins because it is both decent and least known. If it really is good, it keeps winning; if not, its bonus shrinks and A takes over. Same input always gives the same choice (deterministic).</p>
+      <h3 id="thompson-explained">Thompson sampling, simply</h3>
+      <p><strong>Idea:</strong> keep a belief (a range of plausible rates) for each arm. Each visitor: draw one random guess from every belief and show the arm with the highest guess. Arms get shown in proportion to the chance they're the best.</p>
+      <table>
+        <tr><th>Page</th><th>Belief \(\text{Beta}(1+\text{sales},\ 1+\text{no-sales})\); 90% range</th></tr>
+        <tr><td>A: 36 / 600</td><td>Beta(37, 565): 4.6%–7.8% (narrow, well known)</td></tr>
+        <tr><td>B: 15 / 300</td><td>Beta(16, 286): 3.4%–7.6%</td></tr>
+        <tr><td>C: 7 / 100</td><td>Beta(8, 94): 4.0%–12.6% (wide, uncertain)</td></tr>
+      </table>
+      <p>One visitor: draws might be A 6.1%, B 4.8%, C 9.0% → show C. Next visitor C might draw 4.5% → show A. Over many draws C is shown about 67% of the time, A 23%, B 10% (simulated): each arm's share equals its chance of being best. Every sale or no-sale updates that arm's Beta, the beliefs narrow, and traffic settles on the winner.</p>
+      <div class="note"><strong>UCB vs. Thompson:</strong> both explore the uncertain arms. UCB adds a fixed formula bonus and picks deterministically; Thompson uses randomness from the beliefs, handles delayed feedback and batches better, and usually does as well or better in practice.</div>
       <h3>Bandit or A/B test?</h3>
       <table>
         <tr><th>Use</th><th>When</th></tr>
