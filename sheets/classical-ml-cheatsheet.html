@@ -88,7 +88,23 @@
         <tr><td>Larger \(\lambda\)</td><td>More bias, less variance. Tune \(\lambda\) with cross-validation.</td></tr>
         <tr><td>Other forms</td><td>Early stopping, dropout, tree depth limits, min samples per leaf, data augmentation.</td></tr>
       </table>
-      <div class="note">Why L1 gives zeros: its penalty has corners on the axes, so the loss contour usually touches it at a point where some weights are 0.</div>
+      <p><strong>Why L1 reaches 0, intuitively.</strong> Think of each weight as money and regularization as a tax:</p>
+      <ul>
+        <li><strong>L1 is a flat fee:</strong> ₹20 every day. Start with ₹100 and you're at exactly zero on day 5.</li>
+        <li><strong>L2 is a percentage:</strong> 20% of what's left. The less you have, the less it takes, so you never quite hit zero.</li>
+      </ul>
+      <table>
+        <tr><th>Day</th><th>L1 (₹)</th><th>L2 (₹)</th></tr>
+        <tr><td>0</td><td>100</td><td>100</td></tr>
+        <tr><td>1</td><td>80</td><td>80</td></tr>
+        <tr><td>2</td><td>60</td><td>64</td></tr>
+        <tr><td>3</td><td>40</td><td>51</td></tr>
+        <tr><td>4</td><td>20</td><td>41</td></tr>
+        <tr><td>5</td><td><strong>0</strong></td><td>33</td></tr>
+        <tr><td>6</td><td>0</td><td>26</td></tr>
+      </table>
+      <p>A useful feature also "earns": the data pushes its weight back up. If it earns more than the L1 fee, it survives; if it earns less, it ends at exactly 0. That's why L1 selects features. In math, L1's pull is \(\lambda\) (constant, toward 0), while L2's is \(2\lambda w\), which fades as \(w\) shrinks.</p>
+      <div class="note">The same thing as a picture: L1's penalty has corners on the axes, so the loss contour usually touches it at a point where some weights are 0.</div>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
           <li><strong>Regularisation, "forget about deep learning"?</strong> L1 / lasso (sparsity), L2 / ridge (shrinkage), elastic net; tree limits (max depth, min samples per leaf, pruning); early stopping and shrinkage in boosting; fewer features; more data; tune the penalty with cross-validation.</li>
