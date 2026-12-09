@@ -140,7 +140,13 @@
           <strong>Example:</strong> 10 emails, 5 spam: parent Gini \(= 1 - (0.5^2 + 0.5^2) = 0.5\). Split "links &gt; 3": left 4 emails, all spam (Gini 0); right 6, 1 spam (Gini \(= 1 - (\tfrac{1}{36} + \tfrac{25}{36}) = 0.28\)). Weighted children \(= 0.4 \cdot 0 + 0.6 \cdot 0.28 = 0.17\), so gain \(= 0.5 - 0.17 = 0.33\). Pick the threshold with the highest gain.<br>
           <strong>Stops</strong> at max depth, min samples per leaf, or min gain. Deep trees overfit.<br>
           <strong>Say:</strong> "Greedily: try every feature and threshold, pick the split with the largest weighted drop in impurity, Gini or entropy for classification, variance for regression; stop at max depth, min leaf size or min gain."</td></tr>
-        <tr><td>Random forest</td><td>Bagging: many deep trees on bootstrap samples with a random subset of features per split. Averaging cuts <strong>variance</strong>. Few hyperparameters, hard to overfit by adding trees.</td></tr>
+        <tr id="random-forest"><td>Random forest</td><td>Bagging: many deep trees on bootstrap samples with a random subset of features per split. Averaging cuts <strong>variance</strong>. Few hyperparameters, hard to overfit by adding trees.
+          <ul>
+            <li><strong>Rows:</strong> each tree gets a bootstrap sample (drawn <em>with replacement</em>, same size; about 63% unique rows, the rest "out-of-bag" for a free validation score).</li>
+            <li><strong>Features:</strong> at <em>each split</em> only a random subset is considered (\(\sqrt{p}\) for classification, \(p/3\) for regression); the split is still the <em>best</em> among those. The split itself is not random.</li>
+            <li><strong>Why the randomness:</strong> averaging only helps if trees make <em>different</em> mistakes. Without feature sampling every tree splits on the same strong feature first and they look alike. For \(B\) trees with error correlation \(\rho\) and variance \(\sigma^2\): \(\operatorname{Var} = \rho\sigma^2 + \frac{1-\rho}{B}\sigma^2\). More trees kill the second term; decorrelation (lower \(\rho\)) shrinks the first.</li>
+          </ul>
+          <strong>Say:</strong> "Each tree is deep, so low bias and high variance. Bootstrapped rows plus a random feature subset at each split decorrelate the trees, so averaging cuts variance without adding much bias."</td></tr>
         <tr><td>Gradient boosting</td><td>Trees added one at a time, each fitting the gradient of the loss (residuals for squared error). Cuts <strong>bias</strong>. Needs learning rate, number of trees and depth tuned, with early stopping.</td></tr>
         <tr id="gbdt-tradeoffs"><td>Why choose GBDT</td><td>Examples use a marketplace model that scores how risky each listing is.
           <ul>
