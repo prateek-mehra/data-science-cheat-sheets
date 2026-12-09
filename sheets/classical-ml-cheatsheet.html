@@ -346,6 +346,13 @@ n_clusters = len(set(labels)) - (-1 in labels)</code></pre>
         <tr><th>Topic</th><th>Key points</th></tr>
         <tr><td>Metric first</td><td>Accuracy misleads on imbalanced data: with 1% fraud, always saying "not fraud" is 99% accurate and has 0% recall. Open with that example. Use PR-AUC, recall at a fixed precision, or F1.</td></tr>
         <tr><td>Fixes</td><td>Class weights, undersample the majority, oversample or SMOTE the minority (on the training fold only), focal loss.</td></tr>
+        <tr id="imbalance-answer"><td>Interview answer, in order</td><td><ol>
+          <li><strong>Metric first:</strong> "Always saying 'not fraud' is 99% accurate with zero recall," so PR-AUC and recall at a fixed precision (or P@K / R@K for a review queue).</li>
+          <li><strong>Training fixes:</strong> class-weighted loss (up-weights the rare positives) or resampling (oversample/SMOTE the minority, undersample the majority) on the <em>training fold only</em>; or focal loss. Careful: <em>focal loss</em> down-weights easy examples of <em>either</em> class so training focuses on hard ones; it is not "penalize hard negatives." Augmentation is hard on tabular data; for images or text it works.</li>
+          <li><strong>Threshold</strong> from the cost of each error, not 0.5.</li>
+          <li><strong>Recalibrate</strong> after re-weighting or resampling: the model now thinks fraud is more common than 1%, so its probabilities are inflated.</li>
+          <li><strong>Test on the natural distribution</strong> (1% fraud), never on a resampled set.</li>
+        </ol></td></tr>
         <tr><td>Threshold</td><td>Pick it from the cost of each error, not 0.5. A false accusation costs more than a miss, so tune for precision.</td></tr>
         <tr id="probabilities-as-product"><td>When the probability is the product</td><td>Sometimes you don't just rank or flag; you <strong>use the number</strong>. Expected fraud loss = \(p \times \text{amount}\); ad bid = \(p(\text{click}) \times \text{value}\); send a Prime offer if \(p \gt \frac{\text{cost}}{\text{benefit}}\). Then a model that ranks well but says 0.8 when the truth is 0.5 makes wrong decisions. Two checks:
           <ul>
