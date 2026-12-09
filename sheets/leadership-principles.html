@@ -47,7 +47,7 @@
       <details class="card" open><summary><h2>How the phone screen uses the LPs</h2></summary>
       <ul>
         <li>This 60-minute screen covers <strong>Science Depth, Science Breadth and one principle: Earn Trust</strong>, with no coding (recruiter, 9 Dec). The other principles come in the later loop.</li>
-        <li><strong>Earn Trust:</strong> lead with S5 (skeptical auditors trusted the filter) or S10 (you told the team to drop the POC). Amazon's samples also ask for critical feedback you received: have a real one ready. Keep S1 as a spare for Deliver Results. Allow about 5 minutes including follow-ups.</li>
+        <li><strong>Earn Trust:</strong> lead with S14 (you owned a wrong fix and won ops back with evidence), S5 (skeptical auditors trusted the filter) or S10 (you told the team to drop the POC). Amazon's samples also ask for critical feedback you received: have a real one ready. Keep S1 as a spare for Deliver Results. Allow about 5 minutes including follow-ups.</li>
         <li>Answer in <strong>STAR</strong>: Situation and Task in about 20 seconds, Action for most of the answer, Result with a number, then one line on what you learned.</li>
         <li>Say <strong>"I"</strong>, not "we". The interviewer is scoring what you decided and did. Name the team only to set the scene.</li>
         <li>Lead with a metric in the Result: precision, recall, latency, cost, or time saved. Every story below has one.</li>
@@ -96,7 +96,7 @@
         <tr><td>Think Big</td><td>S3 Shared CI platform</td><td>S2 Camera inspection VLM</td></tr>
         <tr><td>Bias for Action</td><td>S2 Camera inspection VLM</td><td>S11 Whisper on GPU</td></tr>
         <tr><td>Frugality</td><td>S1 Edge model on an integrated GPU, AWS S3 cost cut</td><td>S2 VLM at $0.00023/frame</td></tr>
-        <tr><td>Earn Trust</td><td>S5 Pizza blank filter</td><td>S9 Secret redaction guards</td></tr>
+        <tr><td>Earn Trust</td><td>S14 Blur check rolled back</td><td>S5 Pizza blank filter</td></tr>
         <tr><td>Dive Deep</td><td>S1 Broken RTSP streams</td><td>S4 Feedback classification</td></tr>
         <tr><td>Have Backbone; Disagree and Commit</td><td><em>Needs a story (see gaps)</em></td><td>S10 Dropped POC</td></tr>
         <tr><td>Deliver Results</td><td>S1 Proxy attendance</td><td>S13 Eight pipelines at scale</td></tr>
@@ -239,6 +239,18 @@
         <tr><td>L</td><td>Reuse one platform across use cases so each new pipeline is cheaper than the last.</td></tr>
       </table>
       <div class="tags">Deliver Results · Think Big · Ownership</div>
+
+      <h3 id="s14">S14 · Blur check rolled back, camera configs fixed</h3>
+      <table class="star">
+        <tr><td>S</td><td>Genuine employees sometimes couldn't check in: frames were pixelated even though the models and the person were fine. My first fix, a blur-score check that rejected blurry attempts, blocked many genuine staff, and ops and tech stakeholders started doubting the release.</td></tr>
+        <tr><td>T</td><td>Win back their trust and fix the real cause.</td></tr>
+        <tr><td>A</td><td>I owned it: rolled the blur check back and told them plainly it was my call and it was wrong. Root cause: when people moved in busy scenes, the frame carried more detail than the camera's fixed bitrate allowed, so the camera degraded the video and face matching failed. I showed them before-and-after frames, benchmarked bitrate and codec settings, standardised one camera config across all outlets, and built a daily checker service that flags cameras that drift from it.</td></tr>
+        <tr><td>R</td><td>Face-not-found fell from about 8% to under 1%. The irrelevant blur path was removed. <em>Confirm and add: how the stakeholders' view changed (e.g. they approved the rollout, ops reads the checker report).</em></td></tr>
+        <tr><td>L</td><td>Admit a wrong fix fast and show the evidence for the real one; a check people can run themselves earns more trust than a promise.</td></tr>
+      </table>
+      <p><strong>90-second version:</strong> "My blur check, meant to reject bad frames, ended up blocking genuine employees, and ops started doubting the release. I owned it: rolled it back and told them it was my mistake. The real cause was the camera's fixed bitrate degrading video in busy scenes. I showed them before-and-after frames, standardised camera settings across outlets, and built a daily checker that flags drifted cameras. Face-not-found dropped from about 8% to under 1%, and ops now uses the checker report themselves."</p>
+      <p class="note">Telling it: people first (who doubted you, what you said, how their view changed); the bitrate in one line. Only say the rollback and the conversation if they happened that way.</p>
+      <div class="tags">Earn Trust · Dive Deep · Ownership</div>
       </details>
     </section>
 
