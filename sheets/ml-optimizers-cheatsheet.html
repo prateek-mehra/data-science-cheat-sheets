@@ -214,6 +214,7 @@
       </section>
       <section id="regularization" class="full">
         <details class="card"><summary><h2>Regularization against overfitting</h2></summary>
+        <div class="note" id="madres"><strong>Mnemonic: MADRES</strong> ("mothers" in Spanish, who stop you overdoing it).<br><strong>Confirm first:</strong> learning curves show training loss still falling while validation loss flattens or rises.<br><strong>M</strong>ore data · <strong>A</strong>ugmentation · <strong>D</strong>ropout · <strong>R</strong>egularization (L1, L2 / weight decay) · <strong>E</strong>arly stopping · <strong>S</strong>impler model (fewer layers, shallower trees, fewer features).<br>Minor: batch norm. <em>Not</em> an overfitting fix: weight initialization (that's training stability).</div>
         <div class="note"><span class="formula">\(L_{\text{total}} = L_{\text{data}} + \lambda\, \Omega(w)\)</span> — a tug-of-war between the data-loss force and the penalty’s pull toward 0.</div>
         <table><tr><th>Technique</th><th>Mechanism</th><th>Intuition</th></tr>
           <tr><td><b>L1 / Lasso</b> <span class="formula">\(\lambda \sum |w|\)</span></td><td>Gradient <span class="formula">\(\lambda\,\operatorname{sign}(w)\)</span>: constant pull toward 0. Non-differentiable at 0; use the subgradient, any value in \([-1, 1]\).</td><td>Feature selection: weak features’ data gradients fall inside \(\pm\lambda\), get cancelled, and their weights stay at exactly 0; strong features escape 0.</td></tr>
