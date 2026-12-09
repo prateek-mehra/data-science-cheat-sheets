@@ -220,6 +220,16 @@ p = model.predict_proba(X_te)[:, 1]</code></pre>
         <tr><td>kNN</td><td>No training; predicts from the k nearest points. Needs scaling; slow at prediction time; suffers in high dimensions.</td></tr>
         <tr><td>Naive Bayes</td><td>Assumes features are independent given the class. Fast, strong on text, poorly calibrated probabilities.</td></tr>
       </table>
+      <h3 id="naive-bayes-worked">Naive Bayes, worked: is "free prize now" spam?</h3>
+      <p><strong>Class</strong> = the answer you choose between (spam / not spam). <strong>Word</strong> = each word in the email (the features). You want the <strong>posterior</strong> \(P(\text{spam} \mid \text{words})\), but you can't count it directly, so flip it with Bayes' rule:</p>
+      <div class="math-block">\[ \underbrace{P(\text{spam} \mid \text{words})}_{\text{posterior}} = \frac{\overbrace{P(\text{spam})}^{\text{prior}} \times \overbrace{P(\text{words} \mid \text{spam})}^{\text{likelihood}}}{\underbrace{P(\text{words})}_{\text{evidence}}} \]</div>
+      <ol>
+        <li><strong>Naive step:</strong> the exact phrase "free prize now" may never have appeared in training, so assume words are independent given the class: \(P(\text{words} \mid \text{spam}) = P(\text{free} \mid \text{spam}) \cdot P(\text{prize} \mid \text{spam}) \cdot P(\text{now} \mid \text{spam})\). Each factor is easy to count from past spam.</li>
+        <li><strong>Score each class:</strong> \(\text{score}(c) = P(c) \prod_i P(w_i \mid c)\). Example: \(P(\text{spam}) = 0.4\); "free" appears in 20% of spam but 1% of normal mail, so spam wins.</li>
+        <li><strong>Drop the evidence:</strong> \(P(\text{words})\) is the same for both classes, so it can't change which is bigger: score \(\propto\) posterior. To get the real posterior: \(P(\text{spam} \mid \text{words}) = \frac{\text{score(spam)}}{\text{score(spam)} + \text{score(not spam)}}\).</li>
+        <li><strong>In practice:</strong> add-one (Laplace) smoothing so an unseen word doesn't zero the product; sum logs instead of multiplying to avoid underflow.</li>
+      </ol>
+      <p><strong>Say:</strong> "Pick the class with the highest prior × product of per-word likelihoods, assuming words are independent given the class. Wrong assumption, but fast, needs little data, strong on short text; probabilities are poorly calibrated."</p>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
           <li><strong>Data isn't linearly separable. How can a linear method still work?</strong> Map it to a <strong>higher</strong> dimension where it is (not lower: PCA can't separate rings). Concentric circles become separable with the feature \(x^2 + y^2\). SVMs do it implicitly with the <strong>kernel trick</strong>: replace the dot product with \(K(x, z) = \varphi(x)\cdot\varphi(z)\), e.g. RBF \(\exp(-\gamma\lVert x - z\rVert^2)\) or polynomial \((x\cdot z + c)^d\), so the max-margin hyperplane is found in \(\varphi\)-space without computing \(\varphi\).</li>
@@ -457,6 +467,40 @@ ranker.fit(X_train, y_train,                    # y = graded labels 0/1/2/3
         <li><strong>Position bias:</strong> multiply each click's lambdas by \(1/p_k\) (unbiased LambdaMART). See <a href="ml-system-design-cheatsheet.html#position-bias">position bias</a>.</li>
         <li><strong>Why it's the default ranker:</strong> optimises the ranking metric itself, handles mixed tabular features without scaling, trains fast, explainable with feature importance / SHAP. The baseline a neural ranker must beat. Used in <a href="ml-system-design-cheatsheet.html#search-retrieval">search retrieval</a>.</li>
       </ul>
+      </details>
+    </section>
+
+    <section id="breadth-two-liners">
+      <details class="card"><summary><h2>Breadth extras: two-sentence answers</h2></summary>
+      <p>Topics from the Amazon ML topics list you may only need to explain, not derive. Say what it is, then when you'd use it.</p>
+      <h3>Probabilistic and sequence models</h3>
+      <table>
+        <tr><th>Topic</th><th>Two sentences</th></tr>
+        <tr><td>Gaussian mixture model (GMM)</td><td>Data comes from K Gaussians; each point gets a <em>probability</em> of belonging to each ("soft k-means"), and clusters can be elliptical. Fitted with EM; pick K with BIC.</td></tr>
+        <tr><td>Expectation–maximization (EM)</td><td>For models with hidden variables: E-step guesses each point's hidden assignment (soft) with current parameters; M-step refits parameters to those guesses; repeat. Likelihood never decreases, but it can stop at a local optimum.</td></tr>
+        <tr><td>Hidden Markov model (HMM)</td><td>Hidden states produce what you observe, and each state depends only on the previous one (e.g. hidden parts of speech produce the words). Viterbi finds the most likely state sequence; forward–backward gives probabilities; trained with EM (Baum–Welch).</td></tr>
+        <tr><td>Conditional random field (CRF)</td><td>Models labels given the <em>whole</em> input sequence and learns which labels go next to each other, e.g. B-PER then I-PER in named entity recognition. HMMs model how words are generated (generative); CRFs model only the labels (discriminative), so they're better for tagging and often sit on top of a BiLSTM or transformer.</td></tr>
+        <tr><td>Latent Dirichlet allocation (LDA)</td><td>Each document is a mix of topics, each topic a mix of words; learned without labels. E.g. an article comes out 70% sport, 30% business. Fitted with Gibbs sampling or variational inference.</td></tr>
+        <tr><td>Gibbs sampling vs variational inference</td><td>Both approximate a posterior you can't compute exactly. Gibbs samples one variable at a time given the rest: exact in the limit but slow; variational picks the closest simple distribution (minimising KL): fast and scalable but biased.</td></tr>
+        <tr><td>Gaussian process (GP)</td><td>A distribution over <em>functions</em>: a kernel says how similar outputs are for nearby inputs, so each prediction comes with a mean <em>and</em> an uncertainty band. Used for small data and Bayesian optimization (tuning expensive black boxes: pick the next point where mean + uncertainty is best); costs \(O(n^3)\), so not for big data.</td></tr>
+        <tr><td>MLE vs MAP</td><td>MLE picks the parameters that make the data most likely: \(\arg\max_\theta P(\text{data} \mid \theta)\). MAP also multiplies by a prior: \(\arg\max_\theta P(\text{data} \mid \theta)\,P(\theta)\); a Gaussian prior gives L2, a Laplace prior gives L1, so regularization <em>is</em> MAP. With lots of data they agree.</td></tr>
+        <tr><td>RNN / LSTM</td><td>An RNN reads a sequence step by step, carrying a hidden state; long chains of multiplications make gradients vanish. An LSTM adds a memory cell with sigmoid gates (forget, input, output) that decide what to keep, so it remembers longer; transformers now win when data is large.</td></tr>
+      </table>
+      <h3>Unsupervised</h3>
+      <table>
+        <tr><th>Topic</th><th>Two sentences</th></tr>
+        <tr><td>Spectral clustering</td><td>Build a similarity graph of the points, take the top eigenvectors of the graph Laplacian, then run k-means on those. Finds odd-shaped clusters (two moons, rings) where plain k-means fails; slow on large data.</td></tr>
+        <tr><td>Anomaly detection</td><td>Model "normal", flag what doesn't fit: isolation forest (anomalies are isolated in few random splits), autoencoder reconstruction error, or z-scores / robust statistics. Labels are rare, so judge it with precision@k on a reviewed sample.</td></tr>
+        <tr><td>Judging clusters without labels</td><td>Silhouette \(\frac{b-a}{\max(a,b)}\) (is each point closer to its own cluster than the next?), the elbow on inertia, Davies–Bouldin (lower is better). Best check: are the clusters useful downstream?</td></tr>
+        <tr><td>Matrix factorization</td><td>Approximate the sparse users × items rating matrix as \(U V^\top\): each user and item gets a short vector, and their dot product predicts the rating. Fitted with ALS or SGD on observed entries only; the classic recommender baseline (Netflix prize).</td></tr>
+      </table>
+      <h3>Reinforcement learning</h3>
+      <table>
+        <tr><th>Topic</th><th>Two sentences</th></tr>
+        <tr><td>Q-learning</td><td>Learns \(Q(s,a)\), the long-run value of action \(a\) in state \(s\): \(Q \leftarrow Q + \alpha[r + \gamma \max_{a'} Q(s',a') - Q]\). Off-policy: learns the best policy while exploring (e.g. ε-greedy); SARSA uses the action actually taken instead (on-policy).</td></tr>
+        <tr><td>Deep Q-network (DQN)</td><td>Q-learning with a neural net for \(Q\) (Atari from pixels). Two tricks keep it stable: a replay buffer that shuffles past experience, and a slowly updated target network.</td></tr>
+        <tr><td>Bandits vs RL</td><td>A bandit has no state: each choice's reward doesn't change the future. RL actions change the next state. See <a href="statistics-cheatsheet.html#bandits">bandits</a>.</td></tr>
+      </table>
       </details>
     </section>
 
