@@ -390,6 +390,15 @@
     <section id="interview-learnings">
       <details class="card"><summary><h2>Learnings from past interviews</h2></summary>
 
+      <h3>Amazon depth self-check (Dec 2026): 9.5/16</h3>
+      <p class="note">Eight depth questions on CNNs, detection and the attendance project. How the system was tested came across well; exact fundamentals were weaker.</p>
+      <p><strong>Top 3 fixes</strong></p>
+      <ol>
+        <li><strong>Answer the question in the first sentence.</strong> Asked how YOLO outputs boxes, I described the backbone and neck instead.</li>
+        <li><strong>\(C_{in}\) is channels, not image size.</strong> 3×3 conv, RGB → 64 filters: \((3 \cdot 3 \cdot 3 + 1) \cdot 64 = 1{,}792\), on any image size. Output 224×224×64.</li>
+        <li><strong>Know the definitions behind my own metrics:</strong> EER, AP as area under the PR curve, the rule of three for "100%", INT8 calibration.</li>
+      </ol>
+
       <h3>CNN fundamentals: parameter count and why not a flattened MLP</h3>
       <p class="note">Short deep-learning fundamentals round in PyTorch, with a counter-question on the first answer.</p>
       <p><strong>Top 3 fixes</strong></p>
