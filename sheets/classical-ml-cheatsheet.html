@@ -130,7 +130,16 @@
       <table>
         <tr><th>Model</th><th>Key points</th></tr>
         <tr><td>In plain words</td><td><strong>Decision tree:</strong> a flowchart of yes/no questions ("price &lt; ¥3000?" → "account newer than 7 days?"); follow the answers down to an end box, which gives the prediction (e.g. "scam").<br><strong>Gini impurity:</strong> how mixed a box is. 0 = every item is the same class (all scam); highest when evenly mixed (half scam, half fine).<br><strong>Entropy:</strong> another measure of how mixed a box is, with the same idea and a different formula. 0 = pure, 1 = a 50/50 mix of two classes.<br>When building the tree, pick the question that leaves the boxes underneath as un-mixed as possible.</td></tr>
-        <tr><td>Decision tree</td><td>Greedy splits that reduce Gini impurity or entropy (classification) or variance (regression). Deep trees overfit.</td></tr>
+        <tr id="tree-split"><td>How a tree picks a split</td><td><strong>Greedy and exhaustive:</strong> at each node, try every feature and every threshold; keep the split with the <strong>largest weighted drop in impurity</strong> (information gain). Repeat on each child.
+          <ul>
+            <li>Gini (classification): \(G = 1 - \sum_k p_k^2\)</li>
+            <li>Entropy (classification): \(H = -\sum_k p_k \log_2 p_k\)</li>
+            <li>Variance (regression): \(V = \frac{1}{n}\sum_i (y_i - \bar y)^2\)</li>
+            <li>Gain: \(\Delta = I(\text{parent}) - \frac{n_L}{n} I(L) - \frac{n_R}{n} I(R)\), where \(I\) is one of the above and \(n_L, n_R\) are child sizes.</li>
+          </ul>
+          <strong>Example:</strong> 10 emails, 5 spam: parent Gini \(= 1 - (0.5^2 + 0.5^2) = 0.5\). Split "links &gt; 3": left 4 emails, all spam (Gini 0); right 6, 1 spam (Gini \(= 1 - (\tfrac{1}{36} + \tfrac{25}{36}) = 0.28\)). Weighted children \(= 0.4 \cdot 0 + 0.6 \cdot 0.28 = 0.17\), so gain \(= 0.5 - 0.17 = 0.33\). Pick the threshold with the highest gain.<br>
+          <strong>Stops</strong> at max depth, min samples per leaf, or min gain. Deep trees overfit.<br>
+          <strong>Say:</strong> "Greedily: try every feature and threshold, pick the split with the largest weighted drop in impurity, Gini or entropy for classification, variance for regression; stop at max depth, min leaf size or min gain."</td></tr>
         <tr><td>Random forest</td><td>Bagging: many deep trees on bootstrap samples with a random subset of features per split. Averaging cuts <strong>variance</strong>. Few hyperparameters, hard to overfit by adding trees.</td></tr>
         <tr><td>Gradient boosting</td><td>Trees added one at a time, each fitting the gradient of the loss (residuals for squared error). Cuts <strong>bias</strong>. Needs learning rate, number of trees and depth tuned, with early stopping.</td></tr>
         <tr id="gbdt-tradeoffs"><td>Why choose GBDT</td><td>Examples use a marketplace model that scores how risky each listing is.
