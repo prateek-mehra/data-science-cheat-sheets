@@ -159,6 +159,25 @@
           <p>Spoof detector: about 500 test cases (office plus simulated outlet attempts), about half flagged, so about 250 flags with 0 wrong. Error up to 3/250 = 1.2%, so precision is <strong>at least about 98.8%</strong>.</p>
           <p>Face threshold: chosen on about 1,000 human-audited attendances from outlets picked to mix low, medium and well-resourced sites, lighting and backgrounds.</p>
         </div></details>
+        <details class="qa"><summary>What did proxies cost the business? (impact estimate)</summary><div class="a">
+          <p><strong>An estimate, so say "about" and show the assumptions.</strong> Payroll leakage is the easiest part to defend:</p>
+          <ul>
+            <li>500 outlets × ~10 staff ≈ <strong>5,000 shifts/day</strong>; 22% proxied ≈ <strong>1,100 proxied shifts/day</strong>.</li>
+            <li>Most proxies are late arrivals or early exits, not full absences: ~<strong>2 paid-but-unworked hours</strong> each.</li>
+            <li>Wage ≈ ₹18,000/month ÷ 26 days ÷ 8 h ≈ <strong>₹87/hour</strong>.</li>
+            <li>Leakage ≈ 1,100 × 2 × ₹87 ≈ <strong>₹1.9 lakh/day</strong>. Cutting proxies 22% → 2% removes 20/22 ≈ 91%: about <strong>₹1.75 lakh/day ≈ ₹6 crore/year</strong> recovered.</li>
+          </ul>
+          <p><strong>Not counted (upside):</strong> late or cancelled orders from understaffing. E.g. 1 lakh orders/day, 2% late at ~₹100 in refunds/coupons ≈ ₹2 lakh/day more.</p>
+          <p><strong>Separate figure:</strong> reusing existing CCTV cameras avoided ~₹3,500 × 500 outlets ≈ ₹17.5 lakh ≈ <strong>$20k of biometric hardware</strong>. That's cost avoided, not a saving from proxies.</p>
+          <p><strong>Say:</strong> "About 1,100 proxied shifts a day, each roughly two paid-but-unworked hours, is about ₹1.9 lakh a day of payroll leakage. Cutting proxies from 22% to 2% recovers about 90% of that, around ₹6 crore a year, before counting late deliveries. Reusing our CCTV also avoided about $20k of biometric hardware."</p>
+          <p><span class="gap" data-n="">Confirm: real staff per outlet and average hourly wage; then redo the numbers.</span></p>
+        </div></details>
+        <details class="qa"><summary>Phone detector recall is ~70% per frame. What is it per attempt? (asked in Mock B)</summary><div class="a">
+          <p><strong>If frames were independent:</strong> an attempt is blocked if <em>any</em> of its \(k\) frames flags a phone. It slips through only if every frame misses: \(0.3^{k}\). With \(k = 10\): \(1 - 0.3^{10} \approx 99.99\%\) caught.</p>
+          <p><strong>Why that's too optimistic:</strong> the frames of one attempt are nearly identical (same phone, angle, glare, lighting), so if frame 1 is missed, frames 2–10 probably are too. Misses are <em>correlated</em>; effectively there are only a few independent looks. The truth sits between <strong>70%</strong> (all frames act as one) and <strong>99.99%</strong> (fully independent).</p>
+          <p><strong>What I'd do:</strong> measure per-attempt recall directly: replay the ~500 spoof attempts end to end and count the share blocked. Also count only spaced-out frames (e.g. 1 per 0.5 s) so they differ more.</p>
+          <p><strong>Say:</strong> "Assuming independence, 1 − 0.3¹⁰ ≈ 99.99%, but frames from one attempt are highly correlated, so the real number is between 70% and that; I'd measure it per attempt on the spoof set."</p>
+        </div></details>
         <details class="qa"><summary>How is a face matched exactly? Which distance and threshold? (asked in interviews)</summary><div class="a">
           <p>Detect the face → align it with landmarks → dlib's ResNet gives a <strong>128-dimensional</strong> embedding → compare with the employee's enrolled embeddings by <strong>Euclidean distance</strong>; below the threshold (dlib's default is 0.6) is a match. Say "128-d, Euclidean", not cosine: an interviewer caught this once. For L2-normalised vectors the two agree, since \(\lVert a - b\rVert^2 = 2 - 2\cos(a, b)\), so they rank identically.</p>
           <p class="tip">Know your own numbers: embedding size, metric, threshold, enrolment photos per person, and the FAR/FRR at that threshold.</p>
