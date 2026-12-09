@@ -67,9 +67,21 @@
         <tr><td>Assumptions</td><td>Linear relationship, independent errors, constant variance, little multicollinearity. Normal errors matter only for confidence intervals.</td></tr>
         <tr><td>Logistic regression</td><td>Linear score passed through a sigmoid: \(p = \sigma(w^\top x + b)\). Trained with log loss. Output is a calibrated-ish probability.</td></tr>
         <tr><td>Coefficient meaning</td><td>Logistic: a one-unit increase multiplies the odds by \(e^{w}\).</td></tr>
+        <tr><td>Why "regression"?</td><td>It is a linear regression on the log-odds: \(\ln\frac{p}{1-p} = w^\top x + b\). It becomes a classifier only when you threshold \(p\). The probability itself is often the product: risk scores, propensity scores, Platt scaling (calibration is a logistic regression on another model's scores).</td></tr>
         <tr><td>Multicollinearity</td><td>Coefficients become unstable and hard to read, but predictions can still be fine. Check VIF; fix with L2 or by dropping features.</td></tr>
         <tr><td>Scaling</td><td>Needed for regularized and gradient-based models, not for trees.</td></tr>
       </table>
+        <h3 id="logistic-regression-example">Logistic regression end to end: spam or not?</h3>
+      <p><strong>Problem.</strong> An email arrives; is it spam? The answer is yes/no, but you want a <em>probability</em> so you can choose your own cutoff. <strong>Why not linear regression?</strong> A line can predict −0.4 or 1.7, which aren't probabilities.</p>
+      <table>
+        <tr><th>Step</th><th>One feature: \(x\) = number of links. Start with \(w = 1,\ b = -3\).</th></tr>
+        <tr><td>1. Score</td><td>\(z = wx + b\). An email with 5 links: \(z = 5 - 3 = 2\). Any real number.</td></tr>
+        <tr><td>2. Squeeze</td><td>\(p = \sigma(z) = \frac{1}{1+e^{-2}} = 0.88\): 88% spam.</td></tr>
+        <tr><td>3. Decide</td><td>Flag if \(p \gt 0.5\), i.e. \(z \gt 0\), i.e. more than 3 links. The boundary is linear.</td></tr>
+        <tr><td>4. Score the guess</td><td>Log loss \(-[y\ln p + (1-y)\ln(1-p)]\). Truly spam (\(y=1\)): \(-\ln 0.88 = 0.13\), small. Not spam (\(y=0\)): \(-\ln 0.12 = 2.1\), confident and wrong, heavily punished.</td></tr>
+        <tr><td>5. Learn</td><td>Gradient \(\frac{\partial L}{\partial w} = (p-y)x\), \(\frac{\partial L}{\partial b} = p - y\) (<a href="ml-losses-cheatsheet.html#bce-gradient">why</a>). With \(y = 1\): \((0.88-1)\cdot 5 = -0.60\) and \(-0.12\). Step with \(\eta = 0.1\): \(w = 1.06,\ b = -2.99\); now \(p = 0.91\). Repeat over all emails until the average loss stops falling.</td></tr>
+      </table>
+      <div class="note"><strong>Say:</strong> "A weighted sum goes through a sigmoid to give a probability; it's trained with log loss, which punishes confident wrong answers; the decision boundary is linear, so it fails on non-linear classes unless you add features." Spreadsheet version: the Sigmoid tab of the softmax/log-loss sheet.</div>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
           <li><strong>Fit a line to house price vs. time. How does gradient descent fit it?</strong> Minimise MSE. \(m \leftarrow m - \alpha\,\frac{2}{n}\sum(\hat{y}-y)\,x\), \(c \leftarrow c - \alpha\,\frac{2}{n}\sum(\hat{y}-y)\). Closed form \((X^\top X)^{-1}X^\top y\) for small data.</li>
@@ -208,6 +220,18 @@ p = model.predict_proba(X_te)[:, 1]</code></pre>
         <tr><td>t-SNE / UMAP</td><td>Non-linear, for visualisation. Distances between clusters aren't meaningful. UMAP is faster and keeps more global structure.</td></tr>
         <tr><td>When to use</td><td>Too many correlated features, visualising embeddings, speeding up kNN or clustering.</td></tr>
       </table>
+      <h3 id="pca-first-principles">PCA from first principles</h3>
+      <p><strong>Goal.</strong> Squash 2 features into 1 number per point while losing as little information as possible. "Information" here means <strong>spread (variance)</strong>: if points stay spread out after projecting, you can still tell them apart.</p>
+      <ol>
+        <li><strong>Centre.</strong> Subtract each feature's mean, so the cloud sits around the origin. Data (already centred): \((-2,-1), (-1,-1), (0,0), (1,1), (2,1)\). (Scale features too if units differ.)</li>
+        <li><strong>Project.</strong> Pick a direction, a unit vector \(v\) (\(\|v\| = 1\)). Each point's new single number is its shadow on that line: \(x^\top v\).</li>
+        <li><strong>Measure spread.</strong> Variance of the shadows: \(\frac{1}{n-1}\sum (x_i^\top v)^2 = v^\top C v\), where \(C = \frac{1}{n-1}X^\top X\) is the covariance matrix. Here \(C = \begin{pmatrix} 2.5 &amp; 1.5 \\ 1.5 &amp; 1 \end{pmatrix}\) (variances on the diagonal, covariance off it).</li>
+        <li><strong>Maximise.</strong> Find \(v\) maximising \(v^\top C v\) subject to \(v^\top v = 1\). Lagrangian: \(v^\top C v - \lambda(v^\top v - 1)\). Set its gradient to 0: \(2Cv - 2\lambda v = 0\), so <strong>\(Cv = \lambda v\)</strong>. The best direction is an <strong>eigenvector</strong> of \(C\).</li>
+        <li><strong>Which one?</strong> Plug back in: the variance is \(v^\top C v = v^\top \lambda v = \lambda\). So the eigenvalue <em>is</em> the variance captured; take the largest.</li>
+        <li><strong>Solve.</strong> \(\det(C - \lambda I) = 0\): \(\lambda^2 - 3.5\lambda + 0.25 = 0\), so \(\lambda_1 = 3.43,\ \lambda_2 = 0.07\). PC1 \(= (0.85, 0.53)\); it keeps \(3.43 / 3.5 = 98\%\) of the variance. New 1-D data: \(-2.23, -1.38, 0, 1.38, 2.23\).</li>
+        <li><strong>More components.</strong> PC2 is the best direction perpendicular to PC1: the next eigenvector. Keep the top \(k\) by explained variance.</li>
+      </ol>
+      <div class="note"><strong>SVD link:</strong> with centred \(X = U\Sigma V^\top\), the columns of \(V\) are the same eigenvectors and \(\lambda_i = \sigma_i^2/(n-1)\). Libraries use SVD because it is more stable than forming \(C\).</div>
       <div class="note">Clustering: <a href="#k-means">K-means</a> and <a href="#dbscan">DBSCAN</a> below.</div>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
