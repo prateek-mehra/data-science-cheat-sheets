@@ -130,8 +130,24 @@
       <table>
         <tr><th>Model</th><th>Key points</th></tr>
         <tr><td>In plain words</td><td><strong>Decision tree:</strong> a flowchart of yes/no questions ("price &lt; ¥3000?" → "account newer than 7 days?"); follow the answers down to an end box, which gives the prediction (e.g. "scam").<br><strong>Gini impurity:</strong> how mixed a box is. 0 = every item is the same class (all scam); highest when evenly mixed (half scam, half fine).<br><strong>Entropy:</strong> another measure of how mixed a box is, with the same idea and a different formula. 0 = pure, 1 = a 50/50 mix of two classes.<br>When building the tree, pick the question that leaves the boxes underneath as un-mixed as possible.</td></tr>
-        <tr><td>Decision tree</td><td>Greedy splits that reduce Gini impurity or entropy (classification) or variance (regression). Deep trees overfit.</td></tr>
-        <tr><td>Random forest</td><td>Bagging: many deep trees on bootstrap samples with a random subset of features per split. Averaging cuts <strong>variance</strong>. Few hyperparameters, hard to overfit by adding trees.</td></tr>
+        <tr id="tree-split"><td>How a tree picks a split</td><td><strong>Greedy and exhaustive:</strong> at each node, try every feature and every threshold; keep the split with the <strong>largest weighted drop in impurity</strong> (information gain). Repeat on each child.
+          <ul>
+            <li>Gini (classification): \(G = 1 - \sum_k p_k^2\)</li>
+            <li>Entropy (classification): \(H = -\sum_k p_k \log_2 p_k\)</li>
+            <li>Variance (regression): \(V = \frac{1}{n}\sum_i (y_i - \bar y)^2\)</li>
+            <li>Gain: \(\Delta = I(\text{parent}) - \frac{n_L}{n} I(L) - \frac{n_R}{n} I(R)\), where \(I\) is one of the above and \(n_L, n_R\) are child sizes.</li>
+          </ul>
+          <strong>Example:</strong> 10 emails, 5 spam: parent Gini \(= 1 - (0.5^2 + 0.5^2) = 0.5\). Split "links &gt; 3": left 4 emails, all spam (Gini 0); right 6, 1 spam (Gini \(= 1 - (\tfrac{1}{36} + \tfrac{25}{36}) = 0.28\)). Weighted children \(= 0.4 \cdot 0 + 0.6 \cdot 0.28 = 0.17\), so gain \(= 0.5 - 0.17 = 0.33\). Pick the threshold with the highest gain.<br>
+          <strong>Stops</strong> at max depth, min samples per leaf, or min gain. Deep trees overfit.<br>
+          <strong>Say:</strong> "Greedily: try every feature and threshold, pick the split with the largest weighted drop in impurity, Gini or entropy for classification, variance for regression; stop at max depth, min leaf size or min gain."</td></tr>
+        <tr id="random-forest"><td>Random forest</td><td>Bagging: many deep trees on bootstrap samples with a random subset of features per split. Averaging cuts <strong>variance</strong>. Few hyperparameters, hard to overfit by adding trees.
+          <ul>
+            <li><strong>Why each tree has low bias:</strong> forest trees are grown deep and unpruned (often down to 1 sample per leaf), so each can carve the feature space into tiny boxes and fit almost any shape: training error near 0, so low bias. The price is high variance: change a few rows and the tree changes a lot. Averaging fixes the variance; nothing in averaging would fix bias, which is why the forest starts from deep trees (boosting does the opposite: shallow, high-bias trees added in sequence).</li>
+            <li><strong>Rows:</strong> each tree gets a bootstrap sample (drawn <em>with replacement</em>, same size; about 63% unique rows, the rest "out-of-bag" for a free validation score).</li>
+            <li><strong>Features:</strong> at <em>each split</em> only a random subset is considered (\(\sqrt{p}\) for classification, \(p/3\) for regression); the split is still the <em>best</em> among those. The split itself is not random.</li>
+            <li><strong>Why the randomness:</strong> averaging only helps if trees make <em>different</em> mistakes. Without feature sampling every tree splits on the same strong feature first and they look alike. For \(B\) trees with error correlation \(\rho\) and variance \(\sigma^2\): \(\operatorname{Var} = \rho\sigma^2 + \frac{1-\rho}{B}\sigma^2\). More trees kill the second term; decorrelation (lower \(\rho\)) shrinks the first.</li>
+          </ul>
+          <strong>Say:</strong> "Each tree is deep, so low bias and high variance. Bootstrapped rows plus a random feature subset at each split decorrelate the trees, so averaging cuts variance without adding much bias."</td></tr>
         <tr><td>Gradient boosting</td><td>Trees added one at a time, each fitting the gradient of the loss (residuals for squared error). Cuts <strong>bias</strong>. Needs learning rate, number of trees and depth tuned, with early stopping.</td></tr>
         <tr id="gbdt-tradeoffs"><td>Why choose GBDT</td><td>Examples use a marketplace model that scores how risky each listing is.
           <ul>
@@ -330,7 +346,19 @@ n_clusters = len(set(labels)) - (-1 in labels)</code></pre>
         <tr><th>Topic</th><th>Key points</th></tr>
         <tr><td>Metric first</td><td>Accuracy misleads on imbalanced data: with 1% fraud, always saying "not fraud" is 99% accurate and has 0% recall. Open with that example. Use PR-AUC, recall at a fixed precision, or F1.</td></tr>
         <tr><td>Fixes</td><td>Class weights, undersample the majority, oversample or SMOTE the minority (on the training fold only), focal loss.</td></tr>
-        <tr><td>Threshold</td><td>Pick it from the cost of each error, not 0.5. A false accusation costs more than a miss, so tune for precision.</td></tr>
+        <tr id="imbalance-answer"><td>Interview answer, in order</td><td><ol>
+          <li><strong>Metric first:</strong> "Always saying 'not fraud' is 99% accurate with zero recall," so PR-AUC and recall at a fixed precision (or P@K / R@K for a review queue).</li>
+          <li><strong>Training fixes:</strong> class-weighted loss (up-weights the rare positives) or resampling (oversample/SMOTE the minority, undersample the majority) on the <em>training fold only</em>; or focal loss. Careful: <em>focal loss</em> down-weights easy examples of <em>either</em> class so training focuses on hard ones; it is not "penalize hard negatives." Augmentation is hard on tabular data; for images or text it works.</li>
+          <li><strong>Threshold</strong> from the cost of each error, not 0.5.</li>
+          <li><strong>Recalibrate</strong> after re-weighting or resampling: the model now thinks fraud is more common than 1%, so its probabilities are inflated.</li>
+          <li><strong>Test on the natural distribution</strong> (1% fraud), never on a resampled set.</li>
+        </ol></td></tr>
+        <tr><td>Threshold</td><td>Pick it from the cost of each error, not 0.5. A false accusation costs more than a miss, so tune for precision. For a single act-or-not decision: act if \(p \gt \text{cost}/\text{benefit}\) (<a href="probability-cheatsheet.html#expected-value-decisions">expected value decisions</a>).</td></tr>
+        <tr id="probabilities-as-product"><td>When the probability is the product</td><td>Sometimes you don't just rank or flag; you <strong>use the number</strong>. Expected fraud loss = \(p \times \text{amount}\); ad bid = \(p(\text{click}) \times \text{value}\); send a Prime offer if \(p \gt \frac{\text{cost}}{\text{benefit}}\) (<a href="probability-cheatsheet.html#expected-value-decisions">worked example</a>). Then a model that ranks well but says 0.8 when the truth is 0.5 makes wrong decisions. Two checks:
+          <ul>
+            <li><strong>Log loss</strong> \(-\frac{1}{N}\sum[y \ln p + (1-y)\ln(1-p)]\): scores the probabilities themselves, punishing confident wrong ones. Lower is better. (AUC can't see this: it only checks the order.)</li>
+            <li><strong>Calibration:</strong> of all items scored about 0.8, are about 80% actually positive? <strong>Reliability plot:</strong> bucket predictions (0–0.1, 0.1–0.2, …), plot each bucket's average prediction (x) against its actual positive rate (y). On the diagonal = calibrated; below = overconfident.</li>
+          </ul></td></tr>
         <tr><td>Calibration</td><td>Check with a reliability curve. Fix with Platt scaling or isotonic regression on held-out data. Matters when probabilities drive decisions.</td></tr>
         <tr><td>ROC vs PR</td><td>ROC-AUC looks good on heavy imbalance because true negatives are plentiful. PR-AUC shows the real trade-off on the rare class.</td></tr>
         <tr id="precision-at-k"><td>Precision@K, Recall@K</td><td>When you can only act on K items (a review queue, a top-K list), skip the threshold: rank by score and take the top K. \( \text{P@K} = \dfrac{\text{positives in top }K}{K} \), \( \text{R@K} = \dfrac{\text{positives in top }K}{\text{all positives}} \). Example: 10 items, 4 positive, 3 of them in the top 5 → P@5 = 0.6, R@5 = 0.75. If K exceeds the number of positives, even a perfect model has P@K &lt; 1, so report R@K. Compare models at the <strong>same K</strong>. Trust &amp; safety: K = daily review capacity (1% of 5M = 50k), P@K = reviewer hit rate, R@K = share of harm caught (see <a href="ml-system-design-cheatsheet.html#trust-safety">ML System Design</a>).</td></tr>

@@ -147,6 +147,19 @@
         <div class="note">Expectation is the long-run average, not necessarily the most likely value.</div>
         </details>
       </section>
+      <section id="expected-value-decisions">
+        <details class="card"><summary><h2>Expected value decisions: when to act on a probability</h2></summary>
+        <p><strong>Rule:</strong> act when the expected gain beats the cost. If acting on someone with probability \(p\) of success earns \(B\) on success and costs \(C\) every time:</p>
+        <div class="math-block">\[ E[\text{gain}] = pB - C \gt 0 \iff p \gt \frac{C}{B} \]</div>
+        <p><strong>Example: Prime sign-up offer.</strong> A sign-up is worth ₹1,000; showing the offer costs ₹50 (a discount, an annoyed user). Threshold \(= 50 / 1000 = 0.05\): show it to anyone with \(p \gt 5\%\). A user at \(p = 0.08\): \(0.08 \times 1000 - 50 = +₹30\), show. At \(p = 0.03\): \(-₹20\), skip.</p>
+        <p>General form, with costs for each kind of error: act if \(p \cdot \text{(value of a true positive)} \gt (1-p) \cdot \text{(cost of a false positive)}\). The threshold comes from <strong>money</strong>, never from 0.5 or from how scores are spread.</p>
+        <ul>
+          <li><strong>Needs calibrated probabilities:</strong> if the model says 0.08 but the real rate is 0.03, you lose money on every offer. See <a href="classical-ml-cheatsheet.html#probabilities-as-product">calibration and log loss</a>.</li>
+          <li><strong>Then confirm causally</strong> with an <a href="statistics-cheatsheet.html#ab-testing">A/B test</a>: offer vs. no offer, because a high \(p\) user might sign up anyway (the offer's <em>lift</em> is what pays). Fine-tuning a few thresholds near \(C/B\) online is a job for a <a href="statistics-cheatsheet.html#bandits">bandit</a>.</li>
+        </ul>
+        <div class="note"><strong>Say:</strong> "Show it when \(p \times\) benefit \(\gt\) cost, so the threshold is cost/benefit; that needs calibrated probabilities. Then I'd confirm the lift with an A/B test, or tune it online with a bandit." <strong>Trap:</strong> jumping straight to bandits or picking thresholds from the score distribution skips the money.</div>
+        </details>
+      </section>
       <section>
         <details class="card"><summary><h2>Bernoulli</h2></summary>
         <table>
