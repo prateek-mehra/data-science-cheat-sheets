@@ -47,7 +47,7 @@
       <details class="card" open><summary><h2>How the phone screen uses the LPs</h2></summary>
       <ul>
         <li>This 60-minute screen covers <strong>Science Depth, Science Breadth and one principle: Earn Trust</strong>, with no coding (recruiter, 9 Dec). The other principles come in the later loop.</li>
-        <li><strong>Earn Trust:</strong> lead with S5 (skeptical auditors trusted the filter) or S10 (you told the team to drop the POC). Amazon's samples also ask for critical feedback you received: have a real one ready. Keep S1 as a spare for Deliver Results. Allow about 5 minutes including follow-ups.</li>
+        <li><strong>Earn Trust:</strong> lead with S14 (you owned a wrong fix and won ops back with evidence), S5 (skeptical auditors trusted the filter) or S10 (you told the team to drop the POC). Amazon's samples also ask for critical feedback you received: use S15 (CTO: "over-engineered"). Keep S1 as a spare for Deliver Results. Allow about 5 minutes including follow-ups.</li>
         <li>Answer in <strong>STAR</strong>: Situation and Task in about 20 seconds, Action for most of the answer, Result with a number, then one line on what you learned.</li>
         <li>Say <strong>"I"</strong>, not "we". The interviewer is scoring what you decided and did. Name the team only to set the scene.</li>
         <li>Lead with a metric in the Result: precision, recall, latency, cost, or time saved. Every story below has one.</li>
@@ -96,7 +96,7 @@
         <tr><td>Think Big</td><td>S3 Shared CI platform</td><td>S2 Camera inspection VLM</td></tr>
         <tr><td>Bias for Action</td><td>S2 Camera inspection VLM</td><td>S11 Whisper on GPU</td></tr>
         <tr><td>Frugality</td><td>S1 Edge model on an integrated GPU, AWS S3 cost cut</td><td>S2 VLM at $0.00023/frame</td></tr>
-        <tr><td>Earn Trust</td><td>S5 Pizza blank filter</td><td>S9 Secret redaction guards</td></tr>
+        <tr><td>Earn Trust</td><td>S14 Blur check rolled back</td><td>S5 Pizza blank filter</td></tr>
         <tr><td>Dive Deep</td><td>S1 Broken RTSP streams</td><td>S4 Feedback classification</td></tr>
         <tr><td>Have Backbone; Disagree and Commit</td><td><em>Needs a story (see gaps)</em></td><td>S10 Dropped POC</td></tr>
         <tr><td>Deliver Results</td><td>S1 Proxy attendance</td><td>S13 Eight pipelines at scale</td></tr>
@@ -204,11 +204,22 @@
       <table class="star">
         <tr><td>S</td><td>I started a proof of concept to detect burnt pizzas from kitchen photos.</td></tr>
         <tr><td>T</td><td>Decide whether it was worth taking to production.</td></tr>
-        <tr><td>A</td><td>While labelling, I found the labels were subjective: people didn't agree on what counted as burnt, so no model could beat that noise. I recommended dropping it. Separately, the AIOC meal-tray system (5 YOLOv8 models on Cloud Run, 16k images/day, 94–100% per-item accuracy) was paused.</td></tr>
+        <tr><td>A</td><td>I tried colour thresholds on the cropped circular pizza region, then a segmentation model for the burnt parts. While labelling, I found the labels were subjective: people didn't agree on what counted as burnt. Toppings such as chicken look burnt, and customers like different levels of cooking, so there was no fixed line. No model could beat that noise, so I recommended dropping it. Separately, the AIOC meal-tray system (5 YOLOv8 models on Cloud Run, 16k images/day, 94–100% per-item accuracy) was paused.</td></tr>
         <tr><td>R</td><td>The team's time went to projects with clear labels. <em>Fill in what the time went to and what was said when you dropped it.</em></td></tr>
         <tr><td>L</td><td>Check label agreement before building the model. If people can't agree on the label, the model can't learn it.</td></tr>
       </table>
-      <div class="tags">Are Right, A Lot · Deliver Results · failure / "what would you do differently"</div>
+      <p><strong>Telling S10 for Earn Trust</strong> ("tell stakeholders something they didn't want to hear"): it's about the hard conversation, not the post-mortem.</p>
+      <ul>
+        <li><strong>Who didn't want to hear it</strong> and why they wanted the project (<em>fill in: e.g. kitchen ops head, product owner</em>).</li>
+        <li><strong>What you said, in their terms:</strong> "Even our own team agreed on 'burnt' only X% of the time, so any model would just copy that disagreement."</li>
+        <li><strong>A number for the disagreement:</strong> two people label the same 100 pizzas → agreement rate. If never measured, say so: "we couldn't agree on a labelling rule after N rounds."</li>
+        <li><strong>What you offered instead:</strong> where the effort went (<em>fill in; if it was the pizza blank filter, S5, end there: 99.91% precision</em>).</li>
+        <li><strong>How they reacted</strong> and whether it changed how projects are picked.</li>
+        <li><strong>"I", not "we",</strong> for the call to stop.</li>
+        <li><strong>Concrete lesson:</strong> "I now check whether two people agree on the labels before starting a vision project."</li>
+      </ul>
+      <p class="note">Caution: if you mention segmentation, expect "which model, what masks, what loss?" If it was only a quick experiment, say "we tried colour thresholds and a segmentation model" and move on.</p>
+      <div class="tags">Earn Trust · Are Right, A Lot · Deliver Results · failure / "what would you do differently"</div>
 
       <h3>S11 · Whisper ASR on GPU</h3>
       <table class="star">
@@ -239,6 +250,30 @@
         <tr><td>L</td><td>Reuse one platform across use cases so each new pipeline is cheaper than the last.</td></tr>
       </table>
       <div class="tags">Deliver Results · Think Big · Ownership</div>
+
+      <h3 id="s15">S15 · CTO feedback: "over-engineered" (critical feedback)</h3>
+      <table class="star">
+        <tr><td>S</td><td>In a design review of the polygon pipeline, my CTO said the design was over-engineered: it merged Google, EatClub and OSM polygon data with many small branches for edge cases, so it was hard to understand and hard to extend.</td></tr>
+        <tr><td>T</td><td>Take the feedback seriously and simplify without losing quality.</td></tr>
+        <tr><td>A</td><td>I stepped back and measured each source against ground-truth polygons for test outlets: Google had over 90% coverage and about 70% precision; OSM 40–50% coverage and 60–70% precision, mostly overlapping Google; EatClub's own data about 5% coverage and 20–30% precision. And 90–95% of the polygons our priority logic finally selected were Google's anyway. The extra sources added complexity and uncertainty, not value, so I rebuilt the pipeline on Google alone and took it back to him.</td></tr>
+        <tr><td>R</td><td>He approved it. It was far easier to follow, CI time fell to about a quarter, and runtime to under a quarter (no OSM calls or DBSCAN clustering over our data for 500 outlets).</td></tr>
+        <tr><td>L</td><td>Start simple; add a data source or branch only when data shows it pays. I now measure each component's contribution before keeping it.</td></tr>
+      </table>
+      <p><strong>90-second version:</strong> "In a design review, my CTO told me my polygon pipeline was over-engineered: three data sources and lots of edge-case branches that made it hard to understand and extend. My first instinct was to defend the edge cases, but I checked the data instead. Against ground truth, Google covered over 90% of outlets, and 90–95% of the polygons we finally picked came from Google anyway; the other two sources added complexity, not accuracy. I rebuilt it on Google alone and showed him the numbers. He approved it, and CI and runtime both dropped to about a quarter. Since then I measure what each component contributes before I keep it."</p>
+      <p class="note">Be ready for: "What did you lose by dropping OSM and EatClub data?" (the few outlets only they covered, and how those are handled now: <em>fill in</em>). Only say "my first instinct was to defend it" if true.</p>
+      <div class="tags">Earn Trust (critical feedback) · Invent and Simplify · Dive Deep</div>
+
+      <h3 id="s14">S14 · Blur check rolled back, camera configs fixed</h3>
+      <table class="star">
+        <tr><td>S</td><td>Genuine employees sometimes couldn't check in: frames were pixelated even though the models and the person were fine. My first fix, a blur-score check that rejected blurry attempts, blocked many genuine staff, and ops and tech stakeholders started doubting the release.</td></tr>
+        <tr><td>T</td><td>Win back their trust and fix the real cause.</td></tr>
+        <tr><td>A</td><td>I owned it: rolled the blur check back and told them plainly it was my call and it was wrong. Root cause: when people moved in busy scenes, the frame carried more detail than the camera's fixed bitrate allowed, so the camera degraded the video and face matching failed. I showed them before-and-after frames, benchmarked bitrate and codec settings, standardised one camera config across all outlets, and built a daily checker service that flags cameras that drift from it.</td></tr>
+        <tr><td>R</td><td>Face-not-found fell from about 8% to under 1%. The irrelevant blur path was removed. <em>Confirm and add: how the stakeholders' view changed (e.g. they approved the rollout, ops reads the checker report).</em></td></tr>
+        <tr><td>L</td><td>Admit a wrong fix fast and show the evidence for the real one; a check people can run themselves earns more trust than a promise.</td></tr>
+      </table>
+      <p><strong>90-second version:</strong> "My blur check, meant to reject bad frames, ended up blocking genuine employees, and ops started doubting the release. I owned it: rolled it back and told them it was my mistake. The real cause was the camera's fixed bitrate degrading video in busy scenes. I showed them before-and-after frames, standardised camera settings across outlets, and built a daily checker that flags drifted cameras. Face-not-found dropped from about 8% to under 1%, and ops now uses the checker report themselves."</p>
+      <p class="note">Telling it: people first (who doubted you, what you said, how their view changed); the bitrate in one line. Only say the rollback and the conversation if they happened that way.</p>
+      <div class="tags">Earn Trust · Dive Deep · Ownership</div>
       </details>
     </section>
 
@@ -256,7 +291,7 @@
         <tr><td>Think Big</td><td>"A time you went beyond the immediate problem." Use S3: one platform for 15 repos instead of fixing one build.</td></tr>
         <tr><td>Bias for Action</td><td>"A calculated risk with incomplete information." Use S2: shipped a VLM check before training a detector.</td></tr>
         <tr><td>Frugality</td><td>"Doing more with less." Use S1 (INT8 on the outlet PC's integrated GPU, S3 cost from $12 to under $1 a day) or S2 ($0.00023 a frame).</td></tr>
-        <tr><td>Earn Trust</td><td>"How you got skeptical stakeholders to rely on your work." Use S5 and the attendance business KPI dashboard.</td></tr>
+        <tr><td>Earn Trust</td><td>"How you got skeptical stakeholders to rely on your work." Use S14 (owned a wrong fix), S5, and the attendance business KPI dashboard. "Told them something they didn't want to hear": S10. "Critical feedback you received": S15.<br><strong>Checklist for every Earn Trust answer:</strong> name who doubted you and what they said · own your part in plain words ("my call, and it was wrong") · say what you told them, with evidence they could check · what you offered instead · how their view changed (the result is about people, plus one number) · "I", not "we" · technical detail in one line.</td></tr>
         <tr><td>Dive Deep</td><td>"A time the metrics looked fine but something was wrong." Use S1: tracing broken streams from 1% to 0.1% with async FIFO capture.</td></tr>
         <tr><td>Have Backbone; Disagree and Commit</td><td>"A time you disagreed with your manager." See the gap below. Don't make up a conflict.</td></tr>
         <tr><td>Deliver Results</td><td>"Your biggest impact" or "a time you hit a tough deadline." Use S1 ($20k, 22% to 2%) or S13.</td></tr>
