@@ -160,6 +160,27 @@
           <tr><td><strong>Through the activation</strong></td><td>\(\frac{\partial a_1}{\partial z_1} = \sigma'(z_1) = a_1(1 - a_1) = 0.197\), so \(\frac{\partial L}{\partial z_1} = -0.567 \cdot 0.197 = -0.111\). <strong>The signal just shrank 5×.</strong></td></tr>
           <tr><td>Hidden weights</td><td>\(\frac{\partial L}{\partial w_1} = -0.111 \cdot x = -0.223\); \(\frac{\partial L}{\partial b_1} = -0.111\)</td></tr>
         </table>
+        <h3 id="backprop-chain">The chain rule behind every line</h3>
+        <p>The path the loss flows back along: \(x \xrightarrow{w_1, b_1} z_1 \xrightarrow{\sigma} a_1 \xrightarrow{w_2, b_2} z_2 \xrightarrow{\sigma} p \rightarrow L\). A weight's gradient = product of the local derivatives along the path from \(L\) back to that weight.</p>
+        <table>
+          <tr><th>Gradient</th><th>Chain rule</th><th>Value here</th></tr>
+          <tr><td>\(\frac{\partial L}{\partial z_2}\)</td><td>\(\frac{\partial L}{\partial p} \cdot \frac{\partial p}{\partial z_2} = \frac{p-y}{p(1-p)} \cdot p(1-p) = p - y\)</td><td>\(-0.567\)</td></tr>
+          <tr><td>\(\frac{\partial L}{\partial w_2}\)</td><td>\(\frac{\partial L}{\partial z_2} \cdot \frac{\partial z_2}{\partial w_2} = (p-y) \cdot a_1\)</td><td>\(-0.567 \times 0.731 = -0.414\)</td></tr>
+          <tr><td>\(\frac{\partial L}{\partial b_2}\)</td><td>\(\frac{\partial L}{\partial z_2} \cdot \frac{\partial z_2}{\partial b_2} = (p-y) \cdot 1\)</td><td>\(-0.567\)</td></tr>
+          <tr><td>\(\frac{\partial L}{\partial a_1}\)</td><td>\(\frac{\partial L}{\partial z_2} \cdot \frac{\partial z_2}{\partial a_1} = (p-y) \cdot w_2\)</td><td>\(-0.567 \times 1 = -0.567\)</td></tr>
+          <tr><td>\(\frac{\partial L}{\partial z_1}\)</td><td>\(\frac{\partial L}{\partial a_1} \cdot \frac{\partial a_1}{\partial z_1} = (p-y)\, w_2 \cdot a_1(1-a_1)\)</td><td>\(-0.567 \times 0.197 = -0.111\)</td></tr>
+          <tr><td>\(\frac{\partial L}{\partial w_1}\)</td><td>\(\frac{\partial L}{\partial z_1} \cdot \frac{\partial z_1}{\partial w_1} = (p-y)\, w_2\, a_1(1-a_1) \cdot x\)</td><td>\(-0.111 \times 2 = -0.223\)</td></tr>
+          <tr><td>\(\frac{\partial L}{\partial b_1}\)</td><td>\(\frac{\partial L}{\partial z_1} \cdot \frac{\partial z_1}{\partial b_1} = \frac{\partial L}{\partial z_1} \cdot 1\)</td><td>\(-0.111\)</td></tr>
+        </table>
+        <p><strong>\(w_1\) written out in full:</strong> \(\frac{\partial L}{\partial w_1} = \frac{\partial L}{\partial p} \cdot \frac{\partial p}{\partial z_2} \cdot \frac{\partial z_2}{\partial a_1} \cdot \frac{\partial a_1}{\partial z_1} \cdot \frac{\partial z_1}{\partial w_1}\): five links, one per arrow on the path.</p>
+        <p><strong>What each kind of factor means:</strong></p>
+        <ul>
+          <li>\(\frac{\partial z}{\partial w} = \) <strong>the input to that weight</strong> (\(a_1\) for \(w_2\), \(x\) for \(w_1\)). A weight fed a big input moved the sum a lot, so it takes more blame. \(\frac{\partial z}{\partial b} = 1\): a bias moves the sum one-for-one.</li>
+          <li>\(\frac{\partial z_2}{\partial a_1} = w_2\): <strong>how the error passes back through a weight</strong> to the layer before. A large \(w_2\) means \(a_1\) mattered a lot, so it gets more of the error.</li>
+          <li>\(\frac{\partial a}{\partial z} = \) <strong>the activation's slope</strong>, a gate on the signal: 0.197 here for sigmoid, 1 for ReLU (when \(z \gt 0\)). This is where vanishing gradients come from.</li>
+          <li>\(\frac{\partial L}{\partial z_2} = p - y\): <strong>the error at the output</strong>, the starting point everything else multiplies.</li>
+        </ul>
+        <div class="note"><strong>Why backprop is efficient:</strong> \(\frac{\partial L}{\partial z_2}\) is computed once and reused for \(w_2\), \(b_2\) and \(a_1\); then \(\frac{\partial L}{\partial z_1}\) once, reused for \(w_1\) and \(b_1\). Each layer passes its "error so far" back one step instead of recomputing the whole chain per weight; cost ≈ one more forward pass.</div>
         <p>Negative gradients mean "increasing this weight lowers the loss." Backprop has only <em>measured</em>; nothing has changed yet.</p>
         <h3>3. Optimizer step: change the weights</h3>
         <p>Plain gradient descent, learning rate \(\eta = 0.5\): \(w \leftarrow w - \eta \cdot \text{gradient}\).</p>
