@@ -141,7 +141,18 @@
         <details class="card"><summary><h2>Forward pass, backprop and the optimizer: one worked example</h2></summary>
         <p><strong>The setup.</strong> The smallest real network: one input, one hidden neuron, one output neuron. Is an email spam? Input \(x = 2\) (say, links in it); truth \(y = 1\) (it is spam). Start with \(w_1 = 0.5,\ b_1 = 0\) (hidden) and \(w_2 = 1,\ b_2 = -1\) (output). Hidden activation: sigmoid. Output: sigmoid, so it's a probability. Loss: log loss.</p>
         <div class="note"><strong>Names.</strong> \(z\) = a neuron's raw weighted sum. \(a\) = its <em>activation</em>, the output it passes on: \(a = \text{activation}(z)\). So \(a_k\) in the chain-rule formula above is layer \(k\)'s output, and \(a_0 = x\).</div>
-        <h3 id="backprop-formulas">All the formulas first (no numbers)</h3>
+        <h3 id="my-backward-pass">My approach: the full chain for each weight (Thu 10 Dec)</h3>
+        <p>Setup: \(x\); hidden layer \(w_1, b_1\); output layer \(w_2, b_2\). Forward: \(z_1 = w_1 x + b_1\), \(a_1 = \sigma(z_1)\), \(z_2 = w_2 a_1 + b_2\), \(p = \sigma(z_2)\), \(L = -[\,y \ln p + (1-y)\ln(1-p)\,]\) (the minus covers both terms). Goal: \(\frac{\partial L}{\partial w_2}, \frac{\partial L}{\partial b_2}, \frac{\partial L}{\partial w_1}, \frac{\partial L}{\partial b_1}\). I write the whole chain from \(L\) to each weight directly.</p>
+        <table>
+          <tr><th>Gradient</th><th>Full chain → result</th><th>Value</th></tr>
+          <tr><td>\(\frac{\partial L}{\partial w_2}\)</td><td>\(\frac{\partial L}{\partial p} \cdot \frac{\partial p}{\partial z_2} \cdot \frac{\partial z_2}{\partial w_2} = \frac{p-y}{p(1-p)} \cdot p(1-p) \cdot a_1 = (p-y)\,a_1\)</td><td>\(-0.567 \times 0.731 = -0.414\)</td></tr>
+          <tr><td>\(\frac{\partial L}{\partial b_2}\)</td><td>\(\frac{\partial L}{\partial p} \cdot \frac{\partial p}{\partial z_2} \cdot \frac{\partial z_2}{\partial b_2} = (p-y) \cdot 1\)</td><td>\(-0.567\)</td></tr>
+          <tr><td>\(\frac{\partial L}{\partial w_1}\)</td><td>\(\frac{\partial L}{\partial z_2} \cdot \frac{\partial z_2}{\partial a_1} \cdot \frac{\partial a_1}{\partial z_1} \cdot \frac{\partial z_1}{\partial w_1} = (p-y) \cdot w_2 \cdot a_1(1-a_1) \cdot x\)</td><td>\(-0.567 \times 1 \times 0.197 \times 2 = -0.223\)</td></tr>
+          <tr><td>\(\frac{\partial L}{\partial b_1}\)</td><td>\(\frac{\partial L}{\partial z_2} \cdot \frac{\partial z_2}{\partial a_1} \cdot \frac{\partial a_1}{\partial z_1} \cdot \frac{\partial z_1}{\partial b_1} = (p-y) \cdot w_2 \cdot a_1(1-a_1) \cdot 1\)</td><td>\(-0.111\)</td></tr>
+        </table>
+        <p>Then the optimizer step for all four: \(\theta \leftarrow \theta - \eta \cdot \frac{\partial L}{\partial \theta}\).</p>
+        <div class="note"><strong>Same answers as the table below.</strong> Mine writes each chain out in full, so the shared start \((p-y) \cdot w_2 \cdot a_1(1-a_1)\) is recomputed for \(w_1\) and \(b_1\); fine by hand. Backprop proper stores it once as \(\delta_1\) and reuses it, which is why it scales. <strong>Watch:</strong> say the loss with brackets, and label the last one \(b_1\), not \(b_2\).</div>
+        <h3 id="backprop-formulas">The standard way: all the formulas first (no numbers)</h3>
         <p>Learn these, then plug in \(x = 2,\ y = 1,\ w_1 = 0.5,\ b_1 = 0,\ w_2 = 1,\ b_2 = -1,\ \eta = 0.5\) and check against the numbers below. \(\delta\) = "error at that sum", reused down the chain.</p>
         <table>
           <tr><th>Step</th><th>Formula</th></tr>
