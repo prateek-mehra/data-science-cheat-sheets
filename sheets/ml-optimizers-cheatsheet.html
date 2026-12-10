@@ -41,7 +41,10 @@
     table.sym td:first-child, table.sym th:first-child { width: 30%; }
     table.timeline th:nth-child(1) { width: 11%; } table.timeline th:nth-child(2) { width: 46%; } table.timeline th:nth-child(4) { width: 12%; }
     .level { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
-  </style>
+      td.chain{line-height:2.1;}
+    td.chain .val{color:var(--muted,#666);font-size:.95em;}
+    td.chain mjx-container{display:inline-block;max-width:100%;overflow-x:auto;overflow-y:hidden;vertical-align:middle;}
+</style>
   <script>window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] } };</script>
   <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js"></script>
 </head>
@@ -144,11 +147,11 @@
         <h3 id="my-backward-pass">My approach: the full chain for each weight (Thu 10 Dec)</h3>
         <p>Setup: \(x\); hidden layer \(w_1, b_1\); output layer \(w_2, b_2\). Forward: \(z_1 = w_1 x + b_1\), \(a_1 = \sigma(z_1)\), \(z_2 = w_2 a_1 + b_2\), \(p = \sigma(z_2)\), \(L = -[\,y \ln p + (1-y)\ln(1-p)\,]\) (the minus covers both terms). Goal: \(\frac{\partial L}{\partial w_2}, \frac{\partial L}{\partial b_2}, \frac{\partial L}{\partial w_1}, \frac{\partial L}{\partial b_1}\). I write the whole chain from \(L\) to each weight directly.</p>
         <table>
-          <tr><th>Gradient</th><th>Full chain → result</th><th>Value</th></tr>
-          <tr><td>\(\frac{\partial L}{\partial w_2}\)</td><td>\(\frac{\partial L}{\partial p} \cdot \frac{\partial p}{\partial z_2} \cdot \frac{\partial z_2}{\partial w_2} = \frac{p-y}{p(1-p)} \cdot p(1-p) \cdot a_1 = (p-y)\,a_1\)</td><td>\(-0.567 \times 0.731 = -0.414\)</td></tr>
-          <tr><td>\(\frac{\partial L}{\partial b_2}\)</td><td>\(\frac{\partial L}{\partial p} \cdot \frac{\partial p}{\partial z_2} \cdot \frac{\partial z_2}{\partial b_2} = (p-y) \cdot 1\)</td><td>\(-0.567\)</td></tr>
-          <tr><td>\(\frac{\partial L}{\partial w_1}\)</td><td>\(\frac{\partial L}{\partial z_2} \cdot \frac{\partial z_2}{\partial a_1} \cdot \frac{\partial a_1}{\partial z_1} \cdot \frac{\partial z_1}{\partial w_1} = (p-y) \cdot w_2 \cdot a_1(1-a_1) \cdot x\)</td><td>\(-0.567 \times 1 \times 0.197 \times 2 = -0.223\)</td></tr>
-          <tr><td>\(\frac{\partial L}{\partial b_1}\)</td><td>\(\frac{\partial L}{\partial z_2} \cdot \frac{\partial z_2}{\partial a_1} \cdot \frac{\partial a_1}{\partial z_1} \cdot \frac{\partial z_1}{\partial b_1} = (p-y) \cdot w_2 \cdot a_1(1-a_1) \cdot 1\)</td><td>\(-0.111\)</td></tr>
+          <tr><th>∂L/∂</th><th>Full chain, result and value</th></tr>
+          <tr><td>\(\frac{\partial L}{\partial w_2}\)</td><td class="chain">\(\frac{\partial L}{\partial p} \cdot \frac{\partial p}{\partial z_2} \cdot \frac{\partial z_2}{\partial w_2}\)<br>\(= \frac{p-y}{p(1-p)} \cdot p(1-p) \cdot a_1 = (p-y)\,a_1\)<br><span class="val">Value: \(-0.567 \times 0.731 = -0.414\)</span></td></tr>
+          <tr><td>\(\frac{\partial L}{\partial b_2}\)</td><td class="chain">\(\frac{\partial L}{\partial p} \cdot \frac{\partial p}{\partial z_2} \cdot \frac{\partial z_2}{\partial b_2}\)<br>\(= (p-y) \cdot 1\)<br><span class="val">Value: \(-0.567\)</span></td></tr>
+          <tr><td>\(\frac{\partial L}{\partial w_1}\)</td><td class="chain">\(\frac{\partial L}{\partial z_2} \cdot \frac{\partial z_2}{\partial a_1} \cdot \frac{\partial a_1}{\partial z_1} \cdot \frac{\partial z_1}{\partial w_1}\)<br>\(= (p-y) \cdot w_2 \cdot a_1(1-a_1) \cdot x\)<br><span class="val">Value: \(-0.567 \times 1 \times 0.197 \times 2 = -0.223\)</span></td></tr>
+          <tr><td>\(\frac{\partial L}{\partial b_1}\)</td><td class="chain">\(\frac{\partial L}{\partial z_2} \cdot \frac{\partial z_2}{\partial a_1} \cdot \frac{\partial a_1}{\partial z_1} \cdot \frac{\partial z_1}{\partial b_1}\)<br>\(= (p-y) \cdot w_2 \cdot a_1(1-a_1) \cdot 1\)<br><span class="val">Value: \(-0.111\)</span></td></tr>
         </table>
         <p>Then the optimizer step for all four: \(\theta \leftarrow \theta - \eta \cdot \frac{\partial L}{\partial \theta}\).</p>
         <div class="note"><strong>Same answers as the table below.</strong> Mine writes each chain out in full, so the shared start \((p-y) \cdot w_2 \cdot a_1(1-a_1)\) is recomputed for \(w_1\) and \(b_1\); fine by hand. Backprop proper stores it once as \(\delta_1\) and reuses it, which is why it scales. <strong>Watch:</strong> say the loss with brackets, and label the last one \(b_1\), not \(b_2\).</div>
@@ -196,14 +199,14 @@
         <h3 id="backprop-chain">The chain rule behind every line</h3>
         <p>The path the loss flows back along: \(x \xrightarrow{w_1, b_1} z_1 \xrightarrow{\sigma} a_1 \xrightarrow{w_2, b_2} z_2 \xrightarrow{\sigma} p \rightarrow L\). A weight's gradient = product of the local derivatives along the path from \(L\) back to that weight.</p>
         <table>
-          <tr><th>Gradient</th><th>Chain rule</th><th>Value here</th></tr>
-          <tr><td>\(\frac{\partial L}{\partial z_2}\)</td><td>\(\frac{\partial L}{\partial p} \cdot \frac{\partial p}{\partial z_2} = \frac{p-y}{p(1-p)} \cdot p(1-p) = p - y\)</td><td>\(-0.567\)</td></tr>
-          <tr><td>\(\frac{\partial L}{\partial w_2}\)</td><td>\(\frac{\partial L}{\partial z_2} \cdot \frac{\partial z_2}{\partial w_2} = (p-y) \cdot a_1\)</td><td>\(-0.567 \times 0.731 = -0.414\)</td></tr>
-          <tr><td>\(\frac{\partial L}{\partial b_2}\)</td><td>\(\frac{\partial L}{\partial z_2} \cdot \frac{\partial z_2}{\partial b_2} = (p-y) \cdot 1\)</td><td>\(-0.567\)</td></tr>
-          <tr><td>\(\frac{\partial L}{\partial a_1}\)</td><td>\(\frac{\partial L}{\partial z_2} \cdot \frac{\partial z_2}{\partial a_1} = (p-y) \cdot w_2\)</td><td>\(-0.567 \times 1 = -0.567\)</td></tr>
-          <tr><td>\(\frac{\partial L}{\partial z_1}\)</td><td>\(\frac{\partial L}{\partial a_1} \cdot \frac{\partial a_1}{\partial z_1} = (p-y)\, w_2 \cdot a_1(1-a_1)\)</td><td>\(-0.567 \times 0.197 = -0.111\)</td></tr>
-          <tr><td>\(\frac{\partial L}{\partial w_1}\)</td><td>\(\frac{\partial L}{\partial z_1} \cdot \frac{\partial z_1}{\partial w_1} = (p-y)\, w_2\, a_1(1-a_1) \cdot x\)</td><td>\(-0.111 \times 2 = -0.223\)</td></tr>
-          <tr><td>\(\frac{\partial L}{\partial b_1}\)</td><td>\(\frac{\partial L}{\partial z_1} \cdot \frac{\partial z_1}{\partial b_1} = \frac{\partial L}{\partial z_1} \cdot 1\)</td><td>\(-0.111\)</td></tr>
+          <tr><th>∂L/∂</th><th>Chain rule and value</th></tr>
+          <tr><td>\(\frac{\partial L}{\partial z_2}\)</td><td class="chain">\(\frac{\partial L}{\partial p} \cdot \frac{\partial p}{\partial z_2}\)<br>\(= \frac{p-y}{p(1-p)} \cdot p(1-p) = p - y\)<br><span class="val">Value: \(-0.567\)</span></td></tr>
+          <tr><td>\(\frac{\partial L}{\partial w_2}\)</td><td class="chain">\(\frac{\partial L}{\partial z_2} \cdot \frac{\partial z_2}{\partial w_2}\)<br>\(= (p-y) \cdot a_1\)<br><span class="val">Value: \(-0.567 \times 0.731 = -0.414\)</span></td></tr>
+          <tr><td>\(\frac{\partial L}{\partial b_2}\)</td><td class="chain">\(\frac{\partial L}{\partial z_2} \cdot \frac{\partial z_2}{\partial b_2}\)<br>\(= (p-y) \cdot 1\)<br><span class="val">Value: \(-0.567\)</span></td></tr>
+          <tr><td>\(\frac{\partial L}{\partial a_1}\)</td><td class="chain">\(\frac{\partial L}{\partial z_2} \cdot \frac{\partial z_2}{\partial a_1}\)<br>\(= (p-y) \cdot w_2\)<br><span class="val">Value: \(-0.567 \times 1 = -0.567\)</span></td></tr>
+          <tr><td>\(\frac{\partial L}{\partial z_1}\)</td><td class="chain">\(\frac{\partial L}{\partial a_1} \cdot \frac{\partial a_1}{\partial z_1}\)<br>\(= (p-y)\, w_2 \cdot a_1(1-a_1)\)<br><span class="val">Value: \(-0.567 \times 0.197 = -0.111\)</span></td></tr>
+          <tr><td>\(\frac{\partial L}{\partial w_1}\)</td><td class="chain">\(\frac{\partial L}{\partial z_1} \cdot \frac{\partial z_1}{\partial w_1}\)<br>\(= (p-y)\, w_2\, a_1(1-a_1) \cdot x\)<br><span class="val">Value: \(-0.111 \times 2 = -0.223\)</span></td></tr>
+          <tr><td>\(\frac{\partial L}{\partial b_1}\)</td><td class="chain">\(\frac{\partial L}{\partial z_1} \cdot \frac{\partial z_1}{\partial b_1}\)<br>\(= \frac{\partial L}{\partial z_1} \cdot 1\)<br><span class="val">Value: \(-0.111\)</span></td></tr>
         </table>
         <p><strong>\(w_1\) written out in full:</strong> \(\frac{\partial L}{\partial w_1} = \frac{\partial L}{\partial p} \cdot \frac{\partial p}{\partial z_2} \cdot \frac{\partial z_2}{\partial a_1} \cdot \frac{\partial a_1}{\partial z_1} \cdot \frac{\partial z_1}{\partial w_1}\): five links, one per arrow on the path.</p>
         <p><strong>What each kind of factor means:</strong></p>
