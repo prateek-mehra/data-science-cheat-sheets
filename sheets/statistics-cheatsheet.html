@@ -170,7 +170,7 @@
         <li>Take logs: \(n \ln(1-p) = \ln 0.05 \approx -3\). For small \(p\), \(\ln(1-p) \approx -p\), so \(p \approx 3/n\).</li>
       </ol>
       <p><strong>Example:</strong> a spoof detector flags 250 cases with 0 wrong. Error \(\le 3/250 = 1.2\%\) (exactly \(1 - 0.05^{1/250} = 1.19\%\)), so precision is at least about 98.8% with 95% confidence. In words: if precision were lower, 250 clean flags in a row would happen less than 5% of the time.</p>
-      <div class="note">Assumes the cases are independent (not many frames of one attempt) and look like production. It is a one-sided bound: the worst plausible value, not a range around 100%. For 99% confidence use \(\approx 4.6/n\).</div>
+      <div class="note">Assumes the cases are independent (not many frames of one attempt) and look like production. It is a one-sided bound: the worst plausible value, not a range around 100%. For 99% confidence use \(\approx 4.6/n\).<br><strong>Name the right metric:</strong> it depends on what had zero errors. 0 wrong out of \(n\) <em>flags</em> bounds the false-flag rate, so <strong>precision</strong> \(\ge 1 - 3/n\). 0 missed out of \(n\) <em>attacks</em> bounds the miss rate, so <strong>recall</strong> \(\ge 1 - 3/n\) (slipped in the Thursday quiz).</div>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
           <li><strong>Your model shows 100% precision. How sure are you?</strong> "On n flags with zero errors, the rule of three bounds the error at about 3/n with 95% confidence, so precision is at least 1 − 3/n." Then name the test set and how it was sampled.</li>

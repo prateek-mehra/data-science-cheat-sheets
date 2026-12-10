@@ -189,7 +189,7 @@
           <tr><td><span class="formula">\(\alpha_t\)</span></td><td>Balances positive and negative classes.</td><td>Class weighting; it is separate from the focusing factor.</td></tr>
           <tr><td><span class="formula">\(\gamma = 0\)</span></td><td>Reduces to alpha-weighted cross-entropy.</td><td>Check limiting cases to show you understand the formula.</td></tr>
         </table>
-        <div class="note"><strong>Use when:</strong> extreme foreground/background imbalance, especially dense detection. It is not automatically better for ordinary balanced classification; changing loss can affect calibration.</div>
+        <div class="note"><strong>Use when:</strong> extreme foreground/background imbalance, especially dense detection. It is not automatically better for ordinary balanced classification; changing loss can affect calibration.<br><strong>Common slip (twice in mocks):</strong> focal loss does <em>not</em> "penalize hard negatives". The \((1-p_t)^\gamma\) factor down-weights <em>easy</em> examples of <em>either</em> class, so training focuses on hard ones; class balance is \(\alpha_t\)'s job.</div>
         </details>
       </section>
       <section class="full">
