@@ -141,6 +141,28 @@
         <details class="card"><summary><h2>Forward pass, backprop and the optimizer: one worked example</h2></summary>
         <p><strong>The setup.</strong> The smallest real network: one input, one hidden neuron, one output neuron. Is an email spam? Input \(x = 2\) (say, links in it); truth \(y = 1\) (it is spam). Start with \(w_1 = 0.5,\ b_1 = 0\) (hidden) and \(w_2 = 1,\ b_2 = -1\) (output). Hidden activation: sigmoid. Output: sigmoid, so it's a probability. Loss: log loss.</p>
         <div class="note"><strong>Names.</strong> \(z\) = a neuron's raw weighted sum. \(a\) = its <em>activation</em>, the output it passes on: \(a = \text{activation}(z)\). So \(a_k\) in the chain-rule formula above is layer \(k\)'s output, and \(a_0 = x\).</div>
+        <h3 id="backprop-formulas">All the formulas first (no numbers)</h3>
+        <p>Learn these, then plug in \(x = 2,\ y = 1,\ w_1 = 0.5,\ b_1 = 0,\ w_2 = 1,\ b_2 = -1,\ \eta = 0.5\) and check against the numbers below. \(\delta\) = "error at that sum", reused down the chain.</p>
+        <table>
+          <tr><th>Step</th><th>Formula</th></tr>
+          <tr><td colspan="2"><strong>Forward pass</strong></td></tr>
+          <tr><td>Hidden sum</td><td>\(z_1 = w_1 x + b_1\)</td></tr>
+          <tr><td>Hidden activation</td><td>\(a_1 = \sigma(z_1)\)</td></tr>
+          <tr><td>Output sum</td><td>\(z_2 = w_2 a_1 + b_2\)</td></tr>
+          <tr><td>Probability</td><td>\(p = \sigma(z_2)\)</td></tr>
+          <tr><td>Loss</td><td>\(L = -[\,y \ln p + (1-y)\ln(1-p)\,]\)</td></tr>
+          <tr><td colspan="2"><strong>Backward pass</strong></td></tr>
+          <tr><td>Output error</td><td>\(\delta_2 = \frac{\partial L}{\partial z_2} = \frac{\partial L}{\partial p} \cdot \frac{\partial p}{\partial z_2} = p - y\)</td></tr>
+          <tr><td>Output weight</td><td>\(\frac{\partial L}{\partial w_2} = \delta_2 \cdot \frac{\partial z_2}{\partial w_2} = \delta_2\, a_1\)</td></tr>
+          <tr><td>Output bias</td><td>\(\frac{\partial L}{\partial b_2} = \delta_2 \cdot \frac{\partial z_2}{\partial b_2} = \delta_2\)</td></tr>
+          <tr><td>Back into hidden output</td><td>\(\frac{\partial L}{\partial a_1} = \delta_2 \cdot \frac{\partial z_2}{\partial a_1} = \delta_2\, w_2\)</td></tr>
+          <tr><td>Through the activation (hidden error)</td><td>\(\delta_1 = \frac{\partial L}{\partial z_1} = \frac{\partial L}{\partial a_1} \cdot \frac{\partial a_1}{\partial z_1} = \delta_2\, w_2\, a_1(1-a_1)\)</td></tr>
+          <tr><td>Hidden weight</td><td>\(\frac{\partial L}{\partial w_1} = \delta_1 \cdot \frac{\partial z_1}{\partial w_1} = \delta_1\, x\)</td></tr>
+          <tr><td>Hidden bias</td><td>\(\frac{\partial L}{\partial b_1} = \delta_1 \cdot \frac{\partial z_1}{\partial b_1} = \delta_1\)</td></tr>
+          <tr><td colspan="2"><strong>Optimizer step (plain gradient descent)</strong></td></tr>
+          <tr><td>Every weight and bias</td><td>\(\theta \leftarrow \theta - \eta \cdot \frac{\partial L}{\partial \theta}\) for \(\theta \in \{w_1, b_1, w_2, b_2\}\)</td></tr>
+        </table>
+        <p class="note">Pattern to remember: gradient of a weight = (error at its sum) × (the input it multiplies). To pass error back a layer: × the weight, then × the activation's slope.</p>
         <h3>1. Forward pass: input to loss</h3>
         <table>
           <tr><th>Step</th><th>Compute</th></tr>
