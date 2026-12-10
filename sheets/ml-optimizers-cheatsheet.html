@@ -200,6 +200,23 @@
           <tr><td>ReLU</td><td>1 if \(z \gt 0\), else 0</td></tr>
           <tr><td>Log loss + sigmoid</td><td>\(\frac{\partial L}{\partial z} = p - y\) (derivation in <a href="ml-losses-cheatsheet.html">losses</a>)</td></tr>
         </table>
+        <h3 id="my-derivations">My derivations (Thu 10 Dec, by hand)</h3>
+        <p><strong>1. Sigmoid's derivative, my route (substitution).</strong></p>
+        <ol>
+          <li>\(\sigma(z) = \frac{1}{1+e^{-z}}\). Chain rule, outside to inside: \(\frac{d}{dz}\sigma = -1 \cdot (1+e^{-z})^{-2} \cdot e^{-z} \cdot (-1) = \frac{e^{-z}}{(1+e^{-z})^2}\). The two \(-1\)s cancel; the exponent stays \(-z\) (my first try wrote \(e^{z}\) here: careful).</li>
+          <li>From \(\sigma = \frac{1}{1+e^{-z}}\): \(1 + e^{-z} = \frac{1}{\sigma}\), so \(e^{-z} = \frac{1}{\sigma} - 1 = \frac{1-\sigma}{\sigma}\).</li>
+          <li>Substitute: \(\sigma' = e^{-z} \cdot \left(\frac{1}{1+e^{-z}}\right)^2 = \frac{1-\sigma}{\sigma} \cdot \sigma^2\).</li>
+          <li>One \(\sigma\) cancels: \(\sigma' = \sigma(1-\sigma) = p(1-p)\).</li>
+        </ol>
+        <p><em>Other route:</em> split \(\frac{e^{-z}}{(1+e^{-z})^2} = \frac{1}{1+e^{-z}} \cdot \frac{e^{-z}}{1+e^{-z}} = \sigma \cdot (1-\sigma)\).</p>
+        <p><strong>2. Log loss (binary cross-entropy) gradient.</strong> \(L = -[\,y \ln p + (1-y)\ln(1-p)\,]\)</p>
+        <ol>
+          <li>Term 1: \(\frac{\partial}{\partial p}(-y \ln p) = -\frac{y}{p}\).</li>
+          <li>Term 2: \(\frac{\partial}{\partial p}\big(-(1-y)\ln(1-p)\big) = -(1-y) \cdot \frac{1}{1-p} \cdot (-1) = \frac{1-y}{1-p}\).</li>
+          <li>Common denominator: \(\frac{-y(1-p) + (1-y)p}{p(1-p)} = \frac{-y + py + p - py}{p(1-p)} = \frac{p - y}{p(1-p)}\).</li>
+          <li>Times sigmoid's slope: \(\frac{\partial L}{\partial z} = \frac{p-y}{p(1-p)} \cdot p(1-p) = p - y\).</li>
+        </ol>
+        <div class="note"><strong>My slip to avoid:</strong> \(y\) is the true label, a constant (0 or 1). It stays as a multiplier through the derivative, like any number. My first try dropped the \(-y\) and the \((1-y)\) and got \(\frac{1-3p}{p(1-p)}\). Keep each term whole; don't split \((1-y)\ln(1-p)\).</div>
         </details>
       </section>
       <section>
