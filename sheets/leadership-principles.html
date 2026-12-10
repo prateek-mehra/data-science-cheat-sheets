@@ -260,7 +260,7 @@
         <tr><td>L</td><td>Start simple; add a data source or branch only when data shows it pays. I now measure each component's contribution before keeping it.</td></tr>
       </table>
       <p><strong>90-second version:</strong> "In a design review, my CTO told me my polygon pipeline was over-engineered: three data sources and lots of edge-case branches that made it hard to understand and extend. My first instinct was to defend the edge cases, but I checked the data instead. Against ground truth, Google covered over 90% of outlets, and 90–95% of the polygons we finally picked came from Google anyway; the other two sources added complexity, not accuracy. I rebuilt it on Google alone and showed him the numbers. He approved it, and CI and runtime both dropped to about a quarter. Since then I measure what each component contributes before I keep it."</p>
-      <p class="note">Be ready for: "What did you lose by dropping OSM and EatClub data?" (the few outlets only they covered, and how those are handled now: <em>fill in</em>). Only say "my first instinct was to defend it" if true.</p>
+      <p class="note">Be ready for: "What did you lose by dropping OSM and EatClub data?" The 5–10 outlets (of ~500) where Google was weak: ops label the key polygons for those through a small UI. Only say "my first instinct was to defend it" if true.<br><strong>"Did you disagree with any of it?"</strong> (asked in Mock D; don't say "I can't remember"): "Mostly no, but I didn't want to drop coverage for the few outlets Google missed, so I proposed a manual labelling route for those 5–10 outlets instead of keeping two whole data sources. He agreed."</p>
       <div class="tags">Earn Trust (critical feedback) · Invent and Simplify · Dive Deep</div>
 
       <h3 id="s14">S14 · Blur check rolled back, camera configs fixed</h3>
@@ -323,6 +323,7 @@
         <li>What does a scientist own after launch: monitoring, retraining, on-call?</li>
         <li>What's the hardest open problem the team has this year?</li>
         <li>How are the LPs most visible day to day on this team?</li>
+        <li>What does a strong first six months look like for someone in this role?</li>
       </ul>
       </details>
     </section>
