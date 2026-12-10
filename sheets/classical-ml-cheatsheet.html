@@ -361,7 +361,7 @@ n_clusters = len(set(labels)) - (-1 in labels)</code></pre>
           <li><strong>Metric first:</strong> "Always saying 'not fraud' is 99% accurate with zero recall," so PR-AUC and recall at a fixed precision (or P@K / R@K for a review queue).</li>
           <li><strong>Training fixes:</strong> class-weighted loss (up-weights the rare positives) or resampling (oversample/SMOTE the minority, undersample the majority) on the <em>training fold only</em>; or focal loss. Careful: <em>focal loss</em> down-weights easy examples of <em>either</em> class so training focuses on hard ones; it is not "penalize hard negatives." Augmentation is hard on tabular data; for images or text it works.</li>
           <li><strong>Threshold</strong> from the cost of each error, not 0.5.</li>
-          <li><strong>Recalibrate</strong> after re-weighting or resampling: the model now thinks fraud is more common than 1%, so its probabilities are inflated.</li>
+          <li><strong>Recalibrate</strong> after re-weighting or resampling, never before (resampling would undo it): the model now thinks fraud is more common than 1%, so its probabilities are inflated.</li>
           <li><strong>Test on the natural distribution</strong> (1% fraud), never on a resampled set.</li>
         </ol></td></tr>
         <tr><td>Threshold</td><td>Pick it from the cost of each error, not 0.5. A false accusation costs more than a miss, so tune for precision. For a single act-or-not decision: act if \(p \gt \text{cost}/\text{benefit}\) (<a href="probability-cheatsheet.html#expected-value-decisions">expected value decisions</a>).</td></tr>
