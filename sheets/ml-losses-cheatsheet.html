@@ -33,7 +33,7 @@
     /* LaTeX formulas rendered by MathJax */
     .formula { display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden; vertical-align: middle; }
     .formula mjx-container { margin: 0 !important; }
-    .math-block { margin-top: 10px; }
+    .math-block { margin-top: 10px; overflow-x: auto; overflow-y: hidden; }
     .math-block p { margin: 4px 0; color: var(--muted); }
     mjx-container[display="true"] { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
     .math-block mjx-container[display="true"] { margin: 4px 0 !important; }
@@ -214,6 +214,48 @@
           <tr><td>Triplet</td><td><span class="formula">\(\max(0,\, d(a,p) - d(a,n) + m)\)</span></td><td>Metric learning: anchor-positive closer than anchor-negative by margin \(m\). Anchor = a face, positive = another photo of the same person, negative = a different person; goal <span class="formula">\(d(a,p) + m \lt d(a,n)\)</span>. \(d\) is usually Euclidean on L2-normalized embeddings (e.g. 128-d face embeddings), so cosine ranks the same.</td></tr>
           <tr><td>InfoNCE</td><td><span class="formula">\(-\log \frac{\exp(\mathrm{sim}(q,k^+)/\tau)}{\sum_j \exp(\mathrm{sim}(q,k_j)/\tau)}\)</span></td><td>Contrastive representation learning; identify a positive among negatives. See <a href="#softmax-infonce">Softmax → InfoNCE</a>.</td></tr>
           <tr><td>Pairwise ranking</td><td><span class="formula">\(-\log \sigma(s^+ - s^-)\)</span></td><td>Learn relative order for search, recommendation, and ranking.</td></tr>
+        </table>
+        </details>
+      </section>
+      <section id="face-embedding-losses" class="full">
+        <details class="card"><summary><h2>Face embedding losses: softmax, triplet, dlib, CosFace, ArcFace</h2></summary>
+        <p>All of these train a network \(f\) that maps a face to an embedding; they differ in how the loss shapes the embedding space. \(x_i\) = embedding of face \(i\), \(y_i\) = its identity (person), \(N\) = batch size.</p>
+
+        <h3>Plain softmax cross-entropy (the baseline)</h3>
+        <div class="math-block">\[ \mathcal{L}_{\text{softmax}} = -\frac{1}{N}\sum_{i=1}^{N} \log \frac{e^{W_{y_i}^{\top} x_i + b_{y_i}}}{\sum_{j} e^{W_j^{\top} x_i + b_j}} \]
+        <p>Classifies identities; separates them but doesn't make clusters tight, so it's weak for unseen faces.</p></div>
+
+        <h3>FaceNet: triplet loss</h3>
+        <div class="math-block">\[ \mathcal{L}_{\text{triplet}} = \sum_{(a,p,n)} \max\!\big(0,\; d_{ap} - d_{an} + \alpha\big) \]
+        \[ d_{ap} = \lVert f(a) - f(p) \rVert_2^2 \]
+        \[ d_{an} = \lVert f(a) - f(n) \rVert_2^2 \]
+        \[ \alpha \approx 0.2 \]
+        <p>Anchor \(a\), positive \(p\) (same person), negative \(n\) (different person), embeddings L2-normalised. The anchor must be closer to the positive than to the negative by margin \(\alpha\). Needs hard-triplet mining; slow to train.</p></div>
+
+        <h3>dlib: pairwise hinge (contrastive-style) metric loss</h3>
+        <div class="math-block">\[ \begin{aligned} \mathcal{L}_{\text{dlib}} = &\sum_{\text{same}(i,j)} \max\!\big(0,\; d_{ij} - (\tau - \delta)\big) \\ +\; &\sum_{\text{diff}(i,j)} \max\!\big(0,\; (\tau + \delta) - d_{ij}\big) \end{aligned} \]
+        <div class="math-block">\[ d_{ij} = \lVert x_i - x_j \rVert_2, \qquad \tau = 0.6,\ \ \delta = 0.04 \]</div>
+        <p>Same-person pairs are pushed below 0.56 and different people above 0.64, in Euclidean space; hence matching at distance < 0.6 (yours: 0.52). (dlib's <code>loss_metric</code>, approximately; in practice it focuses on the hardest pairs in each batch.)</p></div>
+
+        <h3>CosFace: additive cosine margin</h3>
+        <div class="math-block">\[ \mathcal{L} = -\frac{1}{N}\sum_{i=1}^{N} \log \frac{e^{\,z_{y_i}}}{e^{\,z_{y_i}} + \sum_{j \neq y_i} e^{\,s\cos\theta_j}} \]
+        \[ \text{CosFace: } z_{y_i} = s(\cos\theta_{y_i} - m), \quad m \approx 0.35 \]
+        <p>Same softmax as ArcFace below; only the true class's logit \(z_{y_i}\) differs: subtract the margin from the cosine instead of adding it to the angle.</p></div>
+
+        <h3>ArcFace: additive angular margin</h3>
+        <div class="math-block">\[ \mathcal{L} = -\frac{1}{N}\sum_{i=1}^{N} \log \frac{e^{\,z_{y_i}}}{e^{\,z_{y_i}} + \sum_{j \neq y_i} e^{\,s\cos\theta_j}} \]
+        \[ \text{ArcFace: } z_{y_i} = s\cos(\theta_{y_i} + m) \]
+        <div class="math-block">\[ \cos\theta_j = \frac{W_j^{\top} x_i}{\lVert W_j \rVert \, \lVert x_i \rVert} \]
+        \[ s \approx 64,\quad m \approx 0.5\ \text{rad} \]</div>
+        <p>Softmax on scaled cosine logits with a margin added to the true class's <em>angle</em> only. <strong>Example:</strong> a face at 37° from its own identity (cos 0.80) is scored as cos(37° + 28.6°) ≈ 0.41, so it still loses to another identity at 60° (cos 0.5) until it moves closer: tight angular clusters with gaps. Compare faces by cosine.</p></div>
+
+        <table>
+          <tr><th>Loss</th><th>Space and how it separates people</th></tr>
+          <tr><td>Softmax</td><td>Separates classes, no margin; clusters loose</td></tr>
+          <tr><td>Triplet (FaceNet)</td><td>Euclidean; anchor–positive closer than anchor–negative by \(\alpha\)</td></tr>
+          <tr><td>dlib pairwise hinge</td><td>Euclidean; same pairs &lt; 0.56, different &gt; 0.64</td></tr>
+          <tr><td>CosFace</td><td>Angular; \(\cos\theta - m\)</td></tr>
+          <tr><td>ArcFace</td><td>Angular; \(\cos(\theta + m)\), the most common today</td></tr>
         </table>
         </details>
       </section>
