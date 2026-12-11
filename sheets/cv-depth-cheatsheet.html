@@ -293,6 +293,21 @@
         <tr><td>Profile first</td><td>Measure where time goes: decode, preprocessing, inference, NMS, upload. Often the model isn't the bottleneck.</td></tr>
         <tr><td>Report latency as</td><td>p50 and p99 on the target hardware, not the mean on a dev GPU.</td></tr>
       </table>
+      <h3 id="int8-ruler">Why INT8 needs each layer's range: the 256-tick ruler</h3>
+      <p>INT8 stores only the integers −128 to 127. Each real value \(x\) is kept as the nearest tick: \(x \approx \text{scale} \times \text{integer}\), with \(\text{scale} = \frac{\text{largest value expected}}{127}\). So before converting you must choose the ruler's length, and that is the layer's value range.</p>
+      <p><strong>Store:</strong> integer = round(\(x\) ÷ scale), clipped to [−128, 127]. <strong>Read back:</strong> integer × scale. Example layer whose outputs really run from about −6 to +6:</p>
+      <table>
+        <tr><th>Ruler</th><th>Store, then read back</th></tr>
+        <tr><td><strong>±6 (right)</strong>, scale 6/127 ≈ 0.047</td><td>3.0 ÷ 0.047 ≈ 63.5 → <strong>64</strong> → 64 × 0.047 ≈ <strong>3.02</strong> ✓. And 0.30 → 6, 0.35 → 7: still different ✓</td></tr>
+        <tr><td>±1 (too short), scale ≈ 0.0079</td><td>3.0 ÷ 0.0079 ≈ 381 → <strong>clipped to 127</strong> → 127 × 0.0079 ≈ <strong>1.0</strong> ✗ big values lost</td></tr>
+        <tr><td>±100 (too long), scale ≈ 0.79</td><td>0.30 ÷ 0.79 ≈ 0.38 → <strong>0</strong>; 0.35 ÷ 0.79 ≈ 0.44 → <strong>0</strong> ✗ small differences lost, ticks wasted</td></tr>
+      </table>
+      <ul>
+        <li><strong>Weights</strong> are fixed numbers in the model file: read their min and max once, no images needed.</li>
+        <li><strong>Activations</strong> are what a layer <em>outputs</em> and change with every input (a dark frame vs a bright one). The only way to know their range is to run <strong>representative</strong> images through the FP32 model and record it: that's the <strong>calibration set</strong> (a few hundred unlabeled frames). Nothing is trained.</li>
+        <li><strong>Bad calibration hurts:</strong> calibrate only on bright daytime frames and night frames get clipped in production, so recall drops (one plausible cause of 80% → 69.8% after export).</li>
+      </ul>
+      <p><strong>Say:</strong> "INT8 has 256 levels, so each layer needs a scale matched to its value range. Weights' ranges are known, but activations depend on the input, so post-training quantization runs a few hundred representative images through the FP32 model to measure them; too narrow a range clips, too wide wastes levels."</p>
       <div class="mine">My work: YOLOv8n spoof detector at 320x320 INT8 with OpenVINO, 75 ms a frame on an Intel UHD 630. Async FIFO capture cut broken streams from 1% to 0.1%. Scale OCR at 0.99 s p99.</div>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
