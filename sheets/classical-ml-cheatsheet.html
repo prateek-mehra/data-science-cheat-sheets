@@ -116,6 +116,27 @@
         <tr><td>6</td><td>0</td><td>26</td></tr>
       </table>
       <p>A useful feature also "earns": the data pushes its weight back up. If it earns more than the L1 fee, it survives; if it earns less, it ends at exactly 0. That's why L1 selects features. In math, L1's pull is \(\lambda\) (constant, toward 0), while L2's is \(2\lambda w\), which fades as \(w\) shrinks.</p>
+      <h3 id="ridge-lasso-derivatives">Ridge and lasso, derived</h3>
+      <p>Setup: \(n\) rows, design matrix \(X\), targets \(y\), weights \(w\). Convention: mean squared error with \(\tfrac{1}{2n}\) (the \(\tfrac12\) cancels the 2 from differentiating; scikit-learn's lasso uses it).</p>
+      <p><strong>Ridge (L2).</strong></p>
+      <div class="math-block">\[ L(w) = \frac{1}{2n}\lVert y - Xw \rVert^2 + \frac{\lambda}{2}\lVert w \rVert^2 \]</div>
+      <div class="math-block">\[ \nabla_w L = -\frac{1}{n}X^{\top}(y - Xw) + \lambda w \]</div>
+      <ul>
+        <li><strong>Closed form:</strong> set the gradient to 0: \((X^{\top}X + n\lambda I)\,w = X^{\top}y\), so \(w = (X^{\top}X + n\lambda I)^{-1}X^{\top}y\). Adding \(n\lambda I\) also makes the matrix invertible when features are collinear.</li>
+        <li><strong>Gradient step = weight decay:</strong> \(w \leftarrow (1 - \eta\lambda)\,w - \eta\,g\). (\(g\) = the data gradient). Each step first shrinks every weight by a fixed <em>percentage</em>, then follows the data.</li>
+        <li><strong>One feature, no bias:</strong> \(\frac{dL}{dw} = -\frac{1}{n}\sum_i x_i(y_i - w x_i) + \lambda w\), so \(w = \frac{\sum x_i y_i}{\sum x_i^2 + n\lambda}\): the larger \(\lambda\), the smaller \(w\), but never exactly 0.</li>
+      </ul>
+      <p><strong>Lasso (L1).</strong></p>
+      <div class="math-block">\[ L(w) = \frac{1}{2n}\lVert y - Xw \rVert^2 + \lambda\lVert w \rVert_1 \]</div>
+      <div class="math-block">\[ \frac{\partial L}{\partial w_j} = g_j + \lambda\,\operatorname{sign}(w_j) \]</div>
+      <div class="math-block">\[ g_j = -\frac{1}{n}x_j^{\top}(y - Xw) \]</div>
+      <ul>
+        <li><strong>That holds for \(w_j \neq 0\). At \(w_j = 0\):</strong> \(|w_j|\) has a kink, so use the subgradient: \(\lambda\operatorname{sign}(w_j)\) can be anything in \([-\lambda, \lambda]\). Zero is optimal whenever \(|g_j| \le \lambda\): the data's push is weaker than the flat fee, so the weight stays at <strong>exactly 0</strong>.</li>
+        <li><strong>No closed form;</strong> solve by coordinate descent or proximal gradient. Each step applies <strong>soft-thresholding</strong>: \(S(z, t) = \operatorname{sign}(z)\,\max(|z| - t,\ 0)\).</li>
+        <li><strong>Proximal gradient step:</strong> \(w \leftarrow S\big(w - \eta\,g,\ \eta\lambda\big)\): take the data step, then subtract a <em>flat</em> \(\eta\lambda\) from each weight's size, clipping at 0.</li>
+        <li><strong>One feature, standardised (\(\tfrac1n\sum x_i^2 = 1\)):</strong> \(w = S(\rho, \lambda)\) with \(\rho = \frac1n\sum x_i y_i\). If \(|\rho| \le \lambda\), \(w = 0\) exactly; otherwise it is \(\rho\) shrunk by \(\lambda\). Compare ridge: \(w = \frac{\rho}{1 + \lambda}\), scaled down, never 0.</li>
+      </ul>
+      <div class="note"><strong>Say:</strong> "Ridge's gradient adds \(\lambda w\), a pull proportional to the weight, so it shrinks smoothly and has a closed form \((X^\top X + n\lambda I)^{-1}X^\top y\). Lasso adds \(\lambda\,\mathrm{sign}(w)\), a constant pull; it isn't differentiable at 0, and the subgradient condition \(|g_j| \le \lambda\) is exactly when a weight stays at zero. In practice it's solved with soft-thresholding."</div>
       <div class="note">The same thing as a picture: L1's penalty has corners on the axes, so the loss contour usually touches it at a point where some weights are 0.</div>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
