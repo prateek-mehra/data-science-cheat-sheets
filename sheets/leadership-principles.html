@@ -301,12 +301,35 @@
       </details>
     </section>
 
+    <section class="full" id="interview-learnings">
+      <details class="card"><summary><h2>Learnings from past interviews</h2></summary>
+      <h3>First technical round: three LP questions, each with a science deep dive</h3>
+      <p class="note">~60 min with an Applied Scientist and a shadow. Each section was one behavioural question, then "go deeper into the science": how it works, why the old method failed, what the alternatives were.</p>
+      <ol>
+        <li><strong>State the problem in one sentence before any detail.</strong> "Goal: flag cameras whose <em>view</em> changed, not changes inside the view." Without it, the science deep dive lost ~8 minutes while the interviewer worked out what was being detected.</li>
+        <li><strong>Answer the question that was asked, with a story from the bank and its numbers.</strong> "Review work outside your field" isn't "a new thing I built". The RAG and VLM answers left out Hit@10 0.90, MRR 0.78, USD 0.00023 a frame and 579 cameras flagged.</li>
+        <li><strong>Explain the mechanism, not the symptom.</strong> "SSIM gave false positives" is a symptom; "SSIM scores pixel change, so a restocked shelf looks like a moved camera" is the science. Then name the alternative you'd compare against.</li>
+      </ol>
+      <table>
+        <tr><th>Asked</th><th>Ideal answer</th></tr>
+        <tr><td>A time you uncovered a significant problem in your team. How did you communicate it to your manager and stakeholders?</td><td>Lead with <strong>S1's broken streams</strong> (Dive Deep: 1% → 0.1%) or a hand-off story told with STAR: the evidence first (e.g. turnaround slipped from 3–4 days to 2 weeks; stale model versions and dead paths in the serving code), then what <em>I</em> did (traced the cause, showed a one-page flow of who owns which step, proposed the fix), then the result (back to ~3 days). If the interviewer's recap is wrong, correct it.</td></tr>
+        <tr><td>A time you had to communicate a change of direction that others had concerns about</td><td>Their concern in their words first ("we'd have to maintain a patched fork through every upstream upgrade"), how you checked you'd understood it, then the mitigation: a tested patch and template, a knowledge transfer, rollout to one outlet with a rollback plan. A rollback that the plan contained is a good outcome. See <a href="#s14">S14</a>. Keep it to 3 minutes.</td></tr>
+        <tr><td>Keeping up with fast-moving research to change a project decision; then "why did the old method fail, and why does the new one work?"</td><td><a href="#card-story-bank-star">S2</a>: SSIM and motion percentage measure <strong>pixel/structural change</strong>, so people and restocked shelves look like a moved camera (worse under low ceilings). A camera move is a <strong>global geometric</strong> change: ORB keypoints vs. a reference frame plus a RANSAC homography (low inlier ratio or large shift = moved; moving objects are outliers). The VLM adds <strong>semantics</strong> (is this still the dining area?), which also catches cameras mapped to the wrong area. Its score: a 0–1 rating or P("yes"), thresholded for precision. Numbers: ~100% precision, ~55% recall, USD 0.00023 a frame.</td></tr>
+        <tr><td>A time you reviewed scientific work outside your primary field. How did you prepare and run the review?</td><td>A <em>review</em> story, not a build story: what you were asked to review → how you got up to speed (key paper, a survey, the simplest baseline, reproducing on a small sample) → what you found (leakage, a weak baseline, a wrong metric) → how you gave the feedback ("solid / fix / test next") → the outcome. Needs a real story; see the gaps below.</td></tr>
+        <tr><td>Go deeper: how does your RAG pipeline work?</td><td>AST chunks at method level with class/file/path metadata → <strong>hybrid</strong> BM25 + code embeddings in pgvector → IVFFlat (the query is compared with cluster <strong>centroids</strong>, the mean of each cluster; <code>ivfflat.probes</code> defaulted to 1, which cut recall until tuned on a latency/recall benchmark) → top 30 → rerank → top 8 → answer with file:line citations. Then the numbers from <a href="#card-story-bank-star">S9</a>.</td></tr>
+      </table>
+      <p class="note">Domain-aware questions back (how they handle sparse hard negatives, whether drift in their own error rates feeds planning) landed well; prepare two from the team's product area.</p>
+      </details>
+    </section>
+
     <section>
       <details class="card"><summary><h2>Gaps to fill before the call</h2></summary>
       <p>These need real details from you. I didn't invent them.</p>
       <ul>
         <li><strong>Have Backbone; Disagree and Commit.</strong> Pick a real disagreement: for example, if you argued for a precision-first threshold (S1, S5) or for dropping the burnt-pizza POC (S10). Note who disagreed, your data, the outcome, and whether you committed to a decision you disagreed with.</li>
         <li><strong>Failure story.</strong> S10 works. Add what you'd do differently (check annotator agreement first) and what the time went to instead.</li>
+        <li><strong>Reviewed scientific work outside my field.</strong> Asked in a first round, and there was no story for it. Pick a real case (a teammate's forecasting or NLP model, a vendor's accuracy claim, an LLM benchmark you checked): how you prepared, what you found, how you gave the feedback, what changed.</li>
+        <li><strong>Uncovered a significant problem and told my manager.</strong> Tell it with S1's broken streams or the model hand-off story, with the evidence and what <em>you</em> did.</li>
         <li><strong>Tight deadline.</strong> Which project had a hard date, and what did you cut to hit it?</li>
         <li><strong>S7 result.</strong> One incident the dashboards caught before the business noticed.</li>
         <li><strong>S12 result.</strong> One mentee's outcome.</li>

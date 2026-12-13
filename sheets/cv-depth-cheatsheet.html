@@ -378,6 +378,7 @@
           <li><strong>How does a 3D point map to a pixel?</strong> Pinhole model: \(s\,[u, v, 1]^\top = K\,[R \mid t]\,[X, Y, Z, 1]^\top\). Extrinsics \([R \mid t]\) move world to camera coordinates; intrinsics \(K\) (focal lengths \(f_x, f_y\), principal point \(c_x, c_y\)) project to pixels; then lens-distortion correction. Calibrate with a checkerboard (<code>cv2.calibrateCamera</code>).</li>
           <li><strong>How is a panorama stitched?</strong> Detect and describe keypoints (SIFT/ORB) → match (ratio test) → estimate a <strong>homography</strong> with RANSAC → warp one image onto the other (cylindrical projection for wide panoramas) → blend the seam (feathering or multi-band). <code>cv2.Stitcher</code> does all of it.</li>
           <li><strong>How does Canny edge detection work?</strong> Gaussian blur → image gradients (Sobel) for magnitude and direction → <strong>non-maximum suppression</strong> thins edges to 1 px → <strong>double threshold + hysteresis</strong> keeps weak edges only if connected to strong ones.</li>
+          <li><strong>Has this camera been moved, or is it seeing a different area?</strong> Pixel scores (SSIM, frame differencing, motion %) can't tell content change from viewpoint change: people and restocked shelves score like a moved camera. Use geometry: ORB keypoints in the current frame vs. a per-camera reference → ratio-test matches → <strong>RANSAC homography</strong>. Many inliers and a near-identity transform means the same view; a low inlier ratio or a large shift/rotation means it moved. Moving objects become outliers, so they don't matter. Add a VLM or scene classifier when you also need semantics ("is this the kitchen?") to catch mis-mapped cameras.</li>
           <li><strong>Classical feature extractors?</strong> Harris/Shi–Tomasi corners, SIFT/SURF/ORB keypoints + descriptors, HOG (gradient histograms, used with SVMs for pedestrians), LBP textures.</li>
         </ul>
       </details>
@@ -404,6 +405,23 @@
 
     <section id="interview-learnings">
       <details class="card"><summary><h2>Learnings from past interviews</h2></summary>
+
+      <h3>Edge CV project deep dive: evaluation, quantisation, drift, cost</h3>
+      <p class="note">Hiring-manager round for an edge CV role (in-vehicle camera): ~13 min on one deployed project, then drift, AI-tool use and a short coding question.</p>
+      <p><strong>Top 3 fixes</strong></p>
+      <ol>
+        <li><strong>Face drift is template ageing: refresh the gallery, don't retrain.</strong> The embedding model is fixed. Update the stored embedding after confident, live matches, or re-enrol.</li>
+        <li><strong>Quantisation answers need numbers:</strong> FP32 vs INT8 precision and recall at the same threshold, latency before → after, and the calibration set used.</li>
+        <li><strong>Make a cost claim add up out loud:</strong> the currency, unit × count, and which part is avoided capex vs recovered hours (an upper bound unless measured).</li>
+      </ol>
+      <table>
+        <tr><th>Asked</th><th>Ideal answer</th></tr>
+        <tr><td>How did you evaluate the anti-spoof check?</td><td>Stratified test set (outlet, lighting, camera area), 50/50 genuine vs simulated proxy attempts. Pick the threshold for ~100% precision; recall ~70% per frame is fine because several frames, retries and daily check-ins compound it. Give the <a href="statistics-cheatsheet.html#rule-of-three">rule of three</a> bound for "no false accepts in n".</td></tr>
+        <tr><td>Good offline, bad in production?</td><td>Name the gap (office test vs kitchen outlets: dark rectangles → false positives), the fix (varied data, a stronger detector) and how you caught it (pilot-outlet audit).</td></tr>
+        <tr><td>How did you keep precision after quantising?</td><td>OpenVINO post-training INT8, calibrated on a few hundred real frames. Compare against FP32 on the same set, re-tune the threshold, keep sensitive layers in FP16 if needed, run on fewer frames to save latency.</td></tr>
+        <tr><td>Have you seen data drift?</td><td>Per-person: template ageing → gallery refresh or multi-template. Per-site: lighting, angle, new device → watch score distributions, reject/retry rate per site, PSI on brightness and blur, plus a weekly audited sample. Retrain the detector when audited metrics move.</td></tr>
+        <tr><td>Edge vs cloud models in one product?</td><td>Cascade: the edge model is tuned for <strong>recall</strong> (quantised, small, sends candidate events); the cloud model is tuned for <strong>precision</strong> (a large video model on the clip). Alert only when both agree.</td></tr>
+      </table>
 
       <h3>Amazon depth self-check (Dec 2026): 9.5/16</h3>
       <p class="note">Eight depth questions on CNNs, detection and the attendance project. How the system was tested came across well; exact fundamentals were weaker.</p>

@@ -264,8 +264,10 @@
           <tr><td>Heapify</td><td><code class="py"><span class="n">heapq</span><span class="o">.</span><span class="n">heapify</span><span class="p">(</span><span class="n">a</span><span class="p">)</span></code></td><td>O(n)</td></tr>
           <tr><td>Max-heap</td><td><code class="py"><span class="n">heappush</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="o">-</span><span class="n">x</span><span class="p">)</span></code></td><td>O(log n)</td></tr>
           <tr><td>Pair priority</td><td><code class="py"><span class="n">heappush</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="p">(</span><span class="n">dist</span><span class="p">,</span> <span class="n">node</span><span class="p">))</span></code></td><td>O(log n)</td></tr>
+          <tr><td>Ties in insertion order</td><td><code>heappush(h, (prio, seq, item)); seq += 1</code></td><td>O(log n)</td></tr>
+          <tr><td>Remove from the middle (lazy deletion)</td><td>Delete from a side dict only; when popping, skip entries the dict no longer matches. Guard with <code>while h:</code>, not "pop until valid".</td><td>O(log n) amortised</td></tr>
         </table>
-        <div class="note">Dijkstra, top k, merge k sorted lists, median stream.</div>
+        <div class="note">Dijkstra, top k, merge k sorted lists, median stream, task / triage queues with cancellation.</div>
         </details>
       </section>
       <section class="wide">
@@ -471,6 +473,11 @@
         <table>
           <tr><th>Pattern</th><th>Syntax snapshot</th><th>When it appears</th></tr>
           <tr><td>Two pointers</td><td><code class="py"><span class="n">l</span><span class="p">,</span> <span class="n">r</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">a</span><span class="p">)</span><span class="o">-</span><span class="mi">1</span></code> then move one side</td><td>sorted arrays, palindrome, pair sum</td></tr>
+          <tr><td>Partition in place</td><td><pre><code>l, r = 0, len(a) - 1
+while l &lt; r:
+    if good(a[l]): l += 1
+    elif not good(a[r]): r -= 1
+    else: a[l], a[r] = a[r], a[l]</code></pre></td><td>odd/even, negatives first, move zeros (O(1) space)</td></tr>
           <tr><td>Sliding window</td><td><pre><code class="py"><span class="n">l</span> <span class="o">=</span> <span class="mi">0</span>
 <span class="k">for</span> <span class="n">r</span><span class="p">,</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">a</span><span class="p">):</span>
     <span class="o">...</span>      <span class="c1"># grow: add a[r]</span>
@@ -609,6 +616,33 @@
       <section class="full" id="interview-learnings">
         <details class="card"><summary><h2>Learnings from past interviews</h2></summary>
 
+        <h3>Partition an array in place: odd numbers left, even right</h3>
+        <p class="note">Easy array question at the end of a hiring-manager round. O(n) extra space first, then O(1). Took ~19 min; the interviewer's test <code>[1, 3, 4]</code> broke the pointers and time ran out.</p>
+        <p><strong>Top 3 fixes</strong></p>
+        <ol>
+          <li><strong>Pointers at both ends, moving inward.</strong> Starting the second pointer next to the first turns it into a messy scan. Use <code>l = 0, r = n - 1</code> and <code>while l &lt; r</code>.</li>
+          <li><strong>Say the invariant before typing:</strong> everything before <code>l</code> is odd, everything after <code>r</code> is even. Each branch either keeps it or swaps to restore it. No flag variables.</li>
+          <li><strong>Dry-run the edge cases yourself first:</strong> <code>[]</code>, <code>[2]</code>, all odd, all even, already partitioned (<code>[1, 3, 4]</code>).</li>
+        </ol>
+        <table>
+          <tr><th>Asked</th><th>Ideal answer</th><th>Cost</th></tr>
+          <tr><td>Odds left, evens right, any way</td><td>Two lists, then <code>odds + evens</code> (stable)</td><td>O(n) time, O(n) space</td></tr>
+          <tr><td>Same, without extra memory</td><td>Opposite-end two pointers, swap when the left holds an even and the right an odd. Or one write pointer: for each odd <code>a[i]</code>, swap it to <code>a[w]</code> and do <code>w += 1</code> (keeps the odds' order).</td><td>O(n), O(1)</td></tr>
+          <tr><td>Three groups (e.g. 0s, 1s, 2s)</td><td>Dutch national flag: <code>lo</code>, <code>mid</code>, <code>hi</code>; swap 0s to <code>lo</code>, 2s to <code>hi</code>, and don't advance <code>mid</code> after a swap with <code>hi</code></td><td>O(n), O(1)</td></tr>
+        </table>
+        <pre><code>def partition(a):
+    l, r = 0, len(a) - 1
+    while l &lt; r:
+        if a[l] % 2:            # odd already on the left
+            l += 1
+        elif a[r] % 2 == 0:     # even already on the right
+            r -= 1
+        else:                   # even left, odd right: swap
+            a[l], a[r] = a[r], a[l]
+            l += 1; r -= 1
+    return a
+# Same pattern: move zeros, Dutch flag (3 pointers), negatives before positives.</code></pre>
+
         <h3>Design a class: transit check-in averages, and a priority task queue with waiting time</h3>
         <p class="note">Problem-solving round: two "implement this class" questions in ~50 min, any editor, screen shared. Judged on approach, not on passing every test.</p>
         <p><strong>Top 3 fixes</strong></p>
@@ -724,6 +758,73 @@ print(network_a.checkedInSet is network_b.checkedInSet)  # True</code></pre>
           <li><strong>Rename everywhere, including <code>__init__</code>.</strong> After a rename, <code>self.total_wait += self.clock</code> read an attribute <code>__init__</code> no longer set: <code>AttributeError</code> on the first <code>executeTask</code>. <code>+=</code> reads before it writes, so the attribute must already exist.</li>
           <li><strong><code>raise</code> an error, don't <code>return</code> it.</strong> <code>return ValueError("not checked in")</code> hands back an exception object as if it were a normal result, and the caller carries on.</li>
           <li><strong>Dicts have no <code>.remove</code>.</strong> Use <code>del d[k]</code>, or <code>d.pop(k)</code>, which also returns the value: <code>start, t0 = self.active.pop(id)</code> reads and deletes in one step.</li>
+        </ul>
+
+        <h3>Practice · Triage queue: priority, cancellation and per-key averages</h3>
+        <p class="note">Timed 15-min follow-up to the problem above: <code>addPatient(id, name, severity, arrival)</code>, <code>treatNext(t)</code> (lowest severity first, earlier arrival on ties; wait = <code>t − arrival</code>), <code>leave(id, t)</code>, and <code>getAverageWait(severity=None)</code> in O(1). Bonus: a patient who left can come back. First attempt crashed on line one at 17 min; the core passed after 33 min.</p>
+        <p><strong>Top 3 fixes</strong></p>
+        <ol>
+          <li><strong>Get a slice running by minute 8.</strong> Write <code>__init__</code> with every field, then <code>addPatient</code> + <code>treatNext</code>, and run the first four lines of the example. Extend only after that. A version that runs with one method missing beats a complete one that crashes on line one.</li>
+          <li><strong>For every dict, ask "when does an entry leave?"</strong> <code>waiting</code> needed two exits, <code>leave</code> <em>and</em> treatment. Missing the second meant a treated patient could never be admitted again, and an old heap entry for them was treated a second time.</li>
+          <li><strong>Skim the whole statement, bonus included, before coding.</strong> The bonus (leave, then come back) pointed straight at the stale-entry problem the core design has to handle.</li>
+        </ol>
+        <table>
+          <tr><th>Asked</th><th>Ideal answer</th><th>Cost</th></tr>
+          <tr><td>Most urgent first, earlier arrival on ties</td><td>Min-heap of <code>(severity, arrival, seq, id)</code>. See <a href="#heap">Heap</a>.</td><td>O(log n)</td></tr>
+          <tr><td>A waiting patient leaves</td><td><strong>Lazy deletion</strong>: a heap can't remove from the middle, so delete from <code>waiting</code> only, and let <code>treatNext</code> skip entries that no longer match.</td><td>O(1), skipped on pop</td></tr>
+          <tr><td>They come back with the same id</td><td>Store the visit's <code>seq</code> in <code>waiting</code>; a popped entry is live only if <code>waiting.get(id) == seq</code>. The old entry's <code>seq</code> no longer matches.</td><td>O(1)</td></tr>
+          <tr><td>Average wait, overall or per severity, in O(1)</td><td><code>stats: severity → [total, count]</code> plus overall <code>total</code> and <code>count</code>, updated on treatment. Don't loop or zip two dicts' <code>.values()</code>.</td><td>O(1)</td></tr>
+        </table>
+        <pre><code>import heapq
+
+class TriageQueue:
+    def __init__(self):
+        self.heap = []      # (severity, arrival, seq, patientId)
+        self.waiting = {}   # patientId -&gt; seq of their current visit
+        self.seq = 0
+        self.stats = {}     # severity -&gt; [total_wait, count]
+        self.total = 0
+        self.count = 0
+
+    def addPatient(self, patientId, name, severity, arrivalTime):
+        if patientId in self.waiting:
+            raise ValueError("already waiting")
+        self.waiting[patientId] = self.seq
+        heapq.heappush(self.heap, (severity, arrivalTime, self.seq, patientId))
+        self.seq += 1
+
+    def leave(self, patientId, t):
+        if patientId not in self.waiting:
+            raise ValueError("not waiting")
+        del self.waiting[patientId]            # heap entry is now stale
+
+    def treatNext(self, t):
+        while self.heap:                       # never "pop until valid": it can empty the heap
+            sev, arr, seq, pid = heapq.heappop(self.heap)
+            if self.waiting.get(pid) != seq:   # left, or an old visit: skip
+                continue
+            del self.waiting[pid]              # exit #2: treated
+            wait = t - arr
+            s = self.stats.setdefault(sev, [0, 0])
+            s[0] += wait
+            s[1] += 1
+            self.total += wait
+            self.count += 1
+            return pid
+        return None
+
+    def getAverageWait(self, severity=None):
+        if severity is None:
+            return self.total / self.count if self.count else 0.0
+        total, n = self.stats.get(severity, (0, 0))
+        return total / n if n else 0.0</code></pre>
+        <p><strong>Bugs on the way</strong> (each found by running the example or one edge case):</p>
+        <ul class="asked">
+          <li><strong>A field read but never set in <code>__init__</code></strong> (<code>self.patientInfo</code>, <code>self.priority</code>): <code>AttributeError</code> on the first call. Third time in two days, so check it before running anything.</li>
+          <li><strong><code>queue = {}</code> for a heap.</strong> <code>heappush</code> needs a list.</li>
+          <li><strong><code>d[k] += x</code> on a new key</strong> raises <code>KeyError</code>. Use <code>d.setdefault(k, [0, 0])</code> or <code>defaultdict</code>.</li>
+          <li><strong>"Pop until valid" without an empty check.</strong> <code>while pid not in waiting: heappop(h)</code> raises <code>IndexError</code> when only stale entries are left. Loop on <code>while h:</code> and return <code>None</code> after it.</li>
+          <li><strong>A test line that raises at module level</strong> (<code>leave(2, 15)</code>, expected <code>ValueError</code>) stops the file from importing. Put the example under <code>if __name__ == "__main__":</code> and wrap expected errors in <code>try</code>.</li>
         </ul>
 
         <h3>Implement an LRU cache</h3>
