@@ -224,6 +224,11 @@
           <p>YOLOv8n (the smallest variant), 320×320 input, exported to OpenVINO IR and quantised to INT8 with post-training quantisation, running on the iGPU. Lower resolution and INT8 together give the biggest speed-up; the spoof object (a phone held up to the camera) is large in the frame, so 320 px is enough.</p>
           <p><span class="gap" data-n="">Known: YOLOv8n before export had 100% precision and 80% recall; the chosen OpenVINO INT8 320x320 export has 100% precision, 69.8% recall, 75 ms a frame. Part of that recall drop may come from the smaller 320 px input, not INT8 alone. Confirm: FP32 latency before export, and calibration set size.</span></p>
         </div></details>
+        <details class="qa"><summary>After INT8 quantisation, how did you make sure precision and recall held? (asked in interviews)</summary><div class="a">
+          <p>Show the check, don't just say "precision stayed the same": run the <strong>same frozen test set at the same threshold</strong> through the FP32 model and the INT8 export, and compare precision and recall overall and per slice (outlet, lighting, phone type). Calibrate the post-training quantisation on <strong>real outlet frames</strong>, not office ones, because INT8 needs each layer's activation range (see <a href="cv-depth-cheatsheet.html#int8-ruler">why INT8 needs the range</a>). If a slice drops, use accuracy-aware quantisation or keep the sensitive layers in FP16.</p>
+          <p>Then give the numbers: 100% precision before and after; recall 80% → 69.8%, partly from the 320 px input. The recall loss was accepted because an attempt spans many frames and staff check in daily (see the per-attempt recall Q&amp;A above).</p>
+          <p><span class="gap" data-n="">Confirm: whether FP32 and INT8 were compared at 320 px on the same set (to split the input-size effect from INT8), and the calibration set size.</span></p>
+        </div></details>
         <details class="qa"><summary>What was the "async FIFO capture" and why did broken streams drop from 1% to 0.1%?</summary><div class="a">
           <p>Suggested framing: RTSP with OpenCV is fragile. If you read frames in the same loop that runs inference, the decoder buffer backs up, frames go stale and streams drop. On low-resource outlet PCs, capture and processing shared one loop and the buffer overflowed. The fix split them into <strong>separate threads</strong>: a capture thread keeps reading the stream, and inference pulls the <strong>latest frame</strong> on demand instead of working through a backlog. Rule out the wrong hypotheses first when telling it (e.g. the camera vendor). Slow inference no longer stalls the stream, and broken streams fell tenfold.</p>
           <p><span class="gap" data-n="">Confirm: queue size (or single latest-frame slot) and reconnect/backoff behaviour.</span></p>
@@ -240,6 +245,16 @@
         <details class="qa"><summary>How do you enrol new employees and handle appearance changes (beard, glasses)?</summary><div class="a">
           <p>One fact from interviews: the system prompts <strong>automatic re-enrolment</strong> when the enrolment lighting differs from the outlet's.</p>
           <p><span class="gap" data-n="">Fill in: the enrolment flow and whether the gallery is refreshed from confirmed check-ins.</span></p>
+        </div></details>
+        <details class="qa"><summary>Have you seen data drift in this system? (asked in interviews)</summary><div class="a">
+          <p>Name three kinds, each with its signal and its fix:</p>
+          <ul>
+            <li><strong>Appearance</strong> (beard, glasses, weight): a person's embedding moves away from their enrolment. Signal: that person's match distance creeping up, more retries. Fix: <strong>re-enrol</strong> (refresh the stored embeddings, e.g. from confirmed check-ins). The dlib model isn't retrained per person, so don't say "retrain".</li>
+            <li><strong>Environment</strong> (lighting, a moved camera, a new outlet): distances and false rejects rise for everyone at one outlet. Fix: re-enrol under that lighting (the automatic prompt above), or fix the camera.</li>
+            <li><strong>Attacks</strong> (new phone or tablet models, brighter screens): the spoof detector's recall falls. Fix: collect those devices and fine-tune.</li>
+          </ul>
+          <p>Detect it daily per outlet: the match-distance distribution (or <a href="statistics-cheatsheet.html#psi">PSI</a> on it), retry counts and the false-reject rate, with an alert on a jump.</p>
+          <p><span class="gap" data-n="">Fill in: a drift case you actually saw, how it was noticed, and what the re-enrolment or retraining schedule really is.</span></p>
         </div></details>
         <details class="qa"><summary>Privacy and consent: did anyone raise concerns?</summary><div class="a">
           <p>Suggested framing: it uses existing CCTV, stores embeddings rather than raw face crops for matching, and keeps only a short low-fps evidence clip.</p>
@@ -896,11 +911,14 @@
             <tr><th>Asked</th><th>Ideal answer</th></tr>
             <tr><td>Current CTC, fixed vs. variable?</td><td>Give the split and say what's effectively cash, e.g. "X fixed plus Y in ESOPs bought back yearly, so Z total."</td></tr>
             <tr><td>Expected CTC? Negotiable?</td><td>One number with a reason ("around N fixed, given the scope"). Don't offer flexibility before an offer; if pushed: "I'm open on the overall package."</td></tr>
+            <tr><td>"Our maximum is N fixed." (said by the recruiter)</td><td>Don't accept or reject on the call: "Thanks, that's useful. It's at the lower end of my range; I'll weigh it with the full offer." Then compare annualised totals: fixed + (RSU grant ÷ vesting years) + PF/gratuity, against your current fixed plus liquid ESOPs. If base is capped, negotiate RSUs or a joining bonus later.</td></tr>
             <tr><td>Any other interviews or offers?</td><td>Say so in general terms if true ("early conversations with a couple of companies, nothing at offer stage"). "No" removes urgency.</td></tr>
             <tr><td>What do we do?</td><td>Their product plus the ML problem underneath it, e.g. "cameras that flag unsafe behaviour, so the ML problem is on-device detection under a tight latency and false-alert budget."</td></tr>
             <tr><td>Tell me about yourself</td><td>60 seconds, one number, and a bridge sentence to <em>their</em> domain. See <a href="#intro">Opening: tell me about yourself</a>.</td></tr>
             <tr><td>Why are you leaving?</td><td>Factual and forward-looking (e.g. a team restructure, plus what you want to keep doing). Nothing about people.</td></tr>
             <tr><td>Your tech stack?</td><td>The 3–4 tools that matter for this role, ranked, not a list of 13.</td></tr>
+            <tr><td>Have you used Argo / Flyte / Spark? (a JD checklist)</td><td>For each tool you haven't used, name its <strong>category</strong> and your equivalent: "Argo and Flyte are Kubernetes-native workflow orchestrators, the same category as Airflow, which I ran with each step as a Kubernetes pod." Don't mix categories: Airflow <em>orchestrates</em> steps; Spark <em>computes</em> (distributed data processing). Then say "done that under another name" for every JD line that's true: shared pipeline templates, model registry, champion/challenger promotion, drift monitoring.</td></tr>
+            <tr><td>How AI-heavy is your work?</td><td>Two concrete examples with the result, not tool names: an agent that writes root-cause reports for failed pipeline runs, and an internal RAG assistant others actually use. See <a href="#claude-agents">agents</a> and <a href="#ecpedia">RAG</a>.</td></tr>
             <tr><td>Rate yourself in DSA out of 10</td><td>A number plus an anchor: "7, comfortable with hashing, graphs and DP at medium level."</td></tr>
             <tr><td>Ideal next role?</td><td>Specific: "applied CV that ships to real users, owning a model from data to production metrics."</td></tr>
           </table>
