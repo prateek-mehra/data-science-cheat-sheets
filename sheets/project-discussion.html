@@ -389,21 +389,23 @@
 
     <section id="feedback-llm">
       <details class="card"><summary><h2>Customer-feedback classification (LLM benchmark)</h2>
-        <div class="meta">15 open-source + commercial models benchmarked · multi-label · 25k items · 100% P / 80% R · +30% recall over baseline · 810 ms avg · USD 0.44 per 10k texts</div></summary>
+        <div class="meta">15 open-source + commercial models benchmarked · multi-label · 20k unique feedbacks/day · Perplexity Decider 27B: 100% P / ~80% R (embeddings + LR: ~50% R, +30 points) · 810 ms avg · USD 0.44 per 10k texts</div></summary>
         <div class="pitch"><b>Pitch</b>
-          Customer feedback needed tagging into multiple issue categories so ops could act on it. I benchmarked 15 open-source and commercial models on a multi-label task and picked one that reaches 100% precision and 80% recall, 30 points more recall than the old baseline. It runs at 810 ms average latency and costs USD 0.44 per 10k texts, over 25k items.
+          Customer feedback needed tagging into multiple issue categories so ops could act on it. I benchmarked 15 open-source and commercial models on a multi-label task and picked Perplexity Decider V1.2 (27B), which holds 100% precision at ~80% recall, 30 points more than the ~50% recall an embeddings + logistic regression baseline reached at the same precision. It runs at 810 ms average latency and costs USD 0.44 per 10k texts, for 20k unique feedbacks a day.
         </div>
         <details class="qa"><summary>Which model won and why?</summary><div class="a">
           <p><strong>Perplexity Decider V1.2</strong>, a <strong>decision model</strong>: a 27B LLM post-trained for classification, routing, moderation and rubric grading rather than open-ended chat. That makes it a natural fit for a fixed label set. It was compared against an embeddings + logistic regression baseline and general-purpose LLMs.</p>
           <p><strong>Why the three approaches differ:</strong> embeddings + LR is cheapest and fastest but needs labelled examples per class and retraining when ops add a label. A general LLM handles a new label with a prompt edit, but can drift from the label set. A decision model keeps the prompt flexibility and is tuned to return clean labels.</p>
-          <p><span class="gap" data-n="">Fill in: the runner-ups, and the deciding factor (precision? cost? latency?). Confirm the 27B Decider vs the 4B Decider Flash.</span></p>
+          <p><strong>Deciding factor: precision first.</strong> It was the model that kept 100% precision at ~80% recall. Embeddings + LR managed only ~50% recall at 100% precision.</p>
+          <p><span class="gap" data-n="">Fill in: the runner-ups and how far behind they were.</span></p>
         </div></details>
         <details class="qa"><summary>What was the baseline?</summary><div class="a">
-          <p><span class="gap" data-n="">Fill in: keyword rules? an older classifier? Also confirm whether "30% recall gain" is percentage points or relative.</span></p>
+          <p>Embeddings + logistic regression (one classifier per label): ~50% recall at 100% precision. The Decider raised that to ~80% at the same precision: the "+30% recall gain" on the resume is these 30 points.</p>
         </div></details>
         <details class="qa"><summary>How did you build the benchmark fairly?</summary><div class="a">
           <p>Same prompt template and label definitions for every model, a fixed hand-labelled eval set, structured JSON output with an allowed label list, temperature 0, and measured precision, recall, latency and cost per 10k texts together, so the choice is a trade-off, not just accuracy.</p>
-          <p><span class="gap" data-n="">Confirm: eval set size and whether "25k items" is the eval set or production volume. In an interview you described 18 label questions per feedback and about USD 0.44/day for ~20k feedbacks; the card says USD 0.44 per 10k texts. Reconcile the two before quoting either.</span></p>
+          <p>Volume: 20k unique feedbacks a day, so USD 0.44 per 10k texts ≈ USD 0.88 a day.</p>
+          <p><span class="gap" data-n="">Confirm: the hand-labelled eval set size. In an interview you quoted about USD 0.44/day for ~20k feedbacks; at USD 0.44 per 10k texts that is about USD 0.88/day. Check which figure is right before quoting a daily cost.</span></p>
         </div></details>
         <details class="qa"><summary>How do you compute precision and recall for multi-label?</summary><div class="a">
           <p>Per label, then micro-average (pool all label decisions, so frequent labels dominate) or macro-average (mean over labels, so rare labels count equally). Quote which one you used, and mention per-label recall for the rare but important categories, such as food safety.</p>
