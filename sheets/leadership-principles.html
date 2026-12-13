@@ -116,8 +116,8 @@
         <tr><td>S</td><td>Across 550+ outlets, 22% of staff attendance was proxy (someone checking in for a colleague). Payroll paid for hours nobody worked, and outlet managers couldn't trust the data.</td></tr>
         <tr><td>T</td><td>I owned building an attendance system that ran on the existing CCTV cameras, with no new hardware at the outlets.</td></tr>
         <tr><td>A</td><td>I read RTSP streams with OpenCV, matched faces with dlib (99.8% authorization precision), added eye-aspect-ratio blink liveness, and trained a YOLOv8n spoof detector for photos shown on phones. I quantised it to INT8 with OpenVINO at 320x320 so it ran at 75 ms a frame on an Intel UHD 630 integrated GPU. I tuned it for 100% precision (69.8% recall), because a false accusation hurts an employee more than a missed proxy. If asked how sure: about 250 flags with 0 wrong, so precision is at least about 98.8% (<a href="statistics-cheatsheet.html#rule-of-three">rule of three</a>). I added an outlet-level embedding-distance check (100% precision, 70% recall). When 1% of streams broke, I traced it to capture timing and moved to async FIFO capture, which cut breaks to 0.1% with 2–3 s median completion. Saving a 1 fps AVI instead of frames cut S3 writes from about $12/day to under $1/day.</td></tr>
-        <tr><td>R</td><td>Proxy attendance fell from 22% to 2%, saving about USD 20k, at 11,200 check-ins a day.</td></tr>
-        <tr class="nums"><td>#</td><td>22% → 2% proxy · USD 20k saved · 11,200 check-ins/day · 550+ outlets · 100% precision / 69.8% recall · 75 ms/frame INT8 · broken streams 1% → 0.1% · AWS S3 writes USD 12 → &lt;1/day</td></tr>
+        <tr><td>R</td><td>Proxy attendance fell from 22% to 2%, saving about USD 20k, at about 11,350 check-ins a day across 508 active outlets.</td></tr>
+        <tr class="nums"><td>#</td><td>22% → 2% proxy · USD 20k saved · 508 active outlets (518 launched) · 7,003 staff · ~11,350 check-ins/day · 90.2% marked by vision · 97.7% good sessions · 100% precision / 69.8% recall · 75 ms/frame INT8 · broken streams 1% → 0.1% · AWS S3 writes USD 12 → &lt;1/day</td></tr>
         <tr><td>L</td><td>Choose the operating point from the cost of each kind of error to the people affected, not from F1.</td></tr>
       </table>
       <div class="tags">Customer Obsession · Deliver Results · Dive Deep · Frugality · Earth's Best Employer</div>
@@ -128,7 +128,7 @@
         <tr><td>T</td><td>Find bad cameras without anyone watching feeds and without training a new model.</td></tr>
         <tr><td>A</td><td>Instead of collecting labels for a custom detector, I shipped a VLM check fast: an Airflow DAG on EKS that sends about 7,000 frames per run to the OpenAI Batch API at USD 0.00023 per frame.</td></tr>
         <tr><td>R</td><td>579 cameras flagged in the first 4 runs. Blocked-lens detection ran at 100% precision and 54.55% recall, so every alert was worth a visit.</td></tr>
-        <tr class="nums"><td>#</td><td>7,000+ cameras · ~7,000 frames/run · USD 0.00023/frame · 579 flagged in 4 runs · 100% precision / 54.55% recall</td></tr>
+        <tr class="nums"><td>#</td><td>7,000+ cameras · ~7,000 frames/run · USD 0.00023/frame · 579 flagged in 4 runs (281 blocked + 298 dirty) · blocked: 100% precision / 54.55% recall · dirty: 80% / 50%</td></tr>
         <tr><td>L</td><td>A cheap, precise first version that ships beats a perfect one that waits for labels. Improve recall next.</td></tr>
       </table>
       <div class="tags">Bias for Action · Frugality · Think Big · Ownership</div>
@@ -205,7 +205,7 @@
         <tr><td>T</td><td>Build an assistant that answers code questions in Slack, safely.</td></tr>
         <tr><td>A</td><td>I indexed 123k code chunks with Jina code embeddings in pgvector plus BM25, answered with Gemini, and added secret redaction and prompt-injection guards before opening it up.</td></tr>
         <tr><td>R</td><td>0.90 Hit@10 and 0.78 MRR. Used by 20 engineers in 26 channels, 2.0 s median, about USD 0.001 per question.</td></tr>
-        <tr class="nums"><td>#</td><td>16 repos · 123k chunks · Hit@10 0.90 · MRR 0.78 · 20 engineers · 26 channels · 2.0 s median · ~USD 0.001/question</td></tr>
+        <tr class="nums"><td>#</td><td>16 repos · 123k chunks · Hit@10 0.90 · MRR 0.78 · 20 engineers · 26 channels · 2.0 s median (p95 7.2 s) · ~USD 0.001/question · 232 questions · retrieval on a 10-question test set: P@10 0.35, correct answers 20% (from 0%)</td></tr>
         <tr><td>L</td><td>When a tool reaches the whole company's code, safety work comes before launch, not after.</td></tr>
       </table>
       <div class="tags">Learn and Be Curious · Success and Scale Bring Broad Responsibility · Earn Trust · Frugality</div>
@@ -238,7 +238,7 @@
         <tr><td>T</td><td>Get accurate order IDs from calls fast enough to use.</td></tr>
         <tr><td>A</td><td>I ran Whisper large-v3 on an AWS g4dn GPU and extracted the order IDs from the transcripts.</td></tr>
         <tr><td>R</td><td>98% precision and 96.1% recall on 147 calls, 10–13x faster than CPU.</td></tr>
-        <tr class="nums"><td>#</td><td>147 calls · 98% precision / 96.1% recall · 10–13× faster than CPU</td></tr>
+        <tr class="nums"><td>#</td><td>147 test calls · 98% precision / 96.1% recall · 10–13× faster than CPU · 1,463 calls / 82 h audio in 8 days · ~USD 0.0013/call · Distil-Whisper 4× faster at 93.9%</td></tr>
         <tr><td>L</td><td>Prove the approach on a small, real sample before investing in the pipeline.</td></tr>
       </table>
       <div class="tags">Learn and Be Curious · Bias for Action</div>
@@ -260,7 +260,7 @@
         <tr><td>T</td><td>Automate the audits while keeping them accurate.</td></tr>
         <tr><td>A</td><td>I built eight production vision pipelines, for example scale-reading OCR on 17k photos/day (YOLO rotation correction and display detection, deep-text-recognition OCR with PaddleOCR fallback) and a YOLOv8n helmet detector on 10k photos/day.</td></tr>
         <tr><td>R</td><td>100k+ images a day and 75% less manual audit effort. Scale OCR gives 95% valid readings and auto-approves 66% at 0.99 s p99.</td></tr>
-        <tr class="nums"><td>#</td><td>8 pipelines · 100k+ images/day · −75% manual audit · scale OCR 17k/day, 95% valid, 66% auto-approved, 0.99 s p99 · helmets 10k/day</td></tr>
+        <tr class="nums"><td>#</td><td>8 pipelines · 100k+ images/day · −75% manual audit · scale OCR 17k/day, 95% valid, 66% auto-approved, 0.99 s p99, 75% precision / 82% recall · helmets 10k/day, 95.5% / 93% · grooming blank flag 93.24% / 94.93%</td></tr>
         <tr><td>L</td><td>Reuse one platform across use cases so each new pipeline is cheaper than the last.</td></tr>
       </table>
       <div class="tags">Deliver Results · Think Big · Ownership</div>
