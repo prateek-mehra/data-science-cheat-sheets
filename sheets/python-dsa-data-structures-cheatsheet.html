@@ -535,6 +535,36 @@ while l &lt; r:
         </div>
         </details>
       </section>
+      <section class="full" id="invariant-first">
+        <details class="card"><summary><h2>Invariant first: in-place two-pointer problems</h2></summary>
+        <p>A <strong>loop invariant</strong> is a sentence about the array that is true before the loop, stays true after every step, and gives the answer when the loop ends. Write it <em>before</em> coding, as "everything before pointer X is …". It tells you what each pointer means, where it starts, when the loop stops and which branch moves which pointer.</p>
+        <ul>
+          <li><strong>Goal ≠ invariant.</strong> "0s left of 1s left of 2s" is the end state. "<code>a[:lo]</code> are all 0" holds <em>during</em> the loop. Only the second one tells you what to code.</li>
+          <li><strong>Bounds checks piling up (<code>i &lt; n and w &lt; n and …</code>) means the invariant is unclear.</strong> Stop and restate it; the guards usually turn out to be redundant.</li>
+          <li><strong>Swap or overwrite?</strong> Swap if the other values must survive (move zeros). Overwrite if they're discarded (remove duplicates).</li>
+          <li><strong>Reuse what you've solved.</strong> One write-pointer pass per group turns a 3-group problem into two 2-group ones. Say "this is move zeros with a different condition."</li>
+          <li><strong>5-minute routine:</strong> restate the problem and its constraints → approach + invariant + O(n)/O(1) (no constants) → code → dry-run the edge cases out loud (<code>[]</code>, one element, all the same, already sorted).</li>
+        </ul>
+        <table>
+          <tr><th>Problem</th><th>Invariant</th><th>Move</th></tr>
+          <tr><td>Partition by predicate (odd first)</td><td><code>a[:l]</code> good, <code>a[r+1:]</code> bad</td><td>Opposite ends; swap when <code>a[l]</code> bad and <code>a[r]</code> good</td></tr>
+          <tr><td>Move zeros, keeping order</td><td><code>a[:w]</code> = non-zeros seen so far, in order</td><td>Non-zero at <code>i</code> → swap to <code>w</code>, <code>w += 1</code></td></tr>
+          <tr><td>Remove duplicates from sorted</td><td><code>a[:w]</code> = each distinct value once, sorted</td><td><code>a[i] != a[w-1]</code> → <code>a[w] = a[i]</code>, <code>w += 1</code>. Keep ≤ 2 copies: compare with <code>a[w-2]</code></td></tr>
+          <tr><td>Sort colours (Dutch flag)</td><td><code>[0,lo)</code>=0, <code>[lo,mid)</code>=1, <code>[mid,hi]</code> unknown, <code>(hi,n)</code>=2</td><td>0 → swap with <code>lo</code>, both ++; 1 → <code>mid</code>++; 2 → swap with <code>hi</code>, <code>hi</code>−−, <strong>don't move <code>mid</code></strong></td></tr>
+        </table>
+        <pre><code>def sort_colors(a):
+    lo, mid, hi = 0, 0, len(a) - 1
+    # invariant: [0,lo)=0, [lo,mid)=1, [mid,hi] unknown, (hi,n)=2
+    while mid &lt;= hi:                 # stop when unknown is empty
+        if a[mid] == 0:
+            a[lo], a[mid] = a[mid], a[lo]; lo += 1; mid += 1
+        elif a[mid] == 1:
+            mid += 1
+        else:                         # swapped-in value is unchecked
+            a[mid], a[hi] = a[hi], a[mid]; hi -= 1</code></pre>
+        <div class="note">Each drill that ran long (finding the approach in 283, swapping pointer roles in 26, an index error and a pointer-relation gap in 75) came from coding before the invariant was written. Spend the first 60 seconds on that one sentence.</div>
+        </details>
+      </section>
       <section class="full" id="reset-state">
         <details class="card"><summary><h2>Multi-test-case submissions: reset state first</h2></summary>
         <p>When a solution keeps state on the class object (<code class="py"><span class="n">self</span><span class="o">.</span><span class="n">seen</span></code>, <code class="py"><span class="n">self</span><span class="o">.</span><span class="n">change</span></code>), reset all of it <strong>at the very start of the solving method</strong>. The judge can call the method many times on the same object, so anything left over from the previous test leaks into the next one and gives wrong answers.</p>
