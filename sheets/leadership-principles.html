@@ -27,6 +27,7 @@
     .gap { margin-top: 10px; padding: 8px 10px; border-radius: 6px; background: var(--warn-bg); color: var(--warn); }
     .tags { color: var(--muted); font-size: 12.5px; }
     .star td:first-child { width: 14%; font-weight: 600; }
+    .star tr.nums td { font-variant-numeric: tabular-nums; font-weight: 600; }
     details.card > summary { cursor: pointer; list-style: none; }
     details.card > summary::-webkit-details-marker { display: none; }
     details.card:not([open]) > summary h2 { margin-bottom: 0; }
@@ -90,7 +91,7 @@
         <tr><td>Ownership</td><td>S7 Monitoring dashboards</td><td>S3 Shared CI platform</td></tr>
         <tr><td>Invent and Simplify</td><td>S8 Auto-annotation</td><td>S6 KOT fiducial markers</td></tr>
         <tr><td>Are Right, A Lot</td><td>S4 Benchmarking 15 models</td><td>S10 Dropped POC</td></tr>
-        <tr><td>Learn and Be Curious</td><td>S9 ECPedia RAG assistant</td><td>S11 Whisper on GPU</td></tr>
+        <tr><td>Learn and Be Curious</td><td>S9 ECPedia RAG assistant</td><td>S16 NLP outside my field · S11 Whisper on GPU</td></tr>
         <tr><td>Hire and Develop the Best</td><td>S12 Mentoring and hiring</td><td>S8 Annotation workflow</td></tr>
         <tr><td>Insist on the Highest Standards</td><td>S3 Shared CI platform</td><td>S5 Pizza blank filter</td></tr>
         <tr><td>Think Big</td><td>S3 Shared CI platform</td><td>S2 Camera inspection VLM</td></tr>
@@ -116,6 +117,7 @@
         <tr><td>T</td><td>I owned building an attendance system that ran on the existing CCTV cameras, with no new hardware at the outlets.</td></tr>
         <tr><td>A</td><td>I read RTSP streams with OpenCV, matched faces with dlib (99.8% authorization precision), added eye-aspect-ratio blink liveness, and trained a YOLOv8n spoof detector for photos shown on phones. I quantised it to INT8 with OpenVINO at 320x320 so it ran at 75 ms a frame on an Intel UHD 630 integrated GPU. I tuned it for 100% precision (69.8% recall), because a false accusation hurts an employee more than a missed proxy. If asked how sure: about 250 flags with 0 wrong, so precision is at least about 98.8% (<a href="statistics-cheatsheet.html#rule-of-three">rule of three</a>). I added an outlet-level embedding-distance check (100% precision, 70% recall). When 1% of streams broke, I traced it to capture timing and moved to async FIFO capture, which cut breaks to 0.1% with 2–3 s median completion. Saving a 1 fps AVI instead of frames cut S3 writes from about $12/day to under $1/day.</td></tr>
         <tr><td>R</td><td>Proxy attendance fell from 22% to 2%, saving about USD 20k, at 11,200 check-ins a day.</td></tr>
+        <tr class="nums"><td>#</td><td>22% → 2% proxy · USD 20k saved · 11,200 check-ins/day · 550+ outlets · 100% precision / 69.8% recall · 75 ms/frame INT8 · broken streams 1% → 0.1% · AWS S3 writes USD 12 → &lt;1/day</td></tr>
         <tr><td>L</td><td>Choose the operating point from the cost of each kind of error to the people affected, not from F1.</td></tr>
       </table>
       <div class="tags">Customer Obsession · Deliver Results · Dive Deep · Frugality · Earth's Best Employer</div>
@@ -126,6 +128,7 @@
         <tr><td>T</td><td>Find bad cameras without anyone watching feeds and without training a new model.</td></tr>
         <tr><td>A</td><td>Instead of collecting labels for a custom detector, I shipped a VLM check fast: an Airflow DAG on EKS that sends about 7,000 frames per run to the OpenAI Batch API at USD 0.00023 per frame.</td></tr>
         <tr><td>R</td><td>579 cameras flagged in the first 4 runs. Blocked-lens detection ran at 100% precision and 54.55% recall, so every alert was worth a visit.</td></tr>
+        <tr class="nums"><td>#</td><td>7,000+ cameras · ~7,000 frames/run · USD 0.00023/frame · 579 flagged in 4 runs · 100% precision / 54.55% recall</td></tr>
         <tr><td>L</td><td>A cheap, precise first version that ships beats a perfect one that waits for labels. Improve recall next.</td></tr>
       </table>
       <div class="tags">Bias for Action · Frugality · Think Big · Ownership</div>
@@ -136,6 +139,7 @@
         <tr><td>T</td><td>Make every model ship the same way, with the same quality bar.</td></tr>
         <tr><td>A</td><td>I moved 15 model repos onto one shared GitLab CI pipeline, slimmed the images, and required unit and integration tests. I built the serving side on GCP serverless: a Cloud Functions router, Cloud Tasks, FastAPI on Cloud Run, an autoscaler and a kill switch.</td></tr>
         <tr><td>R</td><td>Images went from 182 GB to 26 GB (86% smaller), with 100% unit and integration test coverage. New models now ship through one path.</td></tr>
+        <tr class="nums"><td>#</td><td>15 repos → 1 pipeline · images 182 → 26 GB (−86%) · 100% unit + integration coverage</td></tr>
         <tr><td>L</td><td>Standards stick when they're built into the pipeline, not when they're written in a doc.</td></tr>
       </table>
       <div class="tags">Insist on the Highest Standards · Think Big · Invent and Simplify · Ownership · Frugality</div>
@@ -146,6 +150,7 @@
         <tr><td>T</td><td>Pick a model that was accurate enough, fast and cheap, using evidence rather than opinion.</td></tr>
         <tr><td>A</td><td>I benchmarked 15 open-source and commercial models on 25k items, comparing precision, recall, latency and cost per text.</td></tr>
         <tr><td>R</td><td>The chosen model reached 100% precision and 80% recall, a 30% recall gain over the baseline, at 810 ms average latency and USD 0.44 per 10k texts.</td></tr>
+        <tr class="nums"><td>#</td><td>15 models · 25k items · 100% precision / 80% recall · +30% recall vs baseline · 810 ms avg · USD 0.44 per 10k texts</td></tr>
         <tr><td>L</td><td>Write down the decision criteria before the benchmark, so the result picks the model and nobody's preference does.</td></tr>
       </table>
       <div class="tags">Are Right, A Lot · Customer Obsession · Dive Deep · Frugality</div>
@@ -156,6 +161,7 @@
         <tr><td>T</td><td>Remove the unusable photos without ever hiding a real one from audit.</td></tr>
         <tr><td>A</td><td>I trained a YOLO classifier and set its threshold for precision first, since a wrongly filtered photo is a missed audit. It runs at 116 ms on CPU.</td></tr>
         <tr><td>R</td><td>It filters 35% of photos automatically at 99.91% precision and 96.54% recall.</td></tr>
+        <tr class="nums"><td>#</td><td>20–24k photos/day · 35% auto-filtered · 99.91% precision / 96.54% recall · 116 ms on CPU</td></tr>
         <tr><td>L</td><td>Automation is adopted only when the people it replaces trust its mistakes to be rare.</td></tr>
       </table>
       <div class="tags">Earn Trust · Insist on the Highest Standards · Customer Obsession</div>
@@ -166,6 +172,7 @@
         <tr><td>T</td><td>Match each photo to its order reliably and fast.</td></tr>
         <tr><td>A</td><td>Rather than train a detector, I used OpenCV ArUco and AprilTag (36h11 and 36h10) markers, a classical method that needs no training data.</td></tr>
         <tr><td>R</td><td>100% precision and recall at 0.07–0.24 s per photo.</td></tr>
+        <tr class="nums"><td>#</td><td>~90k orders/day · 100% precision and recall · 0.07–0.24 s/photo · 0 training images</td></tr>
         <tr><td>L</td><td>The simplest method that meets the bar is the right one, even when a model would be more interesting.</td></tr>
       </table>
       <div class="tags">Invent and Simplify · Frugality · Are Right, A Lot</div>
@@ -176,6 +183,7 @@
         <tr><td>T</td><td>Make sure problems were caught by us, not by the business.</td></tr>
         <tr><td>A</td><td>I built 4 Redash and ELK dashboards with Slack alerts through Google Apps Script: technical and business KPI dashboards for attendance, one for all serverless Cloud Run use cases, and one for the Airflow batch image pipelines. They track model output quality, input drift, pipeline and service health, and business KPIs.</td></tr>
         <tr><td>R</td><td>Every production pipeline now has a dashboard and alerts. <em>Fill in one incident it caught early.</em></td></tr>
+        <tr class="nums"><td>#</td><td>4 dashboards · every production pipeline alerted · <em>fill in: one incident caught early</em></td></tr>
         <tr><td>L</td><td>Shipping a model isn't the end of the job. I own it until it's monitored.</td></tr>
       </table>
       <div class="tags">Ownership · Dive Deep · Earn Trust</div>
@@ -186,6 +194,7 @@
         <tr><td>T</td><td>Cut labelling time without lowering label quality.</td></tr>
         <tr><td>A</td><td>I set up VLM-assisted and semi-supervised auto-annotation on self-hosted CVAT, with staged human review so annotators correct labels instead of drawing them.</td></tr>
         <tr><td>R</td><td>Model development went from weeks to days. It helped the team reach eight production vision pipelines handling 100k+ images a day.</td></tr>
+        <tr class="nums"><td>#</td><td>model development weeks → days · 8 pipelines · 100k+ images/day</td></tr>
         <tr><td>L</td><td>Put humans where their judgement is needed: reviewing, not drawing boxes.</td></tr>
       </table>
       <div class="tags">Invent and Simplify · Bias for Action · Hire and Develop the Best</div>
@@ -196,6 +205,7 @@
         <tr><td>T</td><td>Build an assistant that answers code questions in Slack, safely.</td></tr>
         <tr><td>A</td><td>I indexed 123k code chunks with Jina code embeddings in pgvector plus BM25, answered with Gemini, and added secret redaction and prompt-injection guards before opening it up.</td></tr>
         <tr><td>R</td><td>0.90 Hit@10 and 0.78 MRR. Used by 20 engineers in 26 channels, 2.0 s median, about USD 0.001 per question.</td></tr>
+        <tr class="nums"><td>#</td><td>16 repos · 123k chunks · Hit@10 0.90 · MRR 0.78 · 20 engineers · 26 channels · 2.0 s median · ~USD 0.001/question</td></tr>
         <tr><td>L</td><td>When a tool reaches the whole company's code, safety work comes before launch, not after.</td></tr>
       </table>
       <div class="tags">Learn and Be Curious · Success and Scale Bring Broad Responsibility · Earn Trust · Frugality</div>
@@ -206,6 +216,7 @@
         <tr><td>T</td><td>Decide whether it was worth taking to production.</td></tr>
         <tr><td>A</td><td>I tried colour thresholds on the cropped circular pizza region, then a segmentation model for the burnt parts. While labelling, I found the labels were subjective: people didn't agree on what counted as burnt. Toppings such as chicken look burnt, and customers like different levels of cooking, so there was no fixed line. No model could beat that noise, so I recommended dropping it. Separately, the AIOC meal-tray system (5 YOLOv8 models on Cloud Run, 16k images/day, 94–100% per-item accuracy) was paused.</td></tr>
         <tr><td>R</td><td>The team's time went to projects with clear labels. <em>Fill in what the time went to and what was said when you dropped it.</em></td></tr>
+        <tr class="nums"><td>#</td><td><em>no metrics (not on resume)</em>; related: AIOC 5 YOLOv8 models · 16k images/day · 94–100% per-item accuracy</td></tr>
         <tr><td>L</td><td>Check label agreement before building the model. If people can't agree on the label, the model can't learn it.</td></tr>
       </table>
       <p><strong>Telling S10 for Earn Trust</strong> ("tell stakeholders something they didn't want to hear"): it's about the hard conversation, not the post-mortem.</p>
@@ -227,6 +238,7 @@
         <tr><td>T</td><td>Get accurate order IDs from calls fast enough to use.</td></tr>
         <tr><td>A</td><td>I ran Whisper large-v3 on an AWS g4dn GPU and extracted the order IDs from the transcripts.</td></tr>
         <tr><td>R</td><td>98% precision and 96.1% recall on 147 calls, 10–13x faster than CPU.</td></tr>
+        <tr class="nums"><td>#</td><td>147 calls · 98% precision / 96.1% recall · 10–13× faster than CPU</td></tr>
         <tr><td>L</td><td>Prove the approach on a small, real sample before investing in the pipeline.</td></tr>
       </table>
       <div class="tags">Learn and Be Curious · Bias for Action</div>
@@ -237,6 +249,7 @@
         <tr><td>T</td><td>Raise the team's bar and plan its work.</td></tr>
         <tr><td>A</td><td>I mentored five junior ML engineers, interviewed SDE-1 and annotator candidates, and planned the quarterly roadmaps.</td></tr>
         <tr><td>R</td><td><em>Fill in one mentee's growth: what they shipped on their own afterwards.</em></td></tr>
+        <tr class="nums"><td>#</td><td>5 juniors mentored · quarterly roadmaps · <em>fill in: one mentee outcome</em></td></tr>
         <tr><td>L</td><td>Shared tooling (S3, S8) is also mentoring: it makes the right way the easy way.</td></tr>
       </table>
       <div class="tags">Hire and Develop the Best · Strive to be Earth's Best Employer</div>
@@ -247,6 +260,7 @@
         <tr><td>T</td><td>Automate the audits while keeping them accurate.</td></tr>
         <tr><td>A</td><td>I built eight production vision pipelines, for example scale-reading OCR on 17k photos/day (YOLO rotation correction and display detection, deep-text-recognition OCR with PaddleOCR fallback) and a YOLOv8n helmet detector on 10k photos/day.</td></tr>
         <tr><td>R</td><td>100k+ images a day and 75% less manual audit effort. Scale OCR gives 95% valid readings and auto-approves 66% at 0.99 s p99.</td></tr>
+        <tr class="nums"><td>#</td><td>8 pipelines · 100k+ images/day · −75% manual audit · scale OCR 17k/day, 95% valid, 66% auto-approved, 0.99 s p99 · helmets 10k/day</td></tr>
         <tr><td>L</td><td>Reuse one platform across use cases so each new pipeline is cheaper than the last.</td></tr>
       </table>
       <div class="tags">Deliver Results · Think Big · Ownership</div>
@@ -257,6 +271,7 @@
         <tr><td>T</td><td>Take the feedback seriously and simplify without losing quality.</td></tr>
         <tr><td>A</td><td>I stepped back and measured each source against ground-truth polygons for test outlets: Google had over 90% coverage and about 70% precision; OSM 40–50% coverage and 60–70% precision, mostly overlapping Google; EatClub's own data about 5% coverage and 20–30% precision. And 90–95% of the polygons our priority logic finally selected were Google's anyway. The extra sources added complexity and uncertainty, not value, so I rebuilt the pipeline on Google alone and took it back to him.</td></tr>
         <tr><td>R</td><td>He approved it. It was far easier to follow, CI time fell to about a quarter, and runtime to under a quarter (no OSM calls or DBSCAN clustering over our data for 500 outlets).</td></tr>
+        <tr class="nums"><td>#</td><td>Google &gt;90% coverage / ~70% precision vs OSM 40–50% / 60–70% vs own 5% / 20–30% · 90–95% picks were Google · CI and runtime → ~¼ · 500 outlets</td></tr>
         <tr><td>L</td><td>Start simple; add a data source or branch only when data shows it pays. I now measure each component's contribution before keeping it.</td></tr>
       </table>
       <p><strong>90-second version:</strong> "In a design review, my CTO told me my polygon pipeline was over-engineered: three data sources and lots of edge-case branches that made it hard to understand and extend. My first instinct was to defend the edge cases, but I checked the data instead. Against ground truth, Google covered over 90% of outlets, and 90–95% of the polygons we finally picked came from Google anyway; the other two sources added complexity, not accuracy. I rebuilt it on Google alone and showed him the numbers. He approved it, and CI and runtime both dropped to about a quarter. Since then I measure what each component contributes before I keep it."</p>
@@ -269,11 +284,25 @@
         <tr><td>T</td><td>Win back their trust and fix the real cause.</td></tr>
         <tr><td>A</td><td>I owned it: rolled the blur check back and told them plainly it was my call and it was wrong. Root cause: when people moved in busy scenes, the frame carried more detail than the camera's fixed bitrate allowed, so the camera degraded the video and face matching failed. I showed them before-and-after frames, benchmarked bitrate and codec settings, standardised one camera config across all outlets, and built a daily checker service that flags cameras that drift from it.</td></tr>
         <tr><td>R</td><td>Face-not-found fell from about 8% to under 1%. The irrelevant blur path was removed. <em>Confirm and add: how the stakeholders' view changed (e.g. they approved the rollout, ops reads the checker report).</em></td></tr>
+        <tr class="nums"><td>#</td><td>face-not-found ~8% → &lt;1% · 1 standard camera config · daily drift checker</td></tr>
         <tr><td>L</td><td>Admit a wrong fix fast and show the evidence for the real one; a check people can run themselves earns more trust than a promise.</td></tr>
       </table>
       <p><strong>90-second version:</strong> "My blur check, meant to reject bad frames, ended up blocking genuine employees, and ops started doubting the release. I owned it: rolled it back and told them it was my mistake. The real cause was the camera's fixed bitrate degrading video in busy scenes. I showed them before-and-after frames, standardised camera settings across outlets, and built a daily checker that flags drifted cameras. Face-not-found dropped from about 8% to under 1%, and ops now uses the checker report themselves."</p>
       <p class="note">Telling it: people first (who doubted you, what you said, how their view changed); the bitrate in one line. Only say the rollback and the conversation if they happened that way.</p>
       <div class="tags">Earn Trust · Dive Deep · Ownership</div>
+
+      <h3 id="s16">S16 · Reviewing NLP approaches outside my field (customer-feedback classification)</h3>
+      <table class="star">
+        <tr><td>S</td><td>My background is computer vision. Customer feedback had to be tagged with several issue labels at once (multi-label NLP), the baseline missed a lot, and open-source models and vendors all claimed strong text-classification results.</td></tr>
+        <tr><td>T</td><td>Get up to speed in a field that isn't mine and judge which approach actually worked on our data, on evidence rather than on published or vendor claims.</td></tr>
+        <tr><td>A</td><td><strong>Prepared:</strong> read up on how text classification is done today (sentence embeddings with a linear classifier vs prompting decoder LLMs). <strong>Reproduced the simplest credible baseline first:</strong> sentence embeddings + logistic regression, one classifier per label. <strong>Then reviewed the decoder-type LLMs</strong> under one fixed harness: the same hand-labelled set, label definitions and prompt, JSON output restricted to the allowed labels, temperature 0, and precision, recall, latency and cost per 10k texts measured together. I wrote the decision criteria down before running anything. 15 open-source and commercial models on 25k items.</td></tr>
+        <tr><td>R</td><td>I chose the Perplexity model <span class="gap" data-n="">confirm the exact name and version ("decider v1.2")</span>: 100% precision and 80% recall, +30% recall over the baseline, at 810 ms average and USD 0.44 per 10k texts.</td></tr>
+        <tr class="nums"><td>#</td><td>15 models · 25k items · embeddings + LR baseline · 100% precision / 80% recall · +30% recall · 810 ms · USD 0.44 per 10k texts</td></tr>
+        <tr><td>L</td><td>Outside your field, rebuild the simplest baseline yourself before trusting anyone's headline number. It tells you how much the fancy model really adds.</td></tr>
+      </table>
+      <p><strong>90-second version:</strong> "NLP isn't my main field; I'm a CV engineer. When we needed multi-label tagging of customer feedback, every model and vendor claimed great numbers, so I treated it as a review. I read up on the two main approaches, then rebuilt the simplest one myself: sentence embeddings plus logistic regression. That gave me a floor to judge everything else against. Then I put 15 open-source and commercial LLMs through the same harness, with the same labelled set, prompt and allowed labels, and measured precision, recall, latency and cost together, against criteria I'd written down first. The winner reached 100% precision and 80% recall, 30% more recall than the baseline, at 810 ms and 44 cents per 10k texts."</p>
+      <p><span class="gap" data-n="">Fill in: what embeddings + LR scored (where it lost, e.g. rare labels), what you read to prepare, and who you presented the comparison to and how they reacted. That last part is what makes it a <em>review</em> story.</span></p>
+      <div class="tags">Learn and Be Curious · Are Right, A Lot · Dive Deep · "reviewed work outside your field"</div>
       </details>
     </section>
 
@@ -315,7 +344,7 @@
         <tr><td>A time you uncovered a significant problem in your team. How did you communicate it to your manager and stakeholders?</td><td>Lead with <strong>S1's broken streams</strong> (Dive Deep: 1% → 0.1%) or a hand-off story told with STAR: the evidence first (e.g. turnaround slipped from 3–4 days to 2 weeks; stale model versions and dead paths in the serving code), then what <em>I</em> did (traced the cause, showed a one-page flow of who owns which step, proposed the fix), then the result (back to ~3 days). If the interviewer's recap is wrong, correct it.</td></tr>
         <tr><td>A time you had to communicate a change of direction that others had concerns about</td><td>Their concern in their words first ("we'd have to maintain a patched fork through every upstream upgrade"), how you checked you'd understood it, then the mitigation: a tested patch and template, a knowledge transfer, rollout to one outlet with a rollback plan. A rollback that the plan contained is a good outcome. See <a href="#s14">S14</a>. Keep it to 3 minutes.</td></tr>
         <tr><td>Keeping up with fast-moving research to change a project decision; then "why did the old method fail, and why does the new one work?"</td><td><a href="#card-story-bank-star">S2</a>: SSIM and motion percentage measure <strong>pixel/structural change</strong>, so people and restocked shelves look like a moved camera (worse under low ceilings). A camera move is a <strong>global geometric</strong> change: ORB keypoints vs. a reference frame plus a RANSAC homography (low inlier ratio or large shift = moved; moving objects are outliers). The VLM adds <strong>semantics</strong> (is this still the dining area?), which also catches cameras mapped to the wrong area. Its score: a 0–1 rating or P("yes"), thresholded for precision. Numbers: ~100% precision, ~55% recall, USD 0.00023 a frame.</td></tr>
-        <tr><td>A time you reviewed scientific work outside your primary field. How did you prepare and run the review?</td><td>A <em>review</em> story, not a build story: what you were asked to review → how you got up to speed (key paper, a survey, the simplest baseline, reproducing on a small sample) → what you found (leakage, a weak baseline, a wrong metric) → how you gave the feedback ("solid / fix / test next") → the outcome. Needs a real story; see the gaps below.</td></tr>
+        <tr><td>A time you reviewed scientific work outside your primary field. How did you prepare and run the review?</td><td>A <em>review</em> story, not a build story: what you were asked to review → how you got up to speed (key paper, a survey, the simplest baseline, reproducing on a small sample) → what you found (leakage, a weak baseline, a wrong metric) → how you gave the feedback ("solid / fix / test next") → the outcome. Use <a href="#s16">S16</a>: NLP is outside my field, so I rebuilt an embeddings + LR baseline, then reviewed 15 LLMs on one harness.</td></tr>
         <tr><td>Go deeper: how does your RAG pipeline work?</td><td>AST chunks at method level with class/file/path metadata → <strong>hybrid</strong> BM25 + code embeddings in pgvector → IVFFlat (the query is compared with cluster <strong>centroids</strong>, the mean of each cluster; <code>ivfflat.probes</code> defaulted to 1, which cut recall until tuned on a latency/recall benchmark) → top 30 → rerank → top 8 → answer with file:line citations. Then the numbers from <a href="#card-story-bank-star">S9</a>.</td></tr>
       </table>
       <p class="note">Domain-aware questions back (how they handle sparse hard negatives, whether drift in their own error rates feeds planning) landed well; prepare two from the team's product area.</p>
@@ -328,7 +357,7 @@
       <ul>
         <li><strong>Have Backbone; Disagree and Commit.</strong> Pick a real disagreement: for example, if you argued for a precision-first threshold (S1, S5) or for dropping the burnt-pizza POC (S10). Note who disagreed, your data, the outcome, and whether you committed to a decision you disagreed with.</li>
         <li><strong>Failure story.</strong> S10 works. Add what you'd do differently (check annotator agreement first) and what the time went to instead.</li>
-        <li><strong>Reviewed scientific work outside my field.</strong> Asked in a first round, and there was no story for it. Pick a real case (a teammate's forecasting or NLP model, a vendor's accuracy claim, an LLM benchmark you checked): how you prepared, what you found, how you gave the feedback, what changed.</li>
+        <li><strong>Reviewed scientific work outside my field.</strong> Now <a href="#s16">S16</a>. Fill in its gaps: the embeddings + LR score, what you read, who you presented it to, and the exact model name.</li>
         <li><strong>Uncovered a significant problem and told my manager.</strong> Tell it with S1's broken streams or the model hand-off story, with the evidence and what <em>you</em> did.</li>
         <li><strong>Tight deadline.</strong> Which project had a hard date, and what did you cut to hit it?</li>
         <li><strong>S7 result.</strong> One incident the dashboards caught before the business noticed.</li>
