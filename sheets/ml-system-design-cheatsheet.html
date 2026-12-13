@@ -129,6 +129,30 @@
         <tr><td>System guardrails</td><td>p99 scoring latency, review queue backlog, cost per listing.</td></tr>
         <tr><td>Business</td><td>GMV, repeat purchase (buyer trust), regulatory and brand complaints.</td></tr>
       </table>
+      <h3 id="adtech-metrics">Worked mapping: ad exchange (SSP) CTR / ranking model</h3>
+      <p>The supply side gets an ad request from a publisher's app, sends it to bidders, runs the auction and returns the winning ad within a hard deadline (tens of ms). The model predicts CTR or install probability, and that prediction feeds the bid and ranking, so <strong>calibration</strong> matters as much as ranking: a pCTR that is 20% too high overpays by 20%.</p>
+      <table>
+        <tr><th>Term</th><th>Definition · why it matters</th></tr>
+        <tr><td>Fill rate</td><td>Impressions served ÷ ad requests. Unfilled requests earn nothing.</td></tr>
+        <tr><td>Bid rate</td><td>Requests that got ≥ 1 bid ÷ requests sent to bidders. Low means the request is unattractive or was filtered.</td></tr>
+        <tr><td>Win rate</td><td>Auctions won ÷ bids made (the bidder's view). Too low wastes compute; too high suggests overbidding.</td></tr>
+        <tr><td>eCPM</td><td>Revenue ÷ impressions × 1,000: the price per thousand ads shown.</td></tr>
+        <tr><td>RPM (revenue per 1k requests)</td><td>Revenue ÷ requests × 1,000 = <strong>fill rate × eCPM</strong>. Usually the SSP's primary online metric, because it can't be gamed by trading fill for price.</td></tr>
+        <tr><td>CTR / IPM</td><td>Clicks ÷ impressions; installs per 1,000 impressions. The outcome the model predicts.</td></tr>
+        <tr><td>Render rate</td><td>Impressions actually rendered ÷ auctions won. Drops when the response is late or the creative fails.</td></tr>
+        <tr><td>Timeout rate</td><td>Requests that missed the auction deadline. Every timeout is lost revenue.</td></tr>
+        <tr><td>Calibration ratio</td><td>Σ predicted clicks ÷ Σ actual clicks, overall and per slice (app, geo, OS). Aim for ≈ 1.0.</td></tr>
+      </table>
+      <table>
+        <tr><th>Layer</th><th>Metrics</th></tr>
+        <tr><td>Offline</td><td>Log loss / normalised entropy (log loss ÷ entropy of the base CTR), AUC, calibration ratio per slice.</td></tr>
+        <tr><td>Online: primary</td><td>RPM = fill rate × eCPM, split into both factors to explain any change.</td></tr>
+        <tr><td>Online: secondary</td><td>CTR / IPM, bid rate, win rate, render rate.</td></tr>
+        <tr><td>Advertiser guardrails</td><td>ROAS or cost per install, spend pacing, complaints about invalid traffic.</td></tr>
+        <tr><td>System guardrails</td><td>p99 latency vs the auction deadline, timeout rate, CPU per request, error rate, QPS headroom.</td></tr>
+        <tr><td>Business</td><td>Net revenue (take rate × spend), publisher retention, advertiser spend retention.</td></tr>
+      </table>
+      <p><strong>The chain:</strong> log loss and calibration → better pCTR → better bids and ranking → RPM ↑ (without hurting latency or advertiser ROAS) → net revenue. Shared demand and budgets make arms interfere, so for pricing or pacing changes use publisher-level or switchback splits; see <a href="#ab-rigour">A/B rigour</a>.</p>
       <h3>How to launch</h3>
       <ol>
         <li><strong>Offline gate:</strong> the new model beats the current one on the primary offline metric on an unbiased set (e.g. Recall@K on the audit set), with no slice regressing.</li>
@@ -476,7 +500,7 @@ t = 90s     seller taps "List"  ──► at this point only:
         <tr><td>Batch vs online inference in your work?</td><td>Batch: events land in S3 → Airflow DAG → <code>KubernetesPodOperator</code> runs the versioned image → results/logs → dashboards → ops action; give volume (events/day, peak/hour). Online: a request path with a latency budget, autoscaling, timeouts and a fallback.</td></tr>
         <tr><td>Have you built Spark pipelines?</td><td>Bridge it: transformations are lazy and an action builds a DAG split into stages at shuffles. Partition by the key; <code>F.broadcast</code> small tables; salt skewed keys; built-ins over Python UDFs (pandas UDFs via Arrow if needed); write Parquet partitioned by date. Say why pandas was enough at your scale.</td></tr>
         <tr><td>Components of an experimentation system?</td><td>See <a href="#experiment-platform">Experimentation platform</a>: hash-based sticky assignment, config/flags with ramp and kill switch, exposure logging, metrics job, analysis (power, CUPED, SRM, sequential), decision + holdout.</td></tr>
-        <tr><td>How do you compare two models online?</td><td>Shadow (latency, score drift) → A/B. At an SSP, the unit is user/device for personalisation and publisher for floor pricing. Primary metric: revenue per 1k requests = fill rate × eCPM. Guardrails: p99 latency, timeouts, CPU/request, advertiser win rate. Watch <a href="#ab-rigour">interference</a> through shared auction demand. Bandits for many short-lived arms.</td></tr>
+        <tr><td>How do you compare two models online?</td><td>Shadow (latency, score drift) → A/B. At an SSP, the unit is user/device for personalisation and publisher for floor pricing. Primary metric: revenue per 1k requests = fill rate × eCPM (see <a href="#adtech-metrics">ad-exchange metrics</a>). Guardrails: p99 latency, timeouts, CPU/request, advertiser win rate. Watch <a href="#ab-rigour">interference</a> through shared auction demand. Bandits for many short-lived arms.</td></tr>
         <tr><td>PyTorch or TensorFlow: which is more efficient?</td><td>Training: PyTorch (eager, easier debugging, <code>torch.compile</code>). Serving efficiency comes from the exported graph and runtime, not the framework: ONNX → OpenVINO / ONNX Runtime / TensorRT, INT8. Triton serves both; on CPUs tune dynamic batching and instance groups.</td></tr>
         <tr><td>Why do ad-ranking models go LightGBM → MLP → DCN?</td><td>Inputs are sparse, high-cardinality categoricals (app, ad unit, geo, device). Embeddings beat one-hot trees, and a Deep &amp; Cross Network learns explicit feature crosses (app × geo × hour) that an MLP finds only implicitly. Sequence models add the user's recent events.</td></tr>
       </table>
