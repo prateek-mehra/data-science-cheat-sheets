@@ -389,12 +389,12 @@
 
     <section id="feedback-llm">
       <details class="card"><summary><h2>Customer-feedback classification (LLM benchmark)</h2>
-        <div class="meta">15 open-source + commercial models benchmarked · multi-label · 20k unique feedbacks/day · Perplexity Decider 27B: 100% P / ~80% R (embeddings + LR: ~50% R, +30 points) · 810 ms avg · USD 0.44 per 10k texts</div></summary>
+        <div class="meta">15 open-source + commercial models benchmarked · multi-label · 20k unique feedbacks/day · Perplexity Decider Flash 4B: 100% P / ~80% R (embeddings + LR: ~50% R, +30 points) · 810 ms avg · ~USD 0.44/day (≈ USD 0.22 per 10k texts)</div></summary>
         <div class="pitch"><b>Pitch</b>
-          Customer feedback needed tagging into multiple issue categories so ops could act on it. I benchmarked 15 open-source and commercial models on a multi-label task and picked Perplexity Decider V1.2 (27B), which holds 100% precision at ~80% recall, 30 points more than the ~50% recall an embeddings + logistic regression baseline reached at the same precision. It runs at 810 ms average latency and costs USD 0.44 per 10k texts, for 20k unique feedbacks a day.
+          Customer feedback needed tagging into multiple issue categories so ops could act on it. I benchmarked 15 open-source and commercial models on a multi-label task and picked Perplexity Decider Flash V1.2 (4B), which holds 100% precision at ~80% recall, 30 points more than the ~50% recall an embeddings + logistic regression baseline reached at the same precision. It runs at 810 ms average latency and costs about USD 0.44 a day for 20k unique feedbacks.
         </div>
         <details class="qa"><summary>Which model won and why?</summary><div class="a">
-          <p><strong>Perplexity Decider V1.2</strong>, a <strong>decision model</strong>: a 27B LLM post-trained for classification, routing, moderation and rubric grading rather than open-ended chat. That makes it a natural fit for a fixed label set. It was compared against an embeddings + logistic regression baseline and general-purpose LLMs.</p>
+          <p><strong>Perplexity Decider Flash V1.2</strong>, a <strong>decision model</strong>: a 4B LLM post-trained for classification, routing, moderation and rubric grading rather than open-ended chat. It is the lower-cost sibling of the 27B Decider V1.2, at half the input price (USD 0.01 vs 0.02 per million tokens). That makes it a natural fit for a fixed label set. It was compared against an embeddings + logistic regression baseline and general-purpose LLMs.</p>
           <p><strong>Why the three approaches differ:</strong> embeddings + LR is cheapest and fastest but needs labelled examples per class and retraining when ops add a label. A general LLM handles a new label with a prompt edit, but can drift from the label set. A decision model keeps the prompt flexibility and is tuned to return clean labels.</p>
           <p><strong>Deciding factor: precision first.</strong> It was the model that kept 100% precision at ~80% recall. Embeddings + LR managed only ~50% recall at 100% precision.</p>
           <p><span class="gap" data-n="">Fill in: the runner-ups and how far behind they were.</span></p>
@@ -403,16 +403,17 @@
           <p>Embeddings + logistic regression (one classifier per label): ~50% recall at 100% precision. The Decider raised that to ~80% at the same precision: the "+30% recall gain" on the resume is these 30 points.</p>
         </div></details>
         <details class="qa"><summary>How did you build the benchmark fairly?</summary><div class="a">
-          <p>Same prompt template and label definitions for every model, a fixed hand-labelled eval set, structured JSON output with an allowed label list, temperature 0, and measured precision, recall, latency and cost per 10k texts together, so the choice is a trade-off, not just accuracy.</p>
-          <p>Volume: 20k unique feedbacks a day, so USD 0.44 per 10k texts ≈ USD 0.88 a day.</p>
-          <p><span class="gap" data-n="">Confirm: the hand-labelled eval set size. In an interview you quoted about USD 0.44/day for ~20k feedbacks; at USD 0.44 per 10k texts that is about USD 0.88/day. Check which figure is right before quoting a daily cost.</span></p>
+          <p>Same prompt template and label definitions for every model, a fixed eval set of <strong>400 feedbacks hand-labelled for every possible label</strong> (so missed labels count as false negatives, not just wrong ones), structured JSON output with an allowed label list, temperature 0, and measured precision, recall, latency and cost per 10k texts together, so the choice is a trade-off, not just accuracy.</p>
+          <p>Volume and cost: 20k unique feedbacks a day for about <strong>USD 0.44 a day</strong> (≈ USD 0.22 per 10k texts, ~2,200 input tokens per feedback at USD 0.01 per million). The 27B Decider would have cost about twice as much.</p>
+          <p><strong>If asked "how sure is 100% precision on 400?":</strong> precision is measured on the positive predictions, not on all 400. With n flagged labels and 0 wrong, the <a href="statistics-cheatsheet.html#rule-of-three">rule of three</a> puts the true error rate below 3/n at 95% confidence. Quote n, and say that production spot checks back it up.</p>
+          <p><span class="gap" data-n="">Fill in: how many positive label predictions the Decider made on the 400 (the n above).</span></p>
         </div></details>
         <details class="qa"><summary>How do you compute precision and recall for multi-label?</summary><div class="a">
           <p>Per label, then micro-average (pool all label decisions, so frequent labels dominate) or macro-average (mean over labels, so rare labels count equally). Quote which one you used, and mention per-label recall for the rare but important categories, such as food safety.</p>
           <p><span class="gap" data-n="">Confirm: micro or macro.</span></p>
         </div></details>
         <details class="qa"><summary>Why not fine-tune a BERT-style classifier?</summary><div class="a">
-          <p>Labels changed as ops added categories, and an LLM handles a new label with a prompt edit, while a classifier needs relabelling and retraining. At USD 0.44 per 10k texts, cost wasn't a reason to switch. If volume grew a lot, distilling the LLM labels into a small fine-tuned model would be the next step.</p>
+          <p>Labels changed as ops added categories, and an LLM handles a new label with a prompt edit, while a classifier needs relabelling and retraining. At about USD 0.44 a day, cost wasn't a reason to switch. If volume grew a lot, distilling the LLM labels into a small fine-tuned model would be the next step.</p>
         </div></details>
         <details class="qa"><summary>How do you handle hallucinated labels or bad JSON?</summary><div class="a">
           <p>Constrain the output to a fixed label set (JSON schema / structured outputs), validate, drop unknown labels, and retry on parse failure.</p>
