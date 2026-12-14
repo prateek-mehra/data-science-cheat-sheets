@@ -265,6 +265,10 @@
           <tr><td>Max-heap</td><td><code class="py"><span class="n">heappush</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="o">-</span><span class="n">x</span><span class="p">)</span></code></td><td>O(log n)</td></tr>
           <tr><td>Pair priority</td><td><code class="py"><span class="n">heappush</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="p">(</span><span class="n">dist</span><span class="p">,</span> <span class="n">node</span><span class="p">))</span></code></td><td>O(log n)</td></tr>
           <tr><td>Ties in insertion order</td><td><code>heappush(h, (prio, seq, item)); seq += 1</code></td><td>O(log n)</td></tr>
+          <tr><td>Build from a dict, mixed order (value desc, key asc)</td><td><pre><code>h = [(-total, key) for key, total in d.items()]
+heapq.heapify(h)          # O(n), not n pushes
+top = [heapq.heappop(h)[1] for _ in range(min(k, len(h)))]</code></pre>Tuples compare element by element: negate the field that sorts descending. A string can't be negated: wrap it in a class with <code>__lt__</code>, or use two stable sorts.</td><td>O(n) + O(k log n)</td></tr>
+          <tr><td>Top k of a huge n, small k</td><td><code>heapq.nsmallest(k, ((-v, key) for key, v in d.items()))</code>, or a size-k heap</td><td>O(n log k), O(k) space</td></tr>
           <tr><td>Remove from the middle (lazy deletion)</td><td>Delete from a side dict only; when popping, skip entries the dict no longer matches. Guard with <code>while h:</code>, not "pop until valid".</td><td>O(log n) amortised</td></tr>
         </table>
         <div class="note">Dijkstra, top k, merge k sorted lists, median stream, task / triage queues with cancellation.</div>
