@@ -544,6 +544,7 @@ while l &lt; r:
           <li><strong>Swap or overwrite?</strong> Swap if the other values must survive (move zeros). Overwrite if they're discarded (remove duplicates).</li>
           <li><strong>Reuse what you've solved.</strong> One write-pointer pass per group turns a 3-group problem into two 2-group ones. Say "this is move zeros with a different condition."</li>
           <li><strong>5-minute routine:</strong> restate the problem and its constraints → approach + invariant + O(n)/O(1) (no constants) → code → dry-run the edge cases out loud (<code>[]</code>, one element, all the same, already sorted).</li>
+          <li><strong>Dry-run first, then run the tests.</strong> Trace by hand before pressing Run: an in-person round may have no runner, and interviewers want to hear you check your own code. In practice, run the tests next as a check on the trace. A test that fails where your dry run said it would pass is the lesson: you traced what you meant, not what you wrote. With a runner in the interview, say "let me trace one case, then run it."</li>
         </ul>
         <table>
           <tr><th>Problem</th><th>Invariant</th><th>Move</th></tr>
