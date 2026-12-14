@@ -73,6 +73,24 @@
           <tr><td><b>Quantile / pinball</b></td><td><span class="formula">\(\rho_\tau(e) = \max(\tau e, (\tau-1)e)\)</span></td><td>Quantile regression; asymmetric penalties estimate a chosen conditional quantile \(\tau\) rather than the mean.</td></tr>
         </table>
         <div class="note"><strong>Interview choice:</strong> MSE if large misses should cost disproportionately; MAE if outliers should not dominate; Huber if you want a smooth compromise. Check target scaling and units before interpreting raw loss values.</div>
+        <h3>Why MSE → mean, MAE → median (first principles)</h3>
+        <p>Ask which single constant \(c\) minimises the loss; with features, the same holds per input \(x\) (hence <em>conditional</em> mean or median).</p>
+        <ul>
+          <li><strong>MSE:</strong> \(\frac{d}{dc}\sum (y_i - c)^2 = -2\sum (y_i - c) = 0 \Rightarrow c = \text{mean}\). Every residual pulls in proportion to its size.</li>
+          <li><strong>MAE:</strong> \(|y - c|\) is \(c - y\) when \(c &gt; y\) (slope +1) and \(y - c\) when \(c &lt; y\) (slope −1), a V with a kink at \(c = y\). So \(\frac{d}{dc}\sum |y_i - c| = \#\text{below } c - \#\text{above } c = 0 \Rightarrow c = \text{median}\). It counts which side each point is on, not how far away: that is the robustness.</li>
+          <li><strong>Signed errors don't cancel in MAE.</strong> Cancellation is mean <em>signed</em> error (bias): errors −5 and +5 give 0 bias but MAE 5.</li>
+        </ul>
+        <table><tr><th>Daily spend <code>[1, 1, 1, 1, 96]</code>, one constant forecast</th><th>c</th><th>5-day total</th><th>Actual total</th></tr>
+          <tr><td>MAE (median)</td><td>1</td><td>5</td><td>100</td></tr>
+          <tr><td>MSE (mean)</td><td>20</td><td>100</td><td>100</td></tr>
+        </table>
+        <div class="note"><strong>Medians don't add up:</strong> sum of means = mean of the sum, but sum of medians ≠ median of the sum. On right-skewed targets (spend, revenue) a median forecast under-shoots totals; budgets and invoices need the mean. MAE is right for "a typical day", MSE for "how much in total". First ask whether the spike is real (billed) or invalid traffic: if invalid, clean the labels and use MSE or Huber rather than choosing a loss to hide dirty data.</div>
+        <table><tr><th>Gradient w.r.t. residual \(r = \hat y - y\)</th><th>Near the target</th><th>Outlier (\(r = 95\))</th><th>Curvature</th></tr>
+          <tr><td>MSE: \(2r\)</td><td>Shrinks to 0, settles smoothly</td><td>190, dominates the update</td><td>2 (constant): suits GBM's Newton steps</td></tr>
+          <tr><td>MAE: \(\operatorname{sign}(r)\)</td><td>Stays ±1, flips at 0: oscillates unless LR decays</td><td>1, same vote as any point</td><td>0 (undefined at 0): GBMs need special handling</td></tr>
+          <tr><td>Huber: \(r\) if \(|r| \le \delta\), else \(\delta \operatorname{sign}(r)\)</td><td>Like MSE</td><td>Capped at \(\delta\)</td><td>1 inside \(\delta\), 0 outside</td></tr>
+        </table>
+        <div class="note"><strong>Huber's δ</strong> is the line between noise and outlier: set it near a typical error size. <strong>60 s answer:</strong> "MSE's best constant is the mean because its gradient sums signed residuals; MAE's is the median because its gradient only counts points above vs below, so outliers can't pull it. The cost: a median under-forecasts totals on skewed targets, and MAE's fixed-size, curvature-free gradient makes SGD oscillate. I'd clean invalid traffic, then use Huber."</div>
         </details>
       </section>
       <section>
