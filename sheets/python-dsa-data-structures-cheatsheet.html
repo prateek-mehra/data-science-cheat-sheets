@@ -271,6 +271,7 @@ top = [heapq.heappop(h)[1] for _ in range(min(k, len(h)))]</code></pre>Tuples co
           <tr><td>Top k of a huge n, small k</td><td><code>heapq.nsmallest(k, ((-v, key) for key, v in d.items()))</code>, or a size-k heap</td><td>O(n log k), O(k) space</td></tr>
           <tr><td>Remove from the middle (lazy deletion)</td><td>Delete from a side dict only; when popping, skip entries the dict no longer matches. Guard with <code>while h:</code>, not "pop until valid".</td><td>O(log n) amortised</td></tr>
         </table>
+        <div class="note"><strong>Why heapify is O(n) but n pushes are O(n log n):</strong> in both, the expensive trip is the full height, and it happens where the nodes are. A push appends at the next empty slot and sifts <em>up</em>, so the long climb falls on the many leaves (about n/2 of them). Heapify skips the leaves and sifts each parent <em>down</em>, so the long trip falls on the one root. E.g. <code>[7, 6, 5, 4, 3, 2, 1]</code>: 7 pushes cost 10 swaps, heapify 4.</div>
         <div class="note">Dijkstra, top k, merge k sorted lists, median stream, task / triage queues with cancellation.</div>
         </details>
       </section>
