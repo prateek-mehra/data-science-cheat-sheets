@@ -236,7 +236,7 @@
         </ul>
         </details>
       </section>
-      <section>
+      <section id="deque">
         <details class="card"><summary><h2>Deque: queue / monotonic queue</h2></summary>
         <table>
           <tr><th>Task</th><th>Syntax</th><th>Cost</th></tr>
@@ -651,6 +651,47 @@ while l &lt; r:
 
       <section class="full" id="interview-learnings">
         <details class="card"><summary><h2>Learnings from past interviews</h2></summary>
+
+        <h3>Implement a class over a time window: per-client rate limiter, and worst-k outlets by error rate</h3>
+        <p class="note">Coding round, ~60 min, shared editor, two "implement this class" questions. The structure took ~8 min of guessing (dict → list → heap → linked list → queue) and the interviewer named it, so the second question got no code.</p>
+        <p><strong>Top 3 fixes</strong></p>
+        <ol>
+          <li><strong>Deduce the structure from the constraints, don't list candidates out loud.</strong> "Events arrive in time order + drop the oldest + count what's left in the last T" is a <a href="#deque">deque</a>. "…per client" is <code>defaultdict(deque)</code>. A heap is only for <em>unordered</em> events.</li>
+          <li><strong>Clarify before coding:</strong> per-key state? sorted timestamps? is the window <code>(t − T, t]</code> or <code>[t − T, t]</code>? does a rejected request count? Read the boundary from the example (here ts=1 had aged out at ts=11, so evict when <code>q[0] &lt;= t − T</code>).</li>
+          <li><strong>Ask for 2 minutes of quiet thinking, then state the plan in one breath.</strong> Say the brute force first (free), think silently, then: structure, what each method does, complexity. If syntax blanks, write pseudocode right away instead of going silent.</li>
+        </ol>
+        <table>
+          <tr><th>Asked</th><th>Ideal answer</th><th>Cost</th></tr>
+          <tr><td>Allow at most N requests per client in any T seconds</td><td><code>defaultdict(deque)</code>; pop expired from the left, reject if <code>len &gt;= N</code> (don't record it), else append</td><td>O(1) amortised, O(N) per client</td></tr>
+          <tr><td>Stale clients and memory at scale</td><td>Delete a client when its deque empties; sweep by last-seen; or Redis key TTL = T. Sliding-window counter or token bucket for O(1) memory per client</td><td>O(1)</td></tr>
+          <tr><td>Rate limiting as a managed service / distributed</td><td>API-gateway throttling, or a Redis sorted set per client (<code>ZREMRANGEBYSCORE</code> + <code>ZCARD</code> + <code>ZADD</code> in one Lua script, so check-and-add is atomic)</td><td>1 round trip</td></tr>
+          <tr><td>Top-k keys by error rate in the last W seconds, with a minimum count and tie-breaks</td><td>One deque of <code>(ts, key, ok)</code> + running <code>count[key]</code>, <code>errors[key]</code>; update on append and on evict; filter, sort by <code>(-rate, -count, key)</code>, take k</td><td>record O(1); query O(m log m), or O(m log k) with <code>heapq.nsmallest</code></td></tr>
+        </table>
+        <pre><code>from collections import defaultdict, deque
+
+class RateLimiter:
+    def __init__(self, max_requests, window):
+        self.n, self.t = max_requests, window
+        self.log = defaultdict(deque)            # client -&gt; timestamps in window
+
+    def allow_request(self, client, ts):
+        q = self.log[client]
+        while q and q[0] &lt;= ts - self.t:         # evict expired (oldest first)
+            q.popleft()
+        if len(q) &gt;= self.n:
+            return False                          # rejected: don't record
+        q.append(ts)
+        return True
+
+# Windowed top-k: same deque, plus counters kept in sync.
+def _evict(self, now):
+    while self.events and self.events[0][0] &lt;= now - self.w:
+        _, key, ok = self.events.popleft()
+        self.count[key] -= 1
+        if not ok: self.errors[key] -= 1
+        if self.count[key] == 0:
+            del self.count[key]; self.errors.pop(key, None)</code></pre>
+        <p><strong>Traps from the first draft:</strong> <code>deque(maxlen=N)</code> silently drops the oldest (you lose the count); <code>pop()</code> takes the <em>newest</em>; popping before checking loses an element; one global deque ignores the client id; recomputing counts over the whole window on each query is O(window).</p>
 
         <h3>Partition an array in place: odd numbers left, even right</h3>
         <p class="note">Easy array question at the end of a hiring-manager round. O(n) extra space first, then O(1). Took ~19 min; the interviewer's test <code>[1, 3, 4]</code> broke the pointers and time ran out.</p>
