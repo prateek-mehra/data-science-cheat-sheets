@@ -145,6 +145,16 @@
           <p>Suggested framing: streaming 7,000+ camera feeds to the cloud costs a lot of bandwidth and egress, and outlet internet is unreliable. The outlet already had a PC with an Intel iGPU, so inference on that PC was nearly free; we upload only the result plus a small evidence clip. That's also why OpenVINO INT8 was the right runtime: it's built for Intel hardware.</p>
           <p><span class="gap" data-n="">Confirm: which parts run on the edge and which run in the cloud (is dlib matching local, against a locally synced gallery?).</span></p>
         </div></details>
+        <details class="qa"><summary>"Why a distributed service for ~5,000 users? One machine could serve that." (asked in interviews)</summary><div class="a">
+          <p><strong>Don't open with "the edge PCs were free and over-provisioned".</strong> It's true but sounds like an afterthought. The load isn't 5,000 users, it's video from 7,000+ cameras across 550+ outlets. Lead with why the work has to happen where the video is:</p>
+          <ol>
+            <li><strong>Bandwidth and privacy:</strong> CCTV video stays at the outlet. Only the result and a small 1 fps evidence clip go up, not live streams from thousands of cameras.</li>
+            <li><strong>Works offline:</strong> outlet internet drops. Check-in still works and results sync when the link is back.</li>
+            <li><strong>Low latency at check-in:</strong> staff get an answer in 2–3 s at the door, with no round trip to the cloud.</li>
+            <li><strong>Hardware already paid for:</strong> every outlet already had a PC with an Intel iGPU, so the extra compute cost was close to zero. That's why OpenVINO INT8 was the right runtime.</li>
+          </ol>
+          <p><strong>Say:</strong> "The scale that matters isn't 5,000 staff, it's video from 7,000 cameras. Processing at the outlet keeps footage local, works when the network drops, answers in a couple of seconds, and uses PCs that were already there. A central service would have meant streaming all that video for a few thousand check-ins a day."</p>
+        </div></details>
         <details class="qa"><summary>Why dlib for face recognition rather than ArcFace / InsightFace?</summary><div class="a">
           <p>Suggested framing: dlib's ResNet face embedding is mature, CPU-friendly and easy to deploy, and on a closed set (only that outlet's staff) it reached 99.8% authorization precision, so a heavier model wasn't worth the latency on an iGPU. Since the gallery per outlet is small, the problem is closer to verification than open-set identification.</p>
           <p>In an interview you said FaceNet didn't suit the outlet PC configurations; say what that meant (CPU-only, latency, dependencies).</p>
@@ -202,6 +212,18 @@
         </div></details>
         <details class="qa"><summary>Why build it in-house instead of buying a vendor system? (asked in interviews)</summary><div class="a">
           <p>Cost (no vendor licence or new cameras: it runs on the existing CCTV and outlet PCs), plus control: custom anti-spoof checks for the cheat patterns staff actually used, fast iteration on the models, data staying in-house, and integration with the ops app and staffing metrics.</p>
+        </div></details>
+        <details class="qa"><summary>How else could you stop proxies, without image processing? (asked in interviews)</summary><div class="a">
+          <p><strong>Don't list only biometric hardware</strong> (fingerprint, retina, biometric device). That sounds like one idea three times. Give a range, cheapest first, each with how it gets spoofed:</p>
+          <table>
+            <tr><th>Option</th><th>Cost</th><th>How it's spoofed</th></tr>
+            <tr><td>GPS geofence + device binding in the staff app (check-in only from the registered phone, inside the outlet's radius)</td><td>Almost free</td><td>Handing the phone to a colleague; GPS spoofing apps</td></tr>
+            <tr><td>Wi-Fi / BLE beacon presence (phone must see the outlet's network or beacon)</td><td>Low (cheap beacon per outlet)</td><td>Phone handed over; signal reaches beyond the outlet</td></tr>
+            <tr><td>OTP at an outlet kiosk or tablet that rotates every minute</td><td>Low–medium</td><td>Colleague reads the code out over the phone</td></tr>
+            <tr><td>Randomised manager spot-checks / headcounts</td><td>Staff time</td><td>Collusion with the manager; covers only a sample</td></tr>
+            <tr><td>Biometric device (fingerprint, iris)</td><td>~₹3,000+ per outlet plus upkeep</td><td>Hard to spoof, but hardware breaks and hygiene concerns</td></tr>
+          </table>
+          <p><strong>Say:</strong> "The cheap options all bind check-in to a phone or a place, but none proves the right <em>person</em> is there: a colleague can carry the phone. Biometrics prove the person but cost hardware at 550 outlets. CCTV face recognition proved the person on cameras we already had, and layering geofence or device binding on top would be a cheap extra signal."</p>
         </div></details>
         <details class="qa"><summary>How did you build the dataset for the spoof (phone/photo) detector? (asked in interviews)</summary><div class="a">
           <p>A self-built dataset, collected by <strong>simulating the outlet CCTV angle in the office</strong> (people holding phones and photos up to a camera mounted like the outlet ones), then fine-tuning YOLOv8n. Mention domain shift: real outlets differ in lighting and angle, so add real outlet frames as they come in.</p>
