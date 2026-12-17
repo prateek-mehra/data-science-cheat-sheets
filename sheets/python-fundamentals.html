@@ -271,7 +271,7 @@ Counter.inc(a)                  # 2: what a.inc() really does</code></pre>
       </ul>
       </details>
     </section>
-    <section aria-labelledby="interview-learnings-h" id="interview-learnings">
+    <section aria-labelledby="modules" id="modules-packages">
       <details class="card"><summary><h2 id="modules">Modules &amp; packages</h2></summary>
         <p>A <strong>module</strong> is one <code>.py</code> file. A <strong>package</strong> is a directory of modules (with <code>__init__.py</code>, or a namespace package without one), imported as <code>pkg.mod</code>. A <strong>library / distribution</strong> is what you <code>pip install</code>; it can contain several packages.</p>
         <p><code>import pkg.mod</code> runs the module once and caches it in <code>sys.modules</code>; <code>if __name__ == "__main__":</code> guards code that should run only as a script.</p>
