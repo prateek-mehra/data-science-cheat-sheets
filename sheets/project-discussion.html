@@ -243,7 +243,7 @@
 
         <h3>Edge optimisation</h3>
         <details class="qa"><summary>How did you get to 75 ms/frame on an Intel UHD 630?</summary><div class="a">
-          <p>YOLOv8n (the smallest variant), 320×320 input, exported to OpenVINO IR and quantised to INT8 with post-training quantisation, running on the iGPU. Lower resolution and INT8 together give the biggest speed-up; the spoof object (a phone held up to the camera) is large in the frame, so 320 px is enough.</p>
+          <p>YOLOv8n (the smallest variant), 320×320 input, exported to OpenVINO IR and quantised to INT8 with post-training quantisation, running on the iGPU. Lower resolution and INT8 together give the biggest speed-up; the spoof object (a phone held up to the camera) is large in the frame, so 320 px is enough. What ONNX and OpenVINO each contribute: <a href="cv-depth-cheatsheet.html#onnx-openvino">PyTorch → ONNX → OpenVINO</a>.</p>
           <p><span class="gap" data-n="">Known: YOLOv8n before export had 100% precision and 80% recall; the chosen OpenVINO INT8 320x320 export has 100% precision, 69.8% recall, 75 ms a frame. Part of that recall drop may come from the smaller 320 px input, not INT8 alone. Confirm: FP32 latency before export, and calibration set size.</span></p>
         </div></details>
         <details class="qa"><summary>After INT8 quantisation, how did you make sure precision and recall held? (asked in interviews)</summary><div class="a">
