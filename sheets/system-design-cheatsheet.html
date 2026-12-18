@@ -383,6 +383,22 @@ POST /v1/bookings   { hold_id, payment_ref }  (idempotent) → Booking</code></p
         </ul>
         </details>
       </section>
+      <section class="full" id="index-sharding">
+        <details class="card"><summary><h2>Index shards (search and vector indexes)</h2></summary>
+        <p>A <strong>shard</strong> is one self-contained slice of a big index, usually on its own node. Elasticsearch/OpenSearch indexes and vector databases split an index into shards when it no longer fits in one machine's memory, or when one machine can't search it fast enough.</p>
+        <table>
+          <tr><th>Idea</th><th>What it means</th></tr>
+          <tr><td>Scatter–gather query</td><td>A coordinator sends the query to every relevant shard at once. Each shard returns its own top-k, and the coordinator merges them into the global top-k. Ask each shard for a bit more than k so the merge doesn't lose results.</td></tr>
+          <tr><td>Primary vs replica</td><td>The <strong>primary</strong> takes writes. <strong>Replicas</strong> are full copies on other nodes: they serve reads (more QPS) and take over if a node dies. More shards add capacity; more replicas add read throughput and availability.</td></tr>
+          <tr><td>How documents are split</td><td><strong>By document</strong> (the common case): each shard holds the full index for a subset of documents, routed by <code>hash(routing_key) % n_shards</code>. A query has to hit every shard unless it carries the routing key. <strong>By term or range:</strong> each shard owns some words or a value range, so a query touches only those shards, but popular terms or recent ranges become hot spots.</td></tr>
+          <tr><td>Why it scales</td><td>Storage: a 400 GB index becomes 10 × 40 GB shards on 10 nodes. Latency: 10 small parallel searches beat one long scan. Availability: replicas on healthy nodes keep it searchable.</td></tr>
+          <tr><td>Tail latency</td><td>The query waits for the <strong>slowest</strong> shard, so p99 grows with the shard count. Mitigations: keep shards balanced, send a hedged request to a replica when one is slow, set a timeout and return partial results, or route by key so fewer shards are hit.</td></tr>
+          <tr><td>Too many shards</td><td>Every shard costs memory, CPU, file handles and cluster metadata, so thousands of tiny shards slow the cluster down. Elasticsearch's rule of thumb: tens of GB per shard (about 10–50 GB). The primary shard count is fixed at index creation, so changing it means a reindex or a split/shrink.</td></tr>
+          <tr><td>Vector (ANN) indexes</td><td>The same pattern. Each shard holds its own HNSW or IVF index over a slice of the vectors. Query every shard for its top-k', then merge by distance. Recall is per shard, so overall recall ≈ the per-shard recall settings (<code>ef_search</code>, <code>nprobe</code>).</td></tr>
+        </table>
+        <p class="note">In an interview: "The embedding index outgrows one node, so I shard it by listing ID with 2 replicas, scatter–gather the top-k from each shard and merge. p99 is set by the slowest shard, so I keep shards balanced, use hedged requests, and set a timeout that returns partial results." Used in <a href="ml-system-design-cheatsheet.html#interview-learnings">scaling listing moderation 10,000×</a>.</p>
+        </details>
+      </section>
       <section>
         <details class="card"><summary><h2>Data and consistency</h2></summary>
         <ul>
