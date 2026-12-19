@@ -99,7 +99,7 @@
 
         <details class="qa"><summary>What's the business context? Why does a food company need CV?</summary><div class="a">
           <p>With 550+ outlets you can't put an auditor in every kitchen. Ops used to verify things manually from photos and footage: was the staff member actually present, was the order packed right, was the portion weighed, was the rider wearing a helmet. Each check is a photo or CCTV frame, so it's naturally a vision problem. Automating the high-confidence cases and sending only uncertain ones to humans gave the 75% cut in manual audit effort.</p>
-          <p><span class="gap" data-n="">Confirm: how the 75% audit-effort reduction was measured (auditor hours? photos reviewed per day before vs after?).</span></p>
+          <p><strong>How the 75% was measured:</strong> photos reviewed by humans per day, averaged over 3 full weeks before deployment and 3 full weeks after. About 20,000 photos arrive a day, so roughly 420k photos were reviewed by hand in the 3 weeks before, and about 105k (≈ 5k a day) in the 3 weeks after. Photo volume stayed the same across both periods, so the drop isn't a volume effect, and audit quality held after deployment. If asked, say how quality was checked on the auto-passed photos (a random spot-audit of what the model let through).</p>
         </div></details>
 
         <details class="qa"><summary>Where do the 10,000+ Android devices come in?</summary><div class="a">
