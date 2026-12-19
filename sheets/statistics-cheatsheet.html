@@ -58,6 +58,7 @@
         <tr><td>Sample</td><td>The <span class="formula">\(n\)</span> units you observed. Its summaries are <strong>statistics</strong>: <span class="formula">\(\bar{x}, s^2, \hat{p}\)</span>.</td></tr>
         <tr><td>Estimator</td><td>A rule that turns a sample into a guess of a parameter.</td></tr>
         <tr><td>Bias</td><td><span class="formula">\(\text{Bias}(\hat\theta) = E[\hat\theta] - \theta\)</span>. Unbiased when it is 0.</td></tr>
+        <tr id="proportion-vs-probability"><td>Proportion vs probability</td><td><strong>Proportion</strong> (<span class="formula">\(\hat{p}\)</span>) is what you counted: 110 proxies in 500 audited check-ins = 22%. It is exact for that sample. <strong>Probability</strong> (<span class="formula">\(p\)</span>) is the underlying chance for any check-in, including ones you never saw; you only estimate it. Coin: the probability of heads is 50%; 7 heads in 10 flips is a proportion of 70%. As <span class="formula">\(n\)</span> grows the proportion settles near the probability (law of large numbers). A confidence interval around <span class="formula">\(\hat{p}\)</span> is your range for <span class="formula">\(p\)</span>.</td></tr>
       </table>
       <div class="note">Inference means using a statistic to say something about a parameter, with a measure of uncertainty.</div>
       </details>
