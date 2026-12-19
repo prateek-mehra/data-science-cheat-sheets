@@ -631,7 +631,7 @@ query → understand → [BM25 ∥ ANN] → union ~1k → filter(sold, flagged)
       <ul>
         <li><strong>Edge inference:</strong> CCTV attendance with INT8 OpenVINO at 75 ms a frame on a CPU, async FIFO capture for reliability (<a href="cv-depth-cheatsheet.html#onnx-openvino">what ONNX and OpenVINO do</a>).</li>
         <li><strong>Serverless online serving:</strong> Cloud Functions router, Cloud Tasks, FastAPI on Cloud Run, an autoscaler and a kill switch.</li>
-        <li><strong>Batch pipelines:</strong> Airflow on EKS for image processing and the VLM camera inspection through the OpenAI Batch API.</li>
+        <li><strong>Batch pipelines:</strong> Airflow on EKS for image processing and the daily VLM camera inspection (dirty lens, obstruction, scene change) through the OpenAI Batch API.</li>
         <li><strong>Human in the loop:</strong> auto-approve confident cases (66% for scale OCR), send the rest to auditors.</li>
         <li><strong>CI/CD:</strong> 15 model repos on one GitLab CI pipeline with unit and integration tests.</li>
         <li><strong>Monitoring:</strong> Redash and ELK dashboards with Slack alerts on model quality, input drift, pipeline health and business KPIs.</li>

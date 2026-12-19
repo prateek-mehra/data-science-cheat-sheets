@@ -89,7 +89,7 @@
         <div class="meta">8 production vision pipelines · 100k+ images/day · 550+ outlets · 7,000+ cameras · 10,000+ Android devices · 75% less manual audit effort</div></summary>
 
         <div class="pitch"><b>60-second version</b>
-          I'm an Applied ML Engineer at EatClub Brands, formerly Box8, a cloud-kitchen company with 550+ outlets. I joined in June 2022 out of MNNIT Allahabad and own ML end to end: data and labelling, modelling, deployment and the platform it runs on. My main work is eight production computer-vision pipelines that audit outlet operations: attendance on CCTV, scale readings, grooming, order checks and others. Together they process over 100k images a day and cut manual audit effort by 75%. Lately I've moved into GenAI: a VLM that inspects 7,000 cameras for faults, an LLM feedback classifier, Whisper for call analytics, and a RAG assistant over our codebase that 20 engineers use. I also run the MLOps side, with shared CI for 15 model repos and Airflow on EKS, and I mentor five junior engineers.
+          I'm an Applied ML Engineer at EatClub Brands, formerly Box8, a cloud-kitchen company with 550+ outlets. I joined in June 2022 out of MNNIT Allahabad and own ML end to end: data and labelling, modelling, deployment and the platform it runs on. My main work is eight production computer-vision pipelines that audit outlet operations: attendance on CCTV, scale readings, grooming, order checks and others. Together they process over 100k images a day and cut manual audit effort by 75%. Lately I've moved into GenAI: a VLM that checks 7,000 cameras daily for dirty lenses, obstructions and scene changes, an LLM feedback classifier, Whisper for call analytics, and a RAG assistant over our codebase that 20 engineers use. I also run the MLOps side, with shared CI for 15 model repos and Airflow on EKS, and I mentor five junior engineers.
         </div>
 
         <details class="qa"><summary>Walk me through your role. What exactly do you own?</summary><div class="a">
@@ -713,18 +713,18 @@
     <!-- ================= GENAI / NLP ================= -->
     <section id="camera-vlm">
       <details class="card"><summary><h2>Camera inspection VLM (batch)</h2>
-        <div class="meta">Airflow on EKS + OpenAI Batch API · ~7,000 frames/run · USD 0.00023/frame · 579 cameras flagged in first 4 runs · blocked lens 100% P / 54.55% R</div></summary>
+        <div class="meta">Airflow on EKS + OpenAI Batch API · ~7,000 frames/run · USD 0.00023/frame · daily · dirty / obstruction / scene change · 579 cameras flagged in first 4 runs · obstruction 100% P / 54.55% R</div></summary>
         <div class="pitch"><b>Pitch</b>
           With 7,000+ cameras, nobody noticed when one was dirty, obstructed or pointing at the wrong scene until an audit failed. A daily Airflow DAG on EKS pulls one frame per camera (about 7,000 a run) and sends them through the OpenAI Batch API with a structured inspection prompt that checks three faults: <strong>dirty lens</strong>, <strong>obstruction</strong> and <strong>scene change</strong> (the camera moved or points elsewhere), at USD 0.00023 a frame. It flagged 579 cameras in its first four runs. Obstruction detection runs at 100% precision and 54.55% recall; dirty lens at 80% / 50%.
         </div>
         <details class="qa"><summary>Why a VLM instead of training a classifier?</summary><div class="a">
-          <p>There was no labelled data, the fault types are open-ended (blocked, tilted, dark, wrong area, smudged), and it runs a few times, not millions of times a day. A VLM with a good prompt worked from day one at USD 0.00023 a frame, about USD 1.6 per full run. Once enough VLM verdicts are confirmed, they could become training labels for a small in-house classifier if volume grows.</p>
+          <p>There was no labelled data, the faults look very different from one another (dirty lens, obstruction, scene change), with no labelled examples of any, and it runs a few times, not millions of times a day. A VLM with a good prompt worked from day one at USD 0.00023 a frame, about USD 1.6 per full run. Once enough VLM verdicts are confirmed, they could become training labels for a small in-house classifier if volume grows.</p>
         </div></details>
         <details class="qa"><summary>Why the Batch API?</summary><div class="a">
           <p>The job isn't latency-sensitive. The Batch API is about half the price of synchronous calls, has higher rate limits and handles retries server-side; results come back within 24 h. Airflow submits the batch, then a sensor polls for completion and writes results.</p>
           <p><span class="gap" data-n="">Confirm: which model, how often the DAG runs, and the output schema (JSON with fault type + reason?).</span></p>
         </div></details>
-        <details class="qa"><summary>Blocked-lens recall is only 54.55%. How would you improve it?</summary><div class="a">
+        <details class="qa"><summary>Obstruction recall is only 54.55%. How would you improve it?</summary><div class="a">
           <p>Precision is 100% by design: every flag sends someone to an outlet, so false alarms waste ops time and kill trust. To raise recall: add a cheap pixel heuristic (very low variance or brightness means likely blocked) as a second signal, give few-shot examples of partial blockage in the prompt, compare against a reference frame from when the camera was known to be fine, or ask the model for a confidence score and tune the threshold.</p>
           <p><span class="gap" data-n="">Confirm the size of the labelled set behind 100% / 54.55%. With small numbers (e.g. 11 positives), mention that up front.</span></p>
         </div></details>

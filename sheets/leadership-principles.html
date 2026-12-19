@@ -124,11 +124,11 @@
 
       <h3>S2 · Camera inspection with a VLM</h3>
       <table class="star">
-        <tr><td>S</td><td>With 7,000+ cameras, blocked or broken lenses went unnoticed until a vision pipeline failed or an audit came up empty.</td></tr>
+        <tr><td>S</td><td>With 7,000+ cameras, dirty lenses, obstructed views and cameras pointing at the wrong scene went unnoticed until a vision pipeline failed or an audit came up empty.</td></tr>
         <tr><td>T</td><td>Find bad cameras without anyone watching feeds and without training a new model.</td></tr>
-        <tr><td>A</td><td>Instead of collecting labels for a custom detector, I shipped a VLM check fast: an Airflow DAG on EKS that sends about 7,000 frames per run to the OpenAI Batch API at USD 0.00023 per frame.</td></tr>
-        <tr><td>R</td><td>579 cameras flagged in the first 4 runs. Blocked-lens detection ran at 100% precision and 54.55% recall, so every alert was worth a visit.</td></tr>
-        <tr class="nums"><td>#</td><td>7,000+ cameras · ~7,000 frames/run · USD 0.00023/frame · 579 flagged in 4 runs (281 blocked + 298 dirty) · blocked: 100% precision / 54.55% recall · dirty: 80% / 50%</td></tr>
+        <tr><td>A</td><td>Instead of collecting labels for a custom detector, I shipped a VLM check fast: a daily Airflow DAG on EKS that sends about 7,000 frames per run to the OpenAI Batch API at USD 0.00023 per frame, checking each camera for a dirty lens, an obstruction or a scene change.</td></tr>
+        <tr><td>R</td><td>579 cameras flagged in the first 4 runs. Obstruction detection ran at 100% precision and 54.55% recall, so every alert was worth a visit.</td></tr>
+        <tr class="nums"><td>#</td><td>7,000+ cameras · ~7,000 frames/run · USD 0.00023/frame · 3 checks: dirty, obstruction, scene change · 579 flagged in 4 runs (281 obstructed + 298 dirty) · obstruction: 100% precision / 54.55% recall · dirty: 80% / 50%</td></tr>
         <tr><td>L</td><td>A cheap, precise first version that ships beats a perfect one that waits for labels. Improve recall next.</td></tr>
       </table>
       <div class="tags">Bias for Action · Frugality · Think Big · Ownership</div>
