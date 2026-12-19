@@ -103,7 +103,9 @@
         </div></details>
 
         <details class="qa"><summary>Where do the 10,000+ Android devices come in?</summary><div class="a">
-          <p><span class="gap" data-n="">Fill in: what runs on the 10,000+ Android devices (outlet tablets capturing the audit photos? staff or rider phones?) and what your part was (on-device model, the capture app, the upload pipeline?).</span></p>
+          <p>They are the <strong>outlet staff's Android phones</strong>, used to capture photos while doing tasks. The ML runs <strong>server-side</strong>, in two modes. <strong>Real-time (sync):</strong> the photo is scored at once and the verdict goes back to the phone. Example: the all-in-one meal-plate check, which detects the items on the plate and points out what's missing. <strong>Batch:</strong> photos are uploaded and scored by an hourly Airflow pipeline. Example: grooming checks, where a full-body photo is checked for the uniform.</p>
+          <p>Say: "Staff take task photos on their outlet phones, about 10,000 devices. The models run on our servers: some return a verdict in real time, others run as hourly Airflow batches."</p>
+          <p><span class="gap" data-n="">Confirm: why 10,000+ devices when there are ~5,000–7,000 staff (counted over time, with turnover?), and your part in each mode.</span></p>
         </div></details>
 
         <details class="qa"><summary>Why are you looking to move?</summary><div class="a">
