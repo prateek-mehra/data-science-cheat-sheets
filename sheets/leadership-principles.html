@@ -212,18 +212,18 @@
 
       <h3>S10 · A POC I stopped</h3>
       <table class="star">
-        <tr><td>S</td><td>I started a proof of concept to detect burnt pizzas from kitchen photos.</td></tr>
+        <tr><td>S</td><td>The CTO asked for a proof of concept to detect burnt pizzas from kitchen photos.</td></tr>
         <tr><td>T</td><td>Decide whether it was worth taking to production.</td></tr>
-        <tr><td>A</td><td>I tried colour thresholds on the cropped circular pizza region, then a segmentation model for the burnt parts. While labelling, I found the labels were subjective: people didn't agree on what counted as burnt. Toppings such as chicken look burnt, and customers like different levels of cooking, so there was no fixed line. No model could beat that noise, so I recommended dropping it. Separately, the AIOC meal-tray system (5 YOLOv8 models on Cloud Run, 16k images/day, 94–100% per-item accuracy) was paused.</td></tr>
+        <tr><td>A</td><td>I tried colour thresholds on the cropped circular pizza region, then a segmentation model for the burnt parts. While labelling, I found the labels were subjective: on a set of 100 images, annotators disagreed about how burnt the pizza was on 35–40% of them. Toppings such as chicken look burnt, and customers like different levels of cooking, so there was no fixed line. No model could beat that noise. I showed the CTO example images on which even he, my manager and I couldn't agree how burnt the pizza was, and recommended dropping it. Separately, the AIOC meal-tray system (5 YOLOv8 models on Cloud Run, 16k images/day, 94–100% per-item accuracy) was paused.</td></tr>
         <tr><td>R</td><td>The team's time went to projects with clear labels. <em>Fill in what the time went to and what was said when you dropped it.</em></td></tr>
-        <tr class="nums"><td>#</td><td><em>no metrics (not on resume)</em>; related: AIOC 5 YOLOv8 models · 16k images/day · 94–100% per-item accuracy</td></tr>
+        <tr class="nums"><td>#</td><td>annotators disagreed on 35–40% of 100 images (agreement ~60–65%) · not on resume; related: AIOC 5 YOLOv8 models · 16k images/day · 94–100% per-item accuracy</td></tr>
         <tr><td>L</td><td>Check label agreement before building the model. If people can't agree on the label, the model can't learn it.</td></tr>
       </table>
       <p><strong>Telling S10 for Earn Trust</strong> ("tell stakeholders something they didn't want to hear"): it's about the hard conversation, not the post-mortem.</p>
       <ul>
-        <li><strong>Who didn't want to hear it</strong> and why they wanted the project (<em>fill in: e.g. kitchen ops head, product owner</em>).</li>
-        <li><strong>What you said, in their terms:</strong> "Even our own team agreed on 'burnt' only X% of the time, so any model would just copy that disagreement."</li>
-        <li><strong>A number for the disagreement:</strong> two people label the same 100 pizzas → agreement rate. If never measured, say so: "we couldn't agree on a labelling rule after N rounds."</li>
+        <li><strong>Who didn't want to hear it:</strong> the CTO, who had asked for the project. <em>Fill in why the CTO wanted it (e.g. food-quality complaints).</em></li>
+        <li><strong>What you said, in their terms:</strong> "On 100 images, our annotators disagreed on how burnt the pizza was for 35–40% of them, so any model would just copy that disagreement." Then the clincher: show images on which the three of you (CTO, manager, you) couldn't agree either. It turns a statistic into something they've experienced themselves.</li>
+        <li><strong>A number for the disagreement:</strong> 35–40% disagreement on 100 images (agreement only ~60–65%). If asked for a statistic, Cohen's kappa adjusts that agreement for chance; know how many annotators labelled each image.</li>
         <li><strong>What you offered instead:</strong> where the effort went (<em>fill in; if it was the pizza blank filter, S5, end there: 99.91% precision</em>).</li>
         <li><strong>How they reacted</strong> and whether it changed how projects are picked.</li>
         <li><strong>"I", not "we",</strong> for the call to stop.</li>
