@@ -270,8 +270,7 @@
           <p><span class="gap" data-n="">Confirm: queue size (or single latest-frame slot) and reconnect/backoff behaviour.</span></p>
         </div></details>
         <details class="qa"><summary>How did a 1 fps AVI cut S3 costs from ~USD 12/day to under USD 1/day?</summary><div class="a">
-          <p>Evidence used to be uploaded as many separate frames or higher-frame-rate clips, so we paid for a lot of S3 PUT requests and storage. A single 1 fps AVI per check-in keeps enough evidence for an auditor with a fraction of the objects and bytes.</p>
-          <p><span class="gap" data-n="">Confirm: what the old format was and whether the saving came mostly from PUT requests or storage.</span></p>
+          <p>Evidence used to be uploaded as separate frames, up to 300 per check-in attempt, so we paid for many S3 PUT requests and a lot of storage. A single 1 fps AVI per check-in keeps enough evidence for an auditor: one PUT instead of up to 300, and far fewer bytes, kept for 7 days. The saving came from both requests and storage. At pan-India scale that's about USD 12/day (≈ USD 4,400 a year annualised) down to under USD 1/day.</p>
         </div></details>
 
         <h3>Edge cases &amp; operations</h3>
