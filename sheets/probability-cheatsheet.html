@@ -55,7 +55,11 @@
         <details class="card"><summary><h2>Probability definition</h2></summary>
         <table>
           <tr><th>Idea</th><th>Meaning</th></tr>
-          <tr><td>Probability</td><td>Measures the fraction of outcomes in a sample space that satisfy some condition.</td></tr>
+          <tr><td>Random experiment</td><td>A process whose result you can't predict for sure, even when it's repeated the same way: roll a die, audit one check-in.</td></tr>
+          <tr><td>Outcome</td><td>One possible result of a single run: rolling a 4; "this check-in was a proxy".</td></tr>
+          <tr><td>Sample space \(\Omega\)</td><td>The set of all outcomes: \(\{1,\dots,6\}\); \(\{\text{proxy}, \text{genuine}\}\).</td></tr>
+          <tr id="random-event"><td>Event (random event)</td><td>A <strong>subset</strong> of the sample space: a yes/no question about the outcome. "Even roll" = \(\{2,4,6\}\). It "happens" if the outcome lands in it. One outcome is an <em>elementary</em> event; \(\Omega\) is the sure event; \(\varnothing\) is the impossible one.</td></tr>
+          <tr><td>Probability</td><td>Measures the fraction of outcomes in a sample space that satisfy some condition. Formally a number \(P(A) \in [0,1]\) for each event, with \(P(\Omega) = 1\), and probabilities of non-overlapping events add up.</td></tr>
           <tr><td>Formula</td><td><span class="formula">\(P(A) = \dfrac{\text{favorable outcomes}}{\text{total outcomes}}\)</span></td></tr>
         </table>
         </details>
@@ -123,7 +127,8 @@
         <details class="card"><summary><h2>Random variables</h2></summary>
         <table>
           <tr><th>Idea</th><th>Meaning</th></tr>
-          <tr><td>Random variable</td><td>A function that maps each random outcome to a number.</td></tr>
+          <tr id="random-variable"><td>Random variable</td><td>A function that maps each random outcome to a number: \(X: \Omega \to \mathbb{R}\). It isn't random itself; the randomness comes from which outcome happens. Example: flip 3 coins, \(X\) = number of heads, so HTH ↦ 2. Its value is unknown until the experiment runs.</td></tr>
+          <tr><td>Event vs random variable</td><td>An event is a yes/no question; a random variable is a number. They connect: "\(X = 2\)" or "\(X \le 1\)" is an <strong>event</strong> (the set of outcomes giving that value), so \(P(X = 2)\) makes sense. An event's indicator (1 if it happens, else 0) is a Bernoulli random variable.</td></tr>
           <tr><td>Discrete</td><td>Countable values, like die roll, heads in 3 flips, or age in completed years.</td></tr>
           <tr><td>Continuous</td><td>Any value in an interval, like rainfall, time to finish training, or exact height.</td></tr>
           <tr><td>Support</td><td>The possible values the random variable can take.</td></tr>
@@ -189,6 +194,8 @@
         <details class="card"><summary><h2>Gaussian (normal)</h2></summary>
         <div class="math-block"><p>Bell shaped, symmetric, defined by mean \(\mu\) and variance \(\sigma^2\):</p>\[ p(x) = \dfrac{1}{\sqrt{2\pi\sigma^2}}\, e^{-\frac{(x-\mu)^2}{2\sigma^2}} \]</div>
         <div class="note">Continuous, so \(p(x)\) is a density: probabilities are areas under it, and \(P(X = x) = 0\).</div>
+        <p id="normal-variable"><strong>Normal random variable:</strong> a continuous random variable whose probabilities follow this bell curve, written \(X \sim N(\mu, \sigma^2)\). Example: adult height, roughly \(N(170, 7^2)\) cm. It shows up everywhere because sums and averages of many small independent effects become normal (CLT), which is why a sample proportion or mean is treated as normal.</p>
+        <p><strong>Standard normal</strong> \(Z \sim N(0, 1)\): any normal becomes standard by \(Z = (X - \mu)/\sigma\), the z-score: "how many SDs from the mean". So one table of areas covers every normal (see <a href="statistics-cheatsheet.html#why-1-96">where 1.96 comes from</a>).</p>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
           <li><strong>Write the normal distribution. How do you sample from it?</strong> PDF: \(f(x) = \dfrac{1}{\sigma\sqrt{2\pi}} \exp\!\left(-\dfrac{(x - \mu)^2}{2\sigma^2}\right)\), fully described by \(\mu\) and \(\sigma\). Sample: <code>np.random.normal(μ, σ)</code>; from scratch, <strong>Box–Muller</strong> (\(z = \sqrt{-2\ln u_1}\,\cos(2\pi u_2)\) for uniforms \(u_1, u_2\)) or the inverse CDF; then \(x = \mu + \sigma z\).</li>
