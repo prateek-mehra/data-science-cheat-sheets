@@ -130,7 +130,8 @@
         <h3>Problem &amp; impact</h3>
         <details class="qa"><summary>How did you measure proxy attendance at 22% before and 2% after?</summary><div class="a">
           <p>The old system was <strong>QR check-in</strong>, which can't tell who scanned: a colleague's phone gets used for an absent person. That's the failure mode this replaced.</p>
-          <p><span class="gap" data-n="">Fill in: how the 22% baseline was established (manual audit of a sample of check-ins vs footage?), sample size, and how the 2% is measured now.</span></p>
+          <p><strong>How it was measured:</strong> an audit sample of <strong>500 check-ins a day for a week</strong> (about 3,500 per period), from outlets chosen to cover lighting, camera angle, zoom and check-in area. Auditors compared each check-in's footage with the employee's Aadhaar photo. Before launch, QR check-ins happened at the manager PC, which a CCTV camera covers, so the same footage gave the 22% baseline.</p>
+          <p><strong>If asked for a confidence interval:</strong> with ~3,500 audited check-ins per period, 2% is about <strong>1.6–2.5%</strong> and 22% about <strong>20.6–23.4%</strong> (95%), so the drop is about 18.6–21.4 points. Check-ins cluster by outlet, so the true interval is somewhat wider; bootstrap over outlets for the exact one. Outlets were chosen to cover conditions, not at random, so say the interval covers sampling noise, not selection bias.</p>
           <p class="tip">If asked "you have a budget to prove impact, what do you do?", spend it on ground truth: a stratified random sample of outlets, paid CCTV audits at check-in times → proxy rate before vs. after with a 95% confidence interval, then a staggered rollout / difference-in-differences on delays and cancellations, converted to money. See ML System Design → Launch.</p>
           <p class="tip">Interviewers like hearing that the baseline came from a labelled audit sample, not a guess.</p>
         </div></details>
@@ -346,7 +347,7 @@
           <p><strong>Hit@10</strong>: share of questions where a correct chunk appears in the top 10 retrieved. 0.90 means a correct chunk is in the top 10 for 90% of questions. Only the top 8 reach Gemini, so quote Hit@8 if asked what the LLM actually sees. <strong>MRR</strong>: mean of 1/rank of the first correct chunk. 0.78 means the right chunk is usually ranked first or second.</p>
         </div></details>
         <details class="qa"><summary>How big was the evaluation set?</summary><div class="a">
-          <p><span class="gap" data-n="">Resolve: the sources disagree (130 vs 10 questions). Don't quote a size until you confirm. If it's 10, call the metrics "early" and say how you'd build a bigger set (mine Slack questions engineers already asked and resolved).</span></p>
+          <p><strong>130 questions</strong> (0.90 Hit@10, 0.78 MRR). Engineers from backend, frontend, data and DevOps wrote the questions and the correct answers, and their teammates and team leads cross-checked them. <span class="gap" data-n="">Confirm what the separate 10-question set on the Leadership principles sheet was (an earlier first pass?).</span></p>
         </div></details>
         <details class="qa"><summary>How do you keep the index fresh as code changes?</summary><div class="a">
           <p><strong>Incremental build on every merge to main</strong>, run as a job in the repo's GitLab CI file (<code>.gitlab-ci.yml</code>). Only what changed gets re-processed, so the index tracks main without a full rebuild of every file.</p>
