@@ -346,6 +346,10 @@
         <details class="qa"><summary>Explain Hit@10 and MRR.</summary><div class="a">
           <p><strong>Hit@10</strong>: share of questions where a correct chunk appears in the top 10 retrieved. 0.90 means a correct chunk is in the top 10 for 90% of questions. Only the top 8 reach Gemini, so quote Hit@8 if asked what the LLM actually sees. <strong>MRR</strong>: mean of 1/rank of the first correct chunk. 0.78 means the right chunk is usually ranked first or second.</p>
         </div></details>
+        <details class="qa"><summary>Why MRR and not NDCG? (asked in interviews)</summary><div class="a">
+          <p>Each eval question has one gold chunk (or one gold location), so the question is "how high is the first correct chunk?", which is exactly MRR. NDCG is for several relevant results with graded relevance, discounted by position. Since the LLM reads the whole top 8, the primary metric is <strong>Hit@k</strong> (is the right chunk anywhere it reads?) and MRR is the tie-breaker for ordering. If questions had several gold chunks of different importance, switch to NDCG@k.</p>
+          <p class="tip">Answer this yourself. Don't stop at "yes, I get it" when the interviewer starts to explain NDCG.</p>
+        </div></details>
         <details class="qa"><summary>How big was the evaluation set?</summary><div class="a">
           <p><strong>130 questions</strong> (0.90 Hit@10, 0.78 MRR). Engineers from backend, frontend, data and DevOps wrote the questions and the correct answers, and their teammates and team leads cross-checked them. <span class="gap" data-n="">Confirm what the separate 10-question set on the Leadership principles sheet was (an earlier first pass?).</span></p>
         </div></details>
