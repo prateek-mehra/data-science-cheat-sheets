@@ -120,7 +120,7 @@
       </table>
       <p><strong>The chain to state:</strong> offline metric → (should predict) → online metric → (should drive) → business metric, plus guardrails you must not break. Example: Recall@K → scam refunds per 1k orders → GMV and buyer trust.</p>
       <p><strong>Example of a disagreement.</strong> A new recommender scores NDCG@10 = 0.42 vs. 0.38 offline on logged clicks, but purchases per user fall 1% in a two-week A/B test: logged data only covers items the old model showed, and the new one learned to push cheap, click-bait items. The online result wins.</p>
-      <h3>Why offline and online disagree</h3>
+      <h3 id="offline-online">Why offline and online disagree</h3>
       <ul>
         <li><strong>Selection bias:</strong> offline labels exist only where the old system acted (fix: random exploration or an <a href="statistics-cheatsheet.html#ipw">IPW</a> audit set).</li>
         <li><strong>Proxy gap:</strong> the offline target (a click, a flag) isn't the business goal (a purchase, harm prevented).</li>
@@ -530,6 +530,23 @@ t = 90s     seller taps "List"  ──► at this point only:
 
     <section class="full" id="interview-learnings">
       <details class="card"><summary><h2>Learnings from past interviews</h2></summary>
+      <h3>Project deep dive with two ML engineering managers</h3>
+      <p class="note">~50-min manager round: two resume projects probed for ML depth (retrieval metrics, fusion weights, fine-tuning, imbalance), one production scenario, light behavioural questions, then your questions.</p>
+      <ol>
+        <li><strong>Know the metric you report and its neighbours.</strong> If your project quotes MRR, expect "why not NDCG?". Answer it yourself. Don't let the interviewer explain it to you.</li>
+        <li><strong>Put a number in the first 30 s of every deep dive</strong> (scale, headline metric, baseline vs after). Generic lists ("early stopping, dropout, PSI") read as textbook without your own figures.</li>
+        <li><strong>Lead "offline good, online bad" with training-serving skew</strong>, then a non-representative offline set, threshold/calibration, and drift last. See <a href="#offline-online">why offline and online disagree</a>.</li>
+      </ol>
+      <table>
+        <tr><th>Asked</th><th>Ideal answer</th></tr>
+        <tr><td>MRR vs NDCG: when to use which?</td><td>MRR rewards only the rank of the <em>first</em> correct result: one right answer, user reads the top hit. NDCG scores several relevant results with graded relevance, discounted by position. For RAG, lead with Hit@k / Recall@k (is the right chunk anywhere the LLM reads?), and use MRR or NDCG@k for ordering.</td></tr>
+        <tr><td>Hybrid retrieval: how did you pick the 0.6 / 0.4 weights?</td><td>Normalise BM25 and cosine per query first (different scales), then sweep α on a held-out eval set and keep the best Hit@k / MRR. Alternative: RRF, which uses only ranks and needs no normalisation.</td></tr>
+        <tr><td>Why hybrid; why not BM25 alone?</td><td>BM25 nails exact identifiers (function names, error codes) and misses paraphrases; embeddings do the opposite. Show the eval: hybrid beats each alone.</td></tr>
+        <tr><td>What fine-tuning decisions did you make?</td><td>Pretrained weights, freeze then unfreeze the backbone, input size, augmentation matched to deployment (lighting, scale), and <strong>choose the checkpoint by recall at the business operating point</strong>, not by val loss. Add hard negatives found in the pilot.</td></tr>
+        <tr><td>Attacks are rare. How did imbalance affect you?</td><td>Judge on PR curves / PR-AUC, not accuracy; set the threshold at the precision ops can tolerate; mine hard negatives; oversample or weight the rare class; simulate attacks to get positives; report per-class AP.</td></tr>
+        <tr><td>How do you resolve a disagreement with another team?</td><td>Start with what <em>you</em> did: understand their constraint, test it together, show the data, agree a guardrail (flag, staged rollout). Escalate only for production-risk design calls.</td></tr>
+      </table>
+
       <h3>Flag violating listings for a fixed daily review budget</h3>
       <p class="note">~60-min ML design after a resume deep dive. 500k new + 500k edited listings/day; take a violating listing down within 60 min of going live (a reviewer needs ~5); only 1,000 human reviews/day across all violation types; 10k past violations (positives only) plus policy PDFs. Listing and moderation are decoupled. Clarifying, labels, features and launch went well. Most of the lost time was on thresholds.</p>
       <ol>
