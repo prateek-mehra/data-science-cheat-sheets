@@ -99,7 +99,7 @@
         <tr><td>Frugality</td><td>S1 Edge model on an integrated GPU, AWS S3 cost cut</td><td>S2 VLM at $0.00023/frame</td></tr>
         <tr><td>Earn Trust</td><td>S14 Blur check rolled back</td><td>S5 Pizza blank filter</td></tr>
         <tr><td>Dive Deep</td><td>S1 Broken RTSP streams</td><td>S4 Feedback classification</td></tr>
-        <tr><td>Have Backbone; Disagree and Commit</td><td><em>Needs a story (see gaps)</em></td><td>S10 Dropped POC</td></tr>
+        <tr><td>Have Backbone; Disagree and Commit</td><td>S10 Dropped POC (let the data settle it)</td><td>S15 CTO "over-engineered"</td></tr>
         <tr><td>Deliver Results</td><td>S1 Proxy attendance</td><td>S13 Eight pipelines at scale</td></tr>
         <tr><td>Strive to be Earth's Best Employer</td><td>S12 Mentoring</td><td>S1 Fair attendance</td></tr>
         <tr><td>Success and Scale Bring Broad Responsibility</td><td>S9 ECPedia guards</td><td>S1 Face data on the edge</td></tr>
@@ -117,9 +117,10 @@
         <tr><td>T</td><td>I owned building an attendance system that ran on the existing CCTV cameras, with no new hardware at the outlets.</td></tr>
         <tr><td>A</td><td>I read RTSP streams with OpenCV, matched faces with dlib (99.8% authorization precision), added eye-aspect-ratio blink liveness, and trained a YOLOv8n spoof detector for photos shown on phones. I quantised it to INT8 with OpenVINO at 320x320 so it ran at 75 ms a frame on an Intel UHD 630 integrated GPU. I tuned it for 100% precision (69.8% recall), because a false accusation hurts an employee more than a missed proxy. If asked how sure: about 250 flags with 0 wrong, so precision is at least about 98.8% (<a href="statistics-cheatsheet.html#rule-of-three">rule of three</a>). I added an outlet-level embedding-distance check (100% precision, 70% recall). When 1% of streams broke, I traced it to capture timing and moved to async FIFO capture, which cut breaks to 0.1% with 2–3 s median completion. Saving a 1 fps AVI instead of frames cut S3 writes from about $12/day to under $1/day.</td></tr>
         <tr><td>R</td><td>Proxy attendance fell from 22% to 2%, saving about USD 20k, at about 11,350 check-ins a day across 508 active outlets.</td></tr>
-        <tr class="nums"><td>#</td><td>22% → 2% proxy · USD 20k saved · 508 active outlets (518 launched) · 7,003 staff · ~11,350 check-ins/day · 90.2% marked by vision · 97.7% good sessions · 100% precision / 69.8% recall · 75 ms/frame INT8 · broken streams 1% → 0.1% · AWS S3 writes USD 12 → &lt;1/day</td></tr>
+        <tr class="nums"><td>#</td><td>22% → 2% proxy · USD 20k saved · 508 active outlets (518 launched) · 7,003 staff · ~11,350 check-ins/day · 90.2% marked by vision · 97.7% good sessions · 100% precision / 69.8% recall · 75 ms/frame INT8 · broken streams 1% → 0.1% · AWS S3 writes USD 12 → &lt;1/day · spoof recall at 100% precision: 9% (open data) → 80% (own data, FP32) → 69.8% (INT8) · dlib threshold 0.52, checked on 3 days of outlet test attendances</td></tr>
         <tr><td>L</td><td>Choose the operating point from the cost of each kind of error to the people affected, not from F1.</td></tr>
       </table>
+      <p><strong>Drilled follow-ups</strong> (spoken versions on the <a href="project-discussion.html#cctv-attendance">project discussion</a> sheet): how you chose dlib and the liveness models, overfitting (it was a data-coverage problem: lighting, who holds the phone, zoom, angle), the rare-spoofer imbalance, and how much your own data helped (9% → 80%: the gap was the data, not the model).</p>
       <div class="tags">Customer Obsession · Deliver Results · Dive Deep · Frugality · Earth's Best Employer</div>
 
       <h3>S2 · Camera inspection with a VLM</h3>
@@ -139,9 +140,10 @@
         <tr><td>T</td><td>Make every model ship the same way, with the same quality bar.</td></tr>
         <tr><td>A</td><td>I moved 15 model repos onto one shared GitLab CI pipeline, slimmed the images, and required unit and integration tests. I built the serving side on GCP serverless: a Cloud Functions router, Cloud Tasks, FastAPI on Cloud Run, an autoscaler and a kill switch.</td></tr>
         <tr><td>R</td><td>Images went from 182 GB to 26 GB (86% smaller), with 100% unit and integration test coverage. New models now ship through one path.</td></tr>
-        <tr class="nums"><td>#</td><td>15 repos → 1 pipeline · images 182 → 26 GB (−86%) · 100% unit + integration coverage</td></tr>
+        <tr class="nums"><td>#</td><td>15 repos → 1 pipeline · images 182 → 26 GB (−86%) · Airflow image launch time −50% · 100% unit + integration coverage · 5 people across 2 teams</td></tr>
         <tr><td>L</td><td>Standards stick when they're built into the pipeline, not when they're written in a doc.</td></tr>
       </table>
+      <p><strong>Follow-ups (drilled):</strong> <em>How did you shrink them?</em> Removed what belonged to other use cases: helpers, configs and libraries copied between repos. <em>Made or suggested?</em> "Both: I proposed the common cuts; the image-specific ones I did with each owner, because the owner knows what's safe to remove; the MR went to their lead. Five people across two teams." <em>Pushback?</em> "Honestly no, by design: every cut verified with the owner, MR plus a written report to the leads." Then offer S10 if they want a real disagreement.</p>
       <div class="tags">Insist on the Highest Standards · Think Big · Invent and Simplify · Ownership · Frugality</div>
 
       <h3>S4 · Choosing a model for customer-feedback classification</h3>
@@ -205,9 +207,10 @@
         <tr><td>T</td><td>Build an assistant that answers code questions in Slack, safely.</td></tr>
         <tr><td>A</td><td>I indexed 123k code chunks with Jina code embeddings in pgvector plus BM25, answered with Gemini, and added secret redaction and prompt-injection guards before opening it up.</td></tr>
         <tr><td>R</td><td>0.90 Hit@10 and 0.78 MRR. Used by 20 engineers in 26 channels, 2.0 s median, about USD 0.001 per question.</td></tr>
-        <tr class="nums"><td>#</td><td>16 repos · 123k chunks · Hit@10 0.90 · MRR 0.78 · 20 engineers · 26 channels · 2.0 s median (p95 7.2 s) · ~USD 0.001/question · 232 questions · retrieval on a 10-question test set: P@10 0.35, correct answers 20% (from 0%)</td></tr>
+        <tr class="nums"><td>#</td><td>16 repos · 123k chunks · Hit@10 0.90 · MRR 0.78 · 20 engineers · 26 channels · 2.0 s median (p95 7.2 s) · ~USD 0.001/question · 232 questions · retrieval on a 10-question test set: P@10 0.35, correct answers 20% (from 0%) · Hit@10 / MRR on the 130-question engineer-written eval set · hybrid weight α = 0.6 from a 0–1 sweep (step 0.1), min-max normalised over the top 30 · BM25 computed in the service over those 30</td></tr>
         <tr><td>L</td><td>When a tool reaches the whole company's code, safety work comes before launch, not after.</td></tr>
       </table>
+      <p><strong>40-second pitch (drilled):</strong> "Three parts: the problem, what it is, and how we know it's good. Engineers kept asking 'where is X handled?' across 16 repos, like 'if I change the order-status enum, what breaks in payments?' ECPedia is a Slack bot: 123k code chunks, Jina embeddings in pgvector, re-ranked with BM25, and Gemini Flash Lite answers with file and line citations. On 130 engineer-written questions, 0.90 Hit@10 and 0.78 MRR. 20 engineers use it, at 2 s median and about a tenth of a cent a question." Metric follow-ups (why MRR, MRR vs NDCG, the 0.6 weight, why hybrid) are on the <a href="project-discussion.html#ecpedia">project discussion</a> sheet.</p>
       <div class="tags">Learn and Be Curious · Success and Scale Bring Broad Responsibility · Earn Trust · Frugality</div>
 
       <h3>S10 · A POC I stopped</h3>
@@ -229,6 +232,7 @@
         <li><strong>"I", not "we",</strong> for the call to stop.</li>
         <li><strong>Concrete lesson:</strong> "I now check whether two people agree on the labels before starting a vision project."</li>
       </ul>
+      <p><strong>Telling S10 for Disagree and Commit</strong> ("how do you resolve a technical disagreement?", drilled, about 40 s): "First I find out what they're protecting: stability, a deadline, simplicity. Then we agree on a test that would settle it, and run it. Our CTO wanted a burnt-pizza classifier; I doubted the labels were learnable, so I had 100 images labelled independently: 35 to 40% disagreement. The data settled it, and we pivoted to a blank-photo filter that auto-removed 35% at 99.91% precision. If data can't settle it, the owner decides and I commit fully. I escalate only for a production-risk call, with both options written down."</p>
       <p class="note">Caution: if you mention segmentation, expect "which model, what masks, what loss?" If it was only a quick experiment, say "we tried colour thresholds and a segmentation model" and move on.</p>
       <div class="tags">Earn Trust · Are Right, A Lot · Deliver Results · failure / "what would you do differently"</div>
 
@@ -289,6 +293,8 @@
       </table>
       <p><strong>90-second version:</strong> "My blur check, meant to reject bad frames, ended up blocking genuine employees, and ops started doubting the release. I owned it: rolled it back and told them it was my mistake. The real cause was the camera's fixed bitrate degrading video in busy scenes. I showed them before-and-after frames, standardised camera settings across outlets, and built a daily checker that flags drifted cameras. Face-not-found dropped from about 8% to under 1%, and ops now uses the checker report themselves."</p>
       <p class="note">Telling it: people first (who doubted you, what you said, how their view changed); the bitrate in one line. Only say the rollback and the conversation if they happened that way.</p>
+      <p><strong>Also answers "what's non-negotiable for you?"</strong> (drilled): "I don't hide a mistake", then S14 in two sentences, ending "owning it early is what made the fix fast". Say "I don't hide mistakes", never "hiding a mistake".</p>
+      <p><strong>"What if the fix hadn't worked?"</strong> (drilled): "Stabilise, communicate, investigate, escalate: roll back and keep the QR fallback on; tell the business team the status and the next checkpoint; reproduce with the outlet's camera config, time-boxing each hypothesis, or pull logs and frames if I can't; bring in the camera vendor if two hypotheses fail; pilot outlets, then a phased rollout."</p>
       <div class="tags">Earn Trust · Dive Deep · Ownership</div>
 
       <h3 id="s16">S16 · Reviewing NLP approaches outside my field (customer-feedback classification)</h3>
@@ -322,7 +328,7 @@
         <tr><td>Frugality</td><td>"Doing more with less." Use S1 (INT8 on the outlet PC's integrated GPU, S3 cost from $12 to under $1 a day) or S2 ($0.00023 a frame).</td></tr>
         <tr><td>Earn Trust</td><td>"How you got skeptical stakeholders to rely on your work." Use S14 (owned a wrong fix), S5, and the attendance business KPI dashboard. "Told them something they didn't want to hear": S10. "Critical feedback you received": S15.<br><strong>Checklist for every Earn Trust answer:</strong> name who doubted you and what they said · own your part in plain words ("my call, and it was wrong") · say what you told them, with evidence they could check · what you offered instead · how their view changed (the result is about people, plus one number) · "I", not "we" · technical detail in one line.</td></tr>
         <tr><td>Dive Deep</td><td>"A time the metrics looked fine but something was wrong." Use S1: tracing broken streams from 1% to 0.1% with async FIFO capture.</td></tr>
-        <tr><td>Have Backbone; Disagree and Commit</td><td>"A time you disagreed with your manager." See the gap below. Don't make up a conflict.</td></tr>
+        <tr><td>Have Backbone; Disagree and Commit</td><td>"A time you disagreed with your manager." Lead with S10: you doubted the labels were learnable, had 100 images labelled independently, and let the 35–40% disagreement settle it. Close with the commit line: "If data can't settle it, the owner decides and I commit fully." Backup: S15.</td></tr>
         <tr><td>Deliver Results</td><td>"Your biggest impact" or "a time you hit a tough deadline." Use S1 ($20k, 22% to 2%) or S13.</td></tr>
         <tr><td>Strive to be Earth's Best Employer</td><td>"How you made work better for others." Use S12 and S8 (annotators review instead of drawing).</td></tr>
         <tr><td>Success and Scale Bring Broad Responsibility</td><td>"Second-order effects of your work." Use S9's safety guards, or S1: the face data is handled at the outlet edge, and precision was chosen to protect employees. <em>Confirm what you can say about how face data is stored.</em></td></tr>
@@ -355,7 +361,7 @@
       <details class="card"><summary><h2>Gaps to fill before the call</h2></summary>
       <p>These need real details from you. I didn't invent them.</p>
       <ul>
-        <li><strong>Have Backbone; Disagree and Commit.</strong> Pick a real disagreement: for example, if you argued for a precision-first threshold (S1, S5) or for dropping the burnt-pizza POC (S10). Note who disagreed, your data, the outcome, and whether you committed to a decision you disagreed with.</li>
+        <li><strong>Have Backbone; Disagree and Commit.</strong> Done: S10, told as "let the data settle it" (see below). Still open: a time you committed to a decision you disagreed with.</li>
         <li><strong>Failure story.</strong> S10 works. Add what you'd do differently (check annotator agreement first) and what the time went to instead.</li>
         <li><strong>Reviewed scientific work outside my field.</strong> Now <a href="#s16">S16</a>. Fill in its gaps: what you read, the runner-ups, and who you presented it to.</li>
         <li><strong>Uncovered a significant problem and told my manager.</strong> Tell it with S1's broken streams or the model hand-off story, with the evidence and what <em>you</em> did.</li>
