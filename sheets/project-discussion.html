@@ -35,6 +35,8 @@
     details.qa > summary:hover { color: var(--blue); }
     details.qa > .a { padding: 0 0 10px 18px; }
     details.qa > .a > p:first-child { margin-top: 0; }
+    details.qa.story > summary { color: var(--blue); }
+    table.phases td:first-child { width: 9em; font-weight: 600; vertical-align: top; }
     .gap { background: var(--gap-bg); color: var(--gap-ink); border: 1px dashed var(--gap-line); border-radius: 4px; padding: 0 4px; }
     .gap::before { content: "⚠ " attr(data-n) " "; font-weight: 700; }
     .tip { color: var(--ok); }
@@ -126,6 +128,27 @@
         <div class="pitch"><b>Pitch</b>
           Staff were marking attendance for absent colleagues: 22% of check-ins were proxies. I built attendance on the existing outlet CCTV. It pulls RTSP frames with OpenCV, recognises faces with dlib (99.8% authorization precision), checks liveness with an eye-aspect-ratio blink test, and catches people holding up a phone or photo with a YOLOv8n spoof detector, quantised to INT8 with OpenVINO so it runs at 75 ms a frame on the outlet PC's Intel UHD 630. An outlet-level embedding-distance check adds another proxy guard. Proxy attendance fell to 2%, saving about USD 20k.
         </div>
+        <details class="qa story"><summary>End-to-end story: data collection → launch</summary><div class="a">
+          <p><strong>Say it in 60 s:</strong> Staff were proxying 22% of check-ins on QR. I built attendance on the existing CCTV, running on each outlet's PC: dlib face matching at a 0.52 threshold (99.8% authorization precision), a blink check, and a YOLOv8n phone detector at 100% precision, where our own outlet data lifted recall from 9% to 80%. INT8 with OpenVINO brought it to 75 ms a frame on the iGPU. It handles ~11k check-ins a day across 500+ outlets, and proxies fell to 2%.</p>
+          <table class="phases">
+            <tr><th>Phase</th><th>What happened</th></tr>
+            <tr><td>1. Problem and success metric</td><td>Staff checked in with QR codes, which can't tell who scanned: a colleague's phone was used for absent staff. An audit sample (500 check-ins a day for a week, footage compared with each employee's Aadhaar photo) put proxies at <strong>22%</strong>. Goal: cut proxies without ever accusing a genuine employee. Primary metric: audited proxy rate; model metrics: authorization precision (face) and precision-first spoof detection.</td></tr>
+            <tr><td>2. Constraints</td><td>550+ outlets, 7,000+ cameras, unreliable outlet internet, no budget for new hardware. Each outlet already had a PC with an Intel UHD 630 iGPU, so everything had to run there. Cheaper options (geofence, device binding, OTP kiosks) bind check-in to a phone or a place, not to the person, and biometric devices cost ~₹3,000+ per outlet.</td></tr>
+            <tr><td>3. Data collection</td><td>Face: employee enrolment photos <span class="gap" data-n="">how many per employee, and the enrolment flow</span>. Spoofs: simulated attempts in the office with a camera mounted at the outlet CCTV angle, plus open-source phone datasets. The first detector fired on dark rectangles never seen in the office, so hard negatives (wallets, dark objects) were mined from pilot false positives. Data deliberately covered outlet lighting, who holds the phone, zoom and angle.</td></tr>
+            <tr><td>4. Labelling and splits</td><td><span class="gap" data-n="">labelling tool and who labelled (CVAT? in-house annotators?)</span>. Face threshold set on ~1,000 human-audited attendances from outlets mixing low, medium and well-resourced sites, and checked on three days of outlet test attendances. Spoof test set of ~500 cases (office plus simulated outlet attempts), frozen and touched once. Checkpoints chosen on validation, never on test.</td></tr>
+            <tr><td>5. Baselines and model choice</td><td>Face: dlib vs ArcFace; FaceNet didn't fit the outlet PCs. ArcFace gave more false accepts on low-res, angled CCTV faces (likely its alignment and 112 px crop). dlib 128-d embeddings, Euclidean distance, threshold <strong>0.52</strong> (stricter than 0.6) → <strong>99.8%</strong> authorization precision. Liveness: eye-aspect-ratio blink check <span class="gap" data-n="">EAR threshold, consecutive frames, blink-check precision</span>. Spoof: SSD MobileNet v2 first, replaced by YOLOv8n. Extra guard: outlet-level embedding-distance check (100% P / 70% R) <span class="gap" data-n="">confirm its exact logic</span>.</td></tr>
+            <tr><td>6. Training and iteration</td><td>YOLOv8n fine-tuned from pretrained weights. Debugged in order data → model → hyperparameters: overfitting turned out to be a data-coverage problem, fixed by collecting across lighting, holder, zoom and angle. Rare positives oversampled and augmented, class-weighted loss. Checkpoint picked by recall at 100% precision on validation. <span class="gap" data-n="">epochs, learning rate, validation recall before → after the data fix</span></td></tr>
+            <tr><td>7. Evaluation and operating point</td><td>Operating point at <strong>100% precision</strong>, because a false flag accuses an honest employee. Spoof recall at that point: <strong>9%</strong> on open data alone → <strong>80%</strong> with our data (FP32). About 250 flags with 0 wrong → precision ≥ ~98.8% (rule of three). Metrics mapped to FAR/FRR for faces and APCER/BPCER for spoofs.</td></tr>
+            <tr><td>8. Optimisation for the edge</td><td>PyTorch → ONNX → OpenVINO IR, INT8 post-training quantisation, 320×320 input: <strong>75 ms/frame</strong> on the UHD 630, still 100% precision at <strong>69.8%</strong> recall, re-checked on the same frozen set. <span class="gap" data-n="">calibration set size and FP32 latency</span>. The lost per-frame recall is covered by judging an attempt over many frames.</td></tr>
+            <tr><td>9. System and serving</td><td>RTSP frames via OpenCV with an async capture thread (latest frame on demand), which cut broken streams from 1% to 0.1%. One check-in = a window of ~300 frames (~12 s): consistent identity → blink seen → no face box overlapping a phone box. Verdict to the internal Android app in 2–3 s; a 1 fps AVI per check-in goes to S3 as evidence (S3 cost ~$12/day → under $1/day). QR check-in kept as the fallback. <span class="gap" data-n="">which parts run on the edge vs cloud, and how updates reach outlet PCs</span></td></tr>
+            <tr><td>10. Launch and rollout</td><td><span class="gap" data-n="">pilot: how many outlets, for how long, what you checked before scaling</span>. Rolled out to 518 outlets, 508 active, ~7,003 staff, ~11,350 check-ins a day.</td></tr>
+            <tr><td>11. Post-launch incident</td><td>A blur check I added to reject bad frames blocked genuine staff. I owned it, rolled it back, and found the real cause: the cameras' fixed bitrate degraded video in busy scenes. Standardised camera configs, added a daily config checker for ops, and face-not-found fell from ~8% to under 1%.</td></tr>
+            <tr><td>12. Monitoring and maintenance</td><td>Per-outlet dashboards (Redash / ELK, Slack alerts): success rate per employee and per attempt, retry distribution, false positives by device model, re-enrolment prompts when lighting differs. Weekly audits of flagged check-ins plus an IPW-weighted sample of unflagged ones to estimate missed spoofs. dlib is never retrained, people are re-enrolled; the spoof detector is retrained on a trigger when audited recall or precision drops.</td></tr>
+            <tr><td>13. Impact</td><td>Proxy attendance <strong>22% → 2%</strong> (95% CI ~1.6–2.5% on ~3,500 audited check-ins); ~$20k of biometric hardware avoided; payroll leakage estimate ~₹6 crore/year <span class="gap" data-n="">staff per outlet and wage, to firm up the estimate</span>; cancellations and delays −16% <span class="gap" data-n="">confirm 16%, ~3 min/outlet/day and 93 → 37 rejected orders/day, and the A/B setup</span>.</td></tr>
+            <tr><td>14. What I'd do next</td><td>A learned face anti-spoofing model (depth or texture cues), temporal aggregation across frames to lift spoof recall, and an active-learning loop from audited misses.</td></tr>
+          </table>
+          <p class="tip"><strong>Interviewers probe here:</strong> why edge and not cloud ("why distributed for 5,000 users?"), dlib vs ArcFace with numbers, the 22% → 2% measurement and its CI, building the spoof dataset, overfitting and imbalance, per-attempt vs per-frame recall, INT8 checks, what still slips through, drift and retraining cadence, "did you design the model?"</p>
+        </div></details>
 
         <h3>Problem &amp; impact</h3>
         <details class="qa"><summary>How did you measure proxy attendance at 22% before and 2% after?</summary><div class="a">
@@ -326,6 +349,24 @@
         <div class="pitch"><b>Pitch</b>
           Engineers kept asking each other "where is X handled?" across 16 repos. I built ECPedia, a Slack bot that answers with code-grounded responses. 123k code chunks are embedded with Jina code embeddings in pgvector, combined with BM25 keyword search, and Gemini 3.1 Flash Lite generates the answer with citations. Retrieval hits 0.90 Hit@10 and 0.78 MRR. It serves 20 engineers across 26 channels at a 2.0 s median and about USD 0.001 per question, with secret redaction and prompt-injection guards.
         </div>
+        <details class="qa story"><summary>End-to-end story: data collection → launch</summary><div class="a">
+          <table class="phases">
+            <tr><th>Phase</th><th>What happened</th></tr>
+            <tr><td>1. Problem and success metric</td><td>Engineers kept asking each other "where is X handled?" across 16 repos owned by other teams, e.g. "if I change the order-status enum, what breaks in payments?". Success: retrieval quality (Hit@10, MRR) on an eval set, then adoption and likes in Slack.</td></tr>
+            <tr><td>2. Data collection and chunking</td><td>Source: 16 repos. AST chunking at function and class boundaries, with the class header and file path stored as separate columns; chunks capped at 3,000 characters. Test files excluded, because they repeat identifiers without explaining logic. Result: <strong>123k chunks</strong>.</td></tr>
+            <tr><td>3. Eval set</td><td><strong>130 questions</strong> written by engineers from backend, frontend, data and DevOps, each with one gold chunk, cross-checked by teammates and team leads. <span class="gap" data-n="">what the earlier 10-question pass was (P@10 0.35, correct answers 0% → 20%)</span></td></tr>
+            <tr><td>4. Retrieval design</td><td>Jina code embeddings (trained on code and English together, 8k context, self-hostable) in pgvector with an IVFFlat index; probes raised from 1 to 13 after benchmarking 1–100 (under 30 ms extra). Vector search returns the top 30; a BM25 library in the retrieval service re-scores them; both scores min-max normalised per query; score = 0.6 · cosine + 0.4 · BM25, α swept 0–1 in steps of 0.1. Top 8 go to the LLM. <span class="gap" data-n="">IVFFlat lists value; Hit@10 / MRR at α = 0, 0.6, 1</span></td></tr>
+            <tr><td>5. Generation</td><td>Gemini 3.1 Flash Lite: ~2,000 input and ~150 output tokens, about USD 0.001 a question. Answers only from retrieved chunks, cites file and line, and says "I couldn't find this" when retrieval confidence is low. <span class="gap" data-n="">why Flash Lite over a larger model: compared quality, or cost and latency?</span></td></tr>
+            <tr><td>6. Safety</td><td>Secret redaction (Shannon entropy plus length) and prompt-injection guards at three checkpoints: the user's question, the retrieved chunks, and the answer before it's posted. <span class="gap" data-n="">entropy threshold, minimum length, how injection is detected, what happens on a hit</span></td></tr>
+            <tr><td>7. Evaluation</td><td>Retrieval: <strong>0.90 Hit@10, 0.78 MRR</strong> on the 130 questions; Hit@k leads because the LLM reads the top 8, MRR breaks ties. Answers: human judgement plus like / dislike buttons in Slack; disliked answers become eval cases.</td></tr>
+            <tr><td>8. Deployment and freshness</td><td>Slack bot; the index updates incrementally on every merge to main through a GitLab CI job (re-chunk and re-embed only changed files, delete removed ones). Full rebuild when the embedding model or chunking changes. <span class="gap" data-n="">where the bot and embedding model are hosted</span></td></tr>
+            <tr><td>9. Launch</td><td><span class="gap" data-n="">rollout: pilot channels or teams first? How it was announced and adopted</span></td></tr>
+            <tr><td>10. Monitoring</td><td>Latency (2.0 s median, 7.2 s p95), cost per question, likes and dislikes, questions per channel. <span class="gap" data-n="">like rate and questions per week</span></td></tr>
+            <tr><td>11. Impact</td><td>20 engineers across 26 channels, 232 questions <span class="gap" data-n="">period</span>, 2.0 s median, ~USD 0.001 a question. <span class="gap" data-n="">a time-saved example</span></td></tr>
+            <tr><td>12. Limits and next</td><td>The 3,000-character cap truncated long definitions ("list all error codes of service X" failed): split large AST nodes with a parent link instead. BM25 only sees the top 30 from vector search: run it as a parallel retriever or try RRF. Then a cross-encoder reranker and answer-level evaluation.</td></tr>
+          </table>
+          <p class="tip"><strong>Interviewers probe here:</strong> why hybrid, where the 0.6 came from and how scores are normalised, where BM25 lives, why MRR and MRR vs NDCG, why Jina, why pgvector, eval-set size and who wrote it, keeping the index fresh, hallucination and safety guards, usefulness</p>
+        </div></details>
         <details class="qa"><summary>Tell me about ECPedia: the problem, how it works, how you know it's good. (asked in interviews)</summary><div class="a">
           <p><strong>Say (about 40 s), skeleton first:</strong> "Three parts: the problem, what it is, and how we know it's good. Engineers kept asking 'where is X handled?' across 16 repos, like 'if I change the order-status enum, what breaks in payments?' ECPedia is a Slack bot: 123k code chunks, Jina embeddings in pgvector, hybrid retrieval re-ranked with a weighted cosine + BM25 score, and Gemini Flash Lite answers with file and line citations. On a 130-question engineer-written eval set, retrieval hits 0.90 Hit@10 and 0.78 MRR. 20 engineers use it, at a 2 s median and about a tenth of a cent a question."</p>
           <p class="tip">Give the metric as name + value + what it was measured on, inside 30 s. MRR is mean <em>reciprocal</em> rank. Keep the α sweep, IVFFlat and guardrails for follow-ups.</p>
@@ -436,6 +477,19 @@
         <div class="pitch"><b>Pitch</b>
           Support calls had to be linked to orders by hand. I deployed Whisper large-v3 on an AWS g4dn GPU instance to transcribe calls and extract the order ID, with 98% precision and 96.1% recall on 147 calls, running 10–13× faster than on CPU.
         </div>
+        <details class="qa story"><summary>End-to-end story: data collection → launch</summary><div class="a">
+          <table class="phases">
+            <tr><th>Phase</th><th>What happened</th></tr>
+            <tr><td>1. Problem and success metric</td><td>Support calls had to be linked to orders by hand. Goal: transcribe calls and extract the order ID automatically. Metric: order-ID precision and recall.</td></tr>
+            <tr><td>2. Data</td><td>Call recordings, phone-quality, Indian English with Hindi code-mixing. Eval set: <strong>147 calls</strong> <span class="gap" data-n="">how the ground-truth order IDs were labelled</span>. Volume seen: 1,463 calls / 82 h of audio in 8 days.</td></tr>
+            <tr><td>3. Model choice</td><td>Whisper large-v3, most accurate on spoken digits; Distil-Whisper was 4× faster but dropped to 93.9% <span class="gap" data-n="">93.9% of which metric</span>. <span class="gap" data-n="">did you compare an STT API's error rate on the same calls?</span></td></tr>
+            <tr><td>4. Order-ID extraction</td><td><span class="gap" data-n="">regex over normalised digits, an LLM step, or matching against the customer's recent orders? How spoken numbers ("double five") were normalised</span></td></tr>
+            <tr><td>5. Evaluation</td><td><strong>98% precision / 96.1% recall</strong> on 147 calls; with that sample size, present it as roughly 96–98% and keep checking production samples.</td></tr>
+            <tr><td>6. Deployment and cost</td><td>AWS g4dn GPU, <strong>10–13× faster</strong> than CPU, about USD 0.0013 per call. Self-hosted, so customer audio and PII stay in our cloud. <span class="gap" data-n="">always-on vs batch / spot, and daily volume</span></td></tr>
+            <tr><td>7. Launch and monitoring</td><td><span class="gap" data-n="">production status, who consumes the order IDs, and how quality is spot-checked</span></td></tr>
+          </table>
+          <p class="tip"><strong>Interviewers probe here:</strong> why self-host instead of an API, why large-v3, how order IDs are extracted from speech, confidence on 147 calls, cost per minute</p>
+        </div></details>
         <details class="qa"><summary>How do you extract the order ID from the transcript?</summary><div class="a">
           <p><span class="gap" data-n="">Fill in: regex over normalised digits, an LLM extraction step, or matching against the customer's recent orders?</span></p>
           <p class="tip">Spoken numbers are tricky ("double five", "one-two", Hindi/English mixing). Mention how you normalised them.</p>
@@ -464,6 +518,20 @@
         <div class="pitch"><b>Pitch</b>
           Customer feedback needed tagging into multiple issue categories so ops could act on it. I benchmarked 15 open-source and commercial models on a multi-label task and picked Perplexity Decider Flash V1.2 (4B), which holds 100% precision at ~80% recall, 30 points more than the ~50% recall an embeddings + logistic regression baseline reached at the same precision. It runs at 810 ms average latency and costs about USD 0.44 a day for 20k unique feedbacks.
         </div>
+        <details class="qa story"><summary>End-to-end story: data collection → launch</summary><div class="a">
+          <table class="phases">
+            <tr><th>Phase</th><th>What happened</th></tr>
+            <tr><td>1. Problem and success metric</td><td>Customer feedback had to be tagged with several issue labels at once (multi-label) so ops could act. Precision first, since a wrong tag sends work to the wrong team. Volume: 20k unique feedbacks a day.</td></tr>
+            <tr><td>2. Eval set</td><td><strong>400 feedbacks</strong>, each hand-labelled for every possible label, so a missed label counts as a false negative. <span class="gap" data-n="">who labelled them and how disagreements were settled</span></td></tr>
+            <tr><td>3. Baseline</td><td>Sentence embeddings + logistic regression, one classifier per label: ~50% recall at 100% precision.</td></tr>
+            <tr><td>4. Benchmark</td><td>Decision criteria written down first. 15 open-source and commercial models (general LLMs and decision models) through one harness: same prompt and label definitions, JSON restricted to the allowed labels, temperature 0; precision, recall, latency and cost per 10k texts measured together. <span class="gap" data-n="">runner-ups and their numbers; micro or macro averaging</span></td></tr>
+            <tr><td>5. Choice</td><td>Perplexity Decider Flash V1.2 (4B): <strong>100% precision at ~80% recall</strong>, +30 points over the baseline, 810 ms average, ~USD 0.44 a day (≈ USD 0.22 per 10k). New labels need only a prompt edit, not retraining.</td></tr>
+            <tr><td>6. Serving</td><td>Structured output validated against the label set, unknown labels dropped, retry on parse failure. <span class="gap" data-n="">batch or real time, and where it runs</span></td></tr>
+            <tr><td>7. Launch and monitoring</td><td><span class="gap" data-n="">how ops receive the tags, spot-check process in production, and how many positive predictions the 100% precision rests on</span></td></tr>
+            <tr><td>8. Next</td><td>If volume grows a lot, distil the LLM's labels into a small fine-tuned classifier.</td></tr>
+          </table>
+          <p class="tip"><strong>Interviewers probe here:</strong> which model won and why, the baseline, how the benchmark was kept fair, how sure 100% precision on 400 is, multi-label precision and recall, why not fine-tune BERT, bad JSON</p>
+        </div></details>
         <details class="qa"><summary>Which model won and why?</summary><div class="a">
           <p><strong>Perplexity Decider Flash V1.2</strong>, a <strong>decision model</strong>: a 4B LLM post-trained for classification, routing, moderation and rubric grading rather than open-ended chat. It is the lower-cost sibling of the 27B Decider V1.2, at half the input price (USD 0.01 vs 0.02 per million tokens). That makes it a natural fit for a fixed label set. It was compared against an embeddings + logistic regression baseline and general-purpose LLMs.</p>
           <p><strong>Why the three approaches differ:</strong> embeddings + LR is cheapest and fastest but needs labelled examples per class and retraining when ops add a label. A general LLM handles a new label with a prompt edit, but can drift from the label set. A decision model keeps the prompt flexibility and is tuned to return clean labels.</p>
@@ -498,6 +566,19 @@
         <div class="pitch"><b>Pitch</b>
           I packaged our runbooks as Claude Code Skills so an agent can do the repetitive engineering work. One Skill does root-cause analysis on failed Airflow DAG runs; others drive the ML workflow end to end: auto-annotation, YOLO or VLM training, evaluation and deployment.
         </div>
+        <details class="qa story"><summary>End-to-end story: data collection → launch</summary><div class="a">
+          <table class="phases">
+            <tr><th>Phase</th><th>What happened</th></tr>
+            <tr><td>1. Problem</td><td>Repetitive engineering work: diagnosing failed Airflow DAG runs, and the full ML loop for a new vision model.</td></tr>
+            <tr><td>2. Design</td><td>Runbooks packaged as Claude Code Skills: instructions plus scripts, loaded only when the task matches; scripts do the deterministic steps, the model does the judgement.</td></tr>
+            <tr><td>3. RCA flow</td><td><span class="gap" data-n="">trigger, what the agent reads (task logs, DAG code, recent commits, upstream freshness), and what it outputs</span></td></tr>
+            <tr><td>4. ML workflow Skills</td><td>Auto-annotation, YOLO or VLM training, evaluation and deployment. <span class="gap" data-n="">which steps need human approval</span></td></tr>
+            <tr><td>5. Evaluation</td><td>Ran on N simulated incidents across outlets; 93% pointed to the right root cause, the rest go to a human. <span class="gap" data-n="">N</span></td></tr>
+            <tr><td>6. Guardrails and launch</td><td>Reports only, never acts on production. <span class="gap" data-n="">credentials, approvals, logging, and who uses it</span></td></tr>
+            <tr><td>7. Impact</td><td><span class="gap" data-n="">triage time per incident before vs after, or time to train a new detector</span></td></tr>
+          </table>
+          <p class="tip"><strong>Interviewers probe here:</strong> what a Skill is, how a non-deterministic agent is validated, safety around production, time saved</p>
+        </div></details>
         <details class="qa"><summary>What is a Skill, and why not just a long prompt?</summary><div class="a">
           <p>A Skill is a packaged folder of instructions (plus scripts and reference files) that the agent loads only when the task matches. It keeps context small, makes procedures versioned and reviewable like code, and lets scripts do the deterministic parts while the model handles judgement.</p>
         </div></details>
@@ -525,6 +606,19 @@
         <div class="pitch"><b>Pitch</b>
           Outlets photograph a weighing scale to prove portion or ingredient weights, 17k photos a day, all checked by hand. I built a cascade: YOLO corrects the image's rotation and finds the display, a deep-text-recognition OCR model reads the digits, and PaddleOCR is the fallback when the primary read fails validation. 95% of photos give a valid 4-digit reading, 66% are auto-approved with no human, and p99 latency is 0.99 s.
         </div>
+        <details class="qa story"><summary>End-to-end story: data collection → launch</summary><div class="a">
+          <table class="phases">
+            <tr><th>Phase</th><th>What happened</th></tr>
+            <tr><td>1. Problem and success metric</td><td>Outlets photograph a weighing scale, 17k photos a day, all checked by hand. <span class="gap" data-n="">what the weight proves and what happens if it's out of range</span>. Success: share of valid readings and share auto-approved without a human.</td></tr>
+            <tr><td>2. Data and labelling</td><td><span class="gap" data-n="">number of labelled display crops, synthetic seven-segment data, and whether CVAT auto-annotation pre-labelled them</span></td></tr>
+            <tr><td>3. Model design</td><td>Cascade: YOLO corrects rotation and finds the display <span class="gap" data-n="">rotation: classifier over 0/90/180/270 or box orientation?</span> → a deep-text-recognition OCR model reads the digits → PaddleOCR as the fallback when the read fails validation <span class="gap" data-n="">fallback trigger and share</span></td></tr>
+            <tr><td>4. Evaluation</td><td>95% of photos give a valid 4-digit reading; 66% auto-approved; 75% precision / 82% recall <span class="gap" data-n="">of which step</span>. <span class="gap" data-n="">how often an auto-approved value is wrong</span></td></tr>
+            <tr><td>5. Serving</td><td>p99 latency 0.99 s. <span class="gap" data-n="">serving stack (Cloud Run behind the shared router?)</span></td></tr>
+            <tr><td>6. Launch</td><td>Non-approved photos go to a human with the OCR value pre-filled. <span class="gap" data-n="">pilot and rollout</span></td></tr>
+            <tr><td>7. Monitoring and impact</td><td>Part of the eight pipelines that cut manual audit effort by 75%. <span class="gap" data-n="">fraud checks (duplicates, old readings) and dashboards</span></td></tr>
+          </table>
+          <p class="tip"><strong>Interviewers probe here:</strong> why a detect-then-read cascade, rotation correction, PaddleOCR as fallback, valid vs auto-approved, training data, fraud</p>
+        </div></details>
 
         <details class="qa"><summary>What is being weighed and why does it matter?</summary><div class="a">
           <p><span class="gap" data-n="">Fill in: what the scale photo proves (portion compliance? raw-material receiving? wastage?) and what happens if the weight is out of range.</span></p>
@@ -559,6 +653,18 @@
         <div class="pitch"><b>Pitch</b>
           Staff submit a grooming photo before a shift, 12k a day. I combined OpenPose BODY_25 keypoints, to confirm a real person is properly in frame and to locate the torso, with a YOLOv8 model that checks the uniform shirt. Blank or invalid submissions are flagged at 93.24% precision and 94.93% recall.
         </div>
+        <details class="qa story"><summary>End-to-end story: data collection → launch</summary><div class="a">
+          <table class="phases">
+            <tr><th>Phase</th><th>What happened</th></tr>
+            <tr><td>1. Problem</td><td>Staff submit a grooming photo before each shift, 12k a day, reviewed by hand. <span class="gap" data-n="">which items are checked and what a "blank" photo is</span></td></tr>
+            <tr><td>2. Data and labelling</td><td><span class="gap" data-n="">dataset size, classes, labelling tool</span></td></tr>
+            <tr><td>3. Model design</td><td>OpenPose BODY_25 keypoints confirm a real person is properly in frame and locate the torso; a YOLOv8 model checks the uniform shirt in that region. <span class="gap" data-n="">why OpenPose over YOLO-pose or MediaPipe</span></td></tr>
+            <tr><td>4. Evaluation</td><td>Blank / invalid flagging at <strong>93.24% precision / 94.93% recall</strong>, balanced rather than precision-first because a flag only sends the photo to review <span class="gap" data-n="">confirm</span></td></tr>
+            <tr><td>5. Serving and launch</td><td><span class="gap" data-n="">serving stack, rollout, what happens to flagged photos</span></td></tr>
+            <tr><td>6. Monitoring and impact</td><td><span class="gap" data-n="">dashboards, and review time saved</span></td></tr>
+          </table>
+          <p class="tip"><strong>Interviewers probe here:</strong> why pose estimation, how OpenPose works, why precision is lower here than elsewhere</p>
+        </div></details>
 
         <details class="qa"><summary>Why use pose estimation at all? Why not just a detector?</summary><div class="a">
           <p>Keypoints tell you whether the photo is valid: whole upper body visible, facing the camera, not cropped. They also let you crop the torso region precisely for the shirt check. A plain detector says "a person exists", but not whether the pose is usable.</p>
@@ -586,6 +692,17 @@
         <div class="pitch"><b>Pitch</b>
           For about 90k orders a day we needed to confirm that the photo of a packed order matched its kitchen order ticket (KOT). Instead of training a model, I used fiducial markers (ArUco and AprilTag 36h11/36h10) decoded with OpenCV. It's deterministic, runs in 0.07–0.24 s on CPU, and has 100% precision and recall.
         </div>
+        <details class="qa story"><summary>End-to-end story: data collection → launch</summary><div class="a">
+          <table class="phases">
+            <tr><th>Phase</th><th>What happened</th></tr>
+            <tr><td>1. Problem</td><td>About 90k orders a day: confirm the photo of a packed order matches its kitchen order ticket.</td></tr>
+            <tr><td>2. Design choice</td><td>No model: fiducial markers (ArUco, AprilTag 36h11 and 36h10) decoded with OpenCV. Deterministic, error-correcting IDs, robust to rotation and perspective, zero training images. <span class="gap" data-n="">what the marker encodes, where it's printed, why two AprilTag families plus ArUco</span></td></tr>
+            <tr><td>3. Evaluation</td><td><strong>100% precision and recall</strong>: if a marker decodes, the ID is right; the failure mode is "not detected" (blur, glare, out of frame), which becomes a retake. <span class="gap" data-n="">eval set size and how undetected photos are counted</span></td></tr>
+            <tr><td>4. Serving</td><td>0.07–0.24 s per photo on CPU, depending on resolution and how many dictionaries are tried. <span class="gap" data-n="">serving stack</span></td></tr>
+            <tr><td>5. Launch and monitoring</td><td><span class="gap" data-n="">rollout to outlets (printing the markers), and how not-detected rates are tracked</span></td></tr>
+          </table>
+          <p class="tip"><strong>Interviewers probe here:</strong> why markers instead of a model or OCR, 36h11 vs 36h10, how 100% can be true, latency range</p>
+        </div></details>
 
         <details class="qa"><summary>Why markers instead of a deep model or OCR on the ticket?</summary><div class="a">
           <p>The right tool was the simplest. Markers are designed to be detected robustly under rotation, perspective and partial lighting, and they carry error-correcting IDs. OCR on thermal-printed tickets is error-prone, and a learned model needs labels and retraining. Choosing not to use deep learning when a deterministic method gives 100% is a good signal of engineering judgement. Say it with confidence.</p>
@@ -613,6 +730,17 @@
         <div class="pitch"><b>Pitch</b>
           A YOLOv8n detector that confirms drinks are packed in the order bag, on 16.6k photos a day, with 99.92% recall.
         </div>
+        <details class="qa story"><summary>End-to-end story: data collection → launch</summary><div class="a">
+          <table class="phases">
+            <tr><th>Phase</th><th>What happened</th></tr>
+            <tr><td>1. Problem</td><td><span class="gap" data-n="">what is verified (drink present, sealed, separate bag?) and the complaint it prevents</span>. 16.6k photos a day.</td></tr>
+            <tr><td>2. Data and labelling</td><td><span class="gap" data-n="">dataset size, augmentation, hard negatives, occlusion under food boxes</span></td></tr>
+            <tr><td>3. Model</td><td>YOLOv8n detector.</td></tr>
+            <tr><td>4. Evaluation</td><td><strong>99.92% recall</strong>, recall-first because a missed drink means a refund while a false alarm costs seconds of review. <span class="gap" data-n="">precision figure</span></td></tr>
+            <tr><td>5. Serving, launch, monitoring</td><td><span class="gap" data-n="">serving stack, rollout, dashboards</span></td></tr>
+          </table>
+          <p class="tip"><strong>Interviewers probe here:</strong> why recall-first here, precision figure, imbalance and occlusion</p>
+        </div></details>
         <details class="qa"><summary>What business problem does it solve?</summary><div class="a">
           <p><span class="gap" data-n="">Fill in: what the check verifies (drink present? sealed? in a separate bag?) and the customer-complaint problem it addresses.</span></p>
         </div></details>
@@ -632,6 +760,17 @@
         <div class="pitch"><b>Pitch</b>
           A YOLOv8n detector checks that delivery riders are wearing helmets, on 10k photos a day, at 95.5% precision and 93% recall.
         </div>
+        <details class="qa story"><summary>End-to-end story: data collection → launch</summary><div class="a">
+          <table class="phases">
+            <tr><th>Phase</th><th>What happened</th></tr>
+            <tr><td>1. Problem</td><td>Check delivery riders wear helmets, 10k photos a day. <span class="gap" data-n="">capture point and the consequence of a fail</span></td></tr>
+            <tr><td>2. Data and labelling</td><td><span class="gap" data-n="">dataset size and how "worn" vs "present" was labelled</span></td></tr>
+            <tr><td>3. Model</td><td>YOLOv8n: helmets are large, well-defined objects, and nano is cheap to serve on Cloud Run CPU with the same stack as the other pipelines.</td></tr>
+            <tr><td>4. Evaluation</td><td><strong>95.5% precision / 93% recall</strong>. Hard cases: helmet in hand or on the bike, caps, night photos. <span class="gap" data-n="">which of these you handled</span></td></tr>
+            <tr><td>5. Serving, launch, monitoring</td><td><span class="gap" data-n="">rollout and monitoring</span></td></tr>
+          </table>
+          <p class="tip"><strong>Interviewers probe here:</strong> hard cases (held vs worn), why nano</p>
+        </div></details>
         <details class="qa"><summary>What are the hard cases?</summary><div class="a">
           <p>Suggested: helmets held in hand or hanging on the bike (present but not worn), caps or hoods that look like helmets, night photos, and riders partially out of frame. To tell "worn" from "present", either detect head-with-helmet as the class, or check that the helmet box overlaps the head region.</p>
           <p><span class="gap" data-n="">Confirm which of these you actually handled and how the classes were defined.</span></p>
@@ -651,6 +790,18 @@
         <div class="pitch"><b>Pitch</b>
           Many pizza audit photos were unusable (blank, wrong subject, blurred), and reviewers wasted time on them. A YOLO classification model filters out 35% of 20–24k photos a day at 99.91% precision and 96.54% recall, in 116 ms on CPU.
         </div>
+        <details class="qa story"><summary>End-to-end story: data collection → launch</summary><div class="a">
+          <table class="phases">
+            <tr><th>Phase</th><th>What happened</th></tr>
+            <tr><td>1. Problem</td><td>Auditors reviewed 20–24k pizza photos a day, many blank, wrong subject or blurred. It came out of the dropped burnt-pizza POC: the blank filter had clear labels.</td></tr>
+            <tr><td>2. Data and labelling</td><td><span class="gap" data-n="">dataset size, class definitions, labelling tool</span></td></tr>
+            <tr><td>3. Model</td><td>YOLO classifier (an image-level question, cheaper to label than boxes).</td></tr>
+            <tr><td>4. Operating point</td><td>Precision first, because a wrongly filtered photo is a missed audit: <strong>99.91% precision / 96.54% recall</strong>.</td></tr>
+            <tr><td>5. Serving</td><td>116 ms on CPU. <span class="gap" data-n="">serving stack and rollout</span></td></tr>
+            <tr><td>6. Impact</td><td><strong>35%</strong> of photos auto-filtered, so auditors see only usable ones.</td></tr>
+          </table>
+          <p class="tip"><strong>Interviewers probe here:</strong> why a classifier, why precision first, blur detection, the burnt-pizza failure story</p>
+        </div></details>
         <details class="qa"><summary>Why a classifier rather than a detector?</summary><div class="a">
           <p>The question is image-level ("is this a usable pizza photo?"), not where an object is. Classification is cheaper to label (one tag per image) and faster to run.</p>
         </div></details>
@@ -673,6 +824,18 @@
         <div class="pitch"><b>Pitch</b>
           <span class="gap" data-n="">Fill in the one-paragraph pitch (what's checked, for whom, what it changed). From an interview walkthrough: ~8k images/day from outlets, last 7–14 days collected; Android app → Firebase → metadata → Airflow (batch) or Cloud Run (real time); blurry, dark, duplicate and empty images removed; rare pizzas oversampled using the ordered items; YOLOv8n mAP 0.78 vs 0.43, compared with SSD-MobileNet.</span>
         </div>
+        <details class="qa story"><summary>End-to-end story: data collection → launch</summary><div class="a">
+          <table class="phases">
+            <tr><th>Phase</th><th>What happened</th></tr>
+            <tr><td>1. Problem</td><td><span class="gap" data-n="">what is checked, for whom, and what it changed</span></td></tr>
+            <tr><td>2. Data collection</td><td>~8k outlet images a day, last 7–14 days collected; Android app → Firebase → metadata → Airflow (batch) or Cloud Run (real time).</td></tr>
+            <tr><td>3. Cleaning and splits</td><td>Removed blurry (Laplacian variance), dark, duplicate (perceptual hash) and empty images; split by outlet or day so near-duplicates can't leak. <span class="gap" data-n="">raw → clean counts, boxes, classes, rarest class</span></td></tr>
+            <tr><td>4. Imbalance</td><td>Each image mapped to its ordered menu item; rare pizzas oversampled; per-class AP reported.</td></tr>
+            <tr><td>5. Model and evaluation</td><td>YOLOv8n mAP <strong>0.78</strong> vs a <strong>0.43</strong> baseline, also compared with SSD-MobileNet. <span class="gap" data-n="">mAP@0.5 or @0.5:0.95, and what the baseline was</span></td></tr>
+            <tr><td>6. Serving, launch, monitoring</td><td><span class="gap" data-n="">rollout and monitoring</span></td></tr>
+          </table>
+          <p class="tip"><strong>Interviewers probe here:</strong> how much data and how it was collected, whether cleaning hurts robustness, which mAP, imbalance</p>
+        </div></details>
         <details class="qa"><summary>How much data, and how was it collected? (asked in interviews)</summary><div class="a">
           <p>Give the funnel in numbers: "≈8k images/day × 14 days ≈ 110k raw → N after cleaning; M boxes across K ingredient classes, rarest class R boxes." Then the plumbing: Android app → Firebase → metadata → Airflow for batch, Cloud Run for real time.</p>
           <p><span class="gap" data-n="">Fill in N, M, K, R.</span></p>
@@ -696,6 +859,17 @@
         <div class="pitch"><b>Pitch</b>
           Checks that each meal tray holds the right items, using five YOLOv8 models on Cloud Run over 16k images a day, at 94–100% per-item accuracy. The project is currently paused.
         </div>
+        <details class="qa story"><summary>End-to-end story: data collection → launch</summary><div class="a">
+          <table class="phases">
+            <tr><th>Phase</th><th>What happened</th></tr>
+            <tr><td>1. Problem</td><td>Check that each meal tray holds the right items. <span class="gap" data-n="">what AIOC stands for</span></td></tr>
+            <tr><td>2. Data and models</td><td>Five YOLOv8 models <span class="gap" data-n="">why five rather than one multi-class detector</span>.</td></tr>
+            <tr><td>3. Evaluation</td><td>94–100% per-item accuracy <span class="gap" data-n="">eval set</span></td></tr>
+            <tr><td>4. Serving</td><td>Cloud Run, 16k requests a day, p95 3 s end to end.</td></tr>
+            <tr><td>5. Status</td><td>Paused. <span class="gap" data-n="">the business reason</span></td></tr>
+          </table>
+          <p class="tip"><strong>Interviewers probe here:</strong> why five models, why it was paused</p>
+        </div></details>
         <details class="qa"><summary>Why five models instead of one multi-class detector?</summary><div class="a">
           <p><span class="gap" data-n="">Fill in: the reason (different tray layouts/brands? independent release cycles? classes added over time?). A fair trade-off to mention: one model is cheaper to serve, but separate models are easier to retrain and roll back one at a time.</span></p>
         </div></details>
@@ -714,6 +888,16 @@
         <div class="pitch"><b>Pitch</b>
           Labelling was the bottleneck for every new vision model. I set up self-hosted CVAT where a VLM and our existing models pre-label images (semi-supervised: train on a small seed set, predict, correct, retrain). Annotators review in stages instead of drawing from scratch. A new model now takes days instead of weeks.
         </div>
+        <details class="qa story"><summary>End-to-end story: data collection → launch</summary><div class="a">
+          <table class="phases">
+            <tr><th>Phase</th><th>What happened</th></tr>
+            <tr><td>1. Problem</td><td>Labelling was the bottleneck for every new vision model: weeks before training could start.</td></tr>
+            <tr><td>2. Design</td><td>Self-hosted CVAT (cost, images stay in-house, our models plug in as auto-annotators). Loop: hand-label a seed set → train or prompt a VLM for pre-labels → push into CVAT → annotators correct (stage 1 accept / fix, stage 2 senior review of a sample) → retrain. <span class="gap" data-n="">which VLM, and whether low-confidence images are prioritised</span></td></tr>
+            <tr><td>3. Quality control</td><td>A fully hand-labelled test set that never sees pre-labels, and per-class edit rates. <span class="gap" data-n="">confirm which you do</span></td></tr>
+            <tr><td>4. Impact</td><td>Human labelling went from 100% to 20% of images, about 5× faster iteration; model development weeks → days; helped reach eight production pipelines at 100k+ images a day. <span class="gap" data-n="">a calendar example</span></td></tr>
+          </table>
+          <p class="tip"><strong>Interviewers probe here:</strong> the loop, confirmation bias from pre-labels, why self-host CVAT, quantifying "weeks to days"</p>
+        </div></details>
         <details class="qa"><summary>Walk me through the loop.</summary><div class="a">
           <p>1) Hand-label a small seed set. 2) Train a first model, or prompt a VLM for open-vocabulary pre-labels. 3) Push predictions into CVAT as pre-annotations. 4) Annotators correct them; stage 1 is a quick accept/fix, stage 2 is a senior review of a sample. 5) Retrain and repeat, prioritising low-confidence images.</p>
           <p><span class="gap" data-n="">Confirm: which VLM, how stages are split, and whether low-confidence images are prioritised (active learning).</span></p>
@@ -735,6 +919,15 @@
     <section id="tf-ssd">
       <details class="card"><summary><h2>TensorFlow SSD MobileNet v2 (skills line)</h2>
         <div class="meta">Fine-tuned and evaluated SSD MobileNet v2 detectors · no metrics recorded yet</div></summary>
+        <details class="qa story"><summary>End-to-end story: data collection → launch</summary><div class="a">
+          <table class="phases">
+            <tr><th>Phase</th><th>What happened</th></tr>
+            <tr><td>1. Where it was used</td><td>SSD MobileNet v2 with the TensorFlow Object Detection API; it was the first spoof (phone) detector in the attendance system.</td></tr>
+            <tr><td>2. What went wrong</td><td>In outlets it fired on dark rectangular objects that never appeared in the office test set.</td></tr>
+            <tr><td>3. What replaced it</td><td>More varied data plus YOLOv8n, which was more accurate for the speed and simpler to export to ONNX / OpenVINO. <span class="gap" data-n="">mAP and latency of SSD vs YOLOv8n</span></td></tr>
+          </table>
+          <p class="tip"><strong>Interviewers probe here:</strong> SSD vs YOLO, why you moved</p>
+        </div></details>
         <details class="qa"><summary>Where did you use TensorFlow?</summary><div class="a">
           <p>I fine-tuned and evaluated SSD MobileNet v2 object-detection models with the TensorFlow Object Detection API.</p>
           <p><span class="gap" data-n="">Fill in: the use case, mAP and latency, and why you later moved to YOLOv8 (most likely better accuracy/speed and simpler export).</span></p>
@@ -752,6 +945,20 @@
         <div class="pitch"><b>Pitch</b>
           With 7,000+ cameras, nobody noticed when one was dirty, obstructed or pointing at the wrong scene until an audit failed. A daily Airflow DAG on EKS pulls one frame per camera (about 7,000 a run) and sends them through the OpenAI Batch API with a structured inspection prompt that checks three faults: <strong>dirty lens</strong>, <strong>obstruction</strong> and <strong>scene change</strong> (the camera moved or points elsewhere), at USD 0.00023 a frame. It flagged 579 cameras in its first four runs. Obstruction detection runs at 100% precision and 54.55% recall; dirty lens at 80% / 50%.
         </div>
+        <details class="qa story"><summary>End-to-end story: data collection → launch</summary><div class="a">
+          <table class="phases">
+            <tr><th>Phase</th><th>What happened</th></tr>
+            <tr><td>1. Problem</td><td>7,000+ cameras; dirty lenses, obstructions and cameras pointing at the wrong scene went unnoticed until a vision pipeline failed or an audit came up empty.</td></tr>
+            <tr><td>2. Why a VLM</td><td>No labelled data, three very different faults, and a daily batch rather than millions of calls: a prompted VLM worked from day one.</td></tr>
+            <tr><td>3. Test set and prompt iteration</td><td>About 7,000 images from one day, labelled <span class="gap" data-n="">by whom, and positives per class</span>; the prompt was iterated while tracking precision and recall per fault on this set.</td></tr>
+            <tr><td>4. Pipeline</td><td>Daily Airflow DAG on EKS: one frame per camera (~7,000 a run) → OpenAI Batch API (half price, retries handled) with structured JSON output → results written back. USD 0.00023 a frame, about USD 1.6 a run. <span class="gap" data-n="">model and output schema</span></td></tr>
+            <tr><td>5. Evaluation</td><td>Obstruction <strong>100% precision / 54.55% recall</strong>; scene change 100% / ~49%; dirty lens 80% / 50%. Precision first, since every flag sends someone to an outlet.</td></tr>
+            <tr><td>6. Launch and follow-up</td><td>579 cameras flagged in the first four runs (281 obstructed, 298 dirty). <span class="gap" data-n="">what happens to a flag (tickets to outlet managers?), and the fix rate</span></td></tr>
+            <tr><td>7. Monitoring</td><td>Weekly audit of flagged cameras plus an inverse-propensity-weighted sample of unflagged ones, to estimate recall in production. <span class="gap" data-n="">confirm</span></td></tr>
+            <tr><td>8. Next</td><td>Raise recall with a reference frame per camera, few-shot examples, or a pixel heuristic; use confirmed verdicts as labels to distil a small in-house model.</td></tr>
+          </table>
+          <p class="tip"><strong>Interviewers probe here:</strong> why a VLM over a classifier, why the Batch API, how prompt changes were evaluated, the low recall, what happened to the 579 flags</p>
+        </div></details>
         <details class="qa"><summary>Why a VLM instead of training a classifier?</summary><div class="a">
           <p>There was no labelled data, the faults look very different from one another (dirty lens, obstruction, scene change), with no labelled examples of any, and it runs a few times, not millions of times a day. A VLM with a good prompt worked from day one at USD 0.00023 a frame, about USD 1.6 per full run. Once enough VLM verdicts are confirmed, they could become training labels for a small in-house classifier if volume grows.</p>
         </div></details>
@@ -775,6 +982,15 @@
     <section id="vlm-veg">
       <details class="card"><summary><h2>VLM veg / non-veg pizza check (prototype)</h2>
         <div class="meta">Prototype · 99.81% precision</div></summary>
+        <details class="qa story"><summary>End-to-end story: data collection → launch</summary><div class="a">
+          <table class="phases">
+            <tr><th>Phase</th><th>What happened</th></tr>
+            <tr><td>1. Problem</td><td>Check that a pizza photo matches the order's veg / non-veg type: serving non-veg to a vegetarian is a serious incident.</td></tr>
+            <tr><td>2. Prototype</td><td>Prompted VLM, <strong>99.81% precision</strong>. <span class="gap" data-n="">recall, eval set size, model</span></td></tr>
+            <tr><td>3. Path to production</td><td>Run only on veg orders, use VLM verdicts to label data for a small classifier, route uncertain cases to humans. <span class="gap" data-n="">why it's still a prototype</span></td></tr>
+          </table>
+          <p class="tip"><strong>Interviewers probe here:</strong> precision on the costly error, cost at scale</p>
+        </div></details>
         <details class="qa"><summary>What was it and why does it matter?</summary><div class="a">
           <p>A VLM prompt that checks whether a pizza photo matches the order's veg/non-veg type. Serving non-veg to a vegetarian customer is a serious incident in India, so precision on that error is critical. The prototype reached 99.81% precision.</p>
           <p><span class="gap" data-n="">Fill in: recall, eval set size, which model, and why it's still a prototype (cost at scale? latency?).</span></p>
@@ -792,6 +1008,17 @@
         <div class="pitch"><b>Pitch</b>
           Every model repo had its own build scripts and bloated images. I moved 15 model repos onto one shared GitLab CI pipeline template, cut total image size from 182 GB to 26 GB (86% smaller), and brought them to 100% unit and integration test coverage.
         </div>
+        <details class="qa story"><summary>End-to-end story: data collection → launch</summary><div class="a">
+          <table class="phases">
+            <tr><th>Phase</th><th>What happened</th></tr>
+            <tr><td>1. Problem</td><td>Every model repo had its own build scripts; images totalled 182 GB, deploys were slow, and testing differed per repo.</td></tr>
+            <tr><td>2. What I did</td><td>Removed what belonged to other use cases (helpers, configs, libraries copied between repos) and moved all 15 repos onto one shared GitLab CI template: lint → unit tests → build → integration test on the built container → deploy; each repo only sets variables. <span class="gap" data-n="">whether model-accuracy regression checks run in CI</span></td></tr>
+            <tr><td>3. Who did what</td><td>I proposed the common cuts with documentation; image-specific cuts were done with each repo's owner; MRs went to the owning team's lead. Five people across two teams. No pushback, by design.</td></tr>
+            <tr><td>4. Rollout</td><td><span class="gap" data-n="">order the repos were migrated in, and how you avoided breaking deploys</span></td></tr>
+            <tr><td>5. Impact</td><td>Images <strong>182 → 26 GB</strong> (86% smaller), Airflow image launch time halved, 100% unit + integration coverage of serving code. <span class="gap" data-n="">confirm 182 → 26 GB is the total across 15 repos</span></td></tr>
+          </table>
+          <p class="tip"><strong>Interviewers probe here:</strong> what exactly you did, made vs suggested, pushback, pipeline stages, how 100% coverage is real</p>
+        </div></details>
         <details class="qa"><summary>How did you shrink images by 86%?</summary><div class="a">
           <p><strong>Say (about 30 s), when asked "what did you do across the 15 repos?":</strong> "I cut our model images from 182 to 26 GB across 15 repos, which halved the image launch time in Airflow. I did it by removing what belonged to other use cases: helper functions, configs and libraries copied between repos. And I moved all 15 onto one shared CI template: lint, unit tests, build, an integration test on the built container, then deploy, where each repo only sets its variables. So a developer new to a repo learns one workflow."</p>
           <p>Typical levers: multi-stage builds (build tools stay in the builder stage), slim base images, CPU-only PyTorch / OpenVINO runtime instead of full CUDA where serving is CPU, <code>--no-cache-dir</code> for pip, a <code>.dockerignore</code> to keep data and checkpoints out, and models pulled at runtime or baked as a single exported artefact rather than training checkpoints.</p>
@@ -821,6 +1048,17 @@
         <div class="pitch"><b>Pitch</b>
           The vision models are served on GCP serverless. A Cloud Functions router receives each image event and enqueues it to Cloud Tasks. Cloud Run services running FastAPI do the inference and autoscale with load. A kill switch can stop any pipeline instantly.
         </div>
+        <details class="qa story"><summary>End-to-end story: data collection → launch</summary><div class="a">
+          <table class="phases">
+            <tr><th>Phase</th><th>What happened</th></tr>
+            <tr><td>1. Problem</td><td>Serve many vision models with bursty load (meal peaks) at low cost.</td></tr>
+            <tr><td>2. Design</td><td>Cloud Functions router → Cloud Tasks (queues bursts, rate limits, retries, per-model pause) → Cloud Run services running FastAPI, autoscaling with load.</td></tr>
+            <tr><td>3. Safety</td><td>Kill switch to stop any pipeline fast. <span class="gap" data-n="">mechanism and the incident that motivated it</span></td></tr>
+            <tr><td>4. Scaling</td><td><span class="gap" data-n="">what the "autoscaler" adds beyond Cloud Run's own scaling, and cold-start handling</span></td></tr>
+            <tr><td>5. Monitoring</td><td>Dashboard for all serverless Cloud Run use cases with Slack alerts. <span class="gap" data-n="">which metrics</span></td></tr>
+          </table>
+          <p class="tip"><strong>Interviewers probe here:</strong> why Cloud Tasks, kill switch, autoscaler, cold starts, GCP vs AWS, monitoring model quality</p>
+        </div></details>
         <details class="qa"><summary>Why put Cloud Tasks between the router and Cloud Run?</summary><div class="a">
           <p>It decouples ingestion from inference. Bursts (lunch and dinner peaks) are queued instead of dropped, rate and concurrency limits protect the models, failed calls get automatic retries with backoff, and each model's queue can be paused on its own.</p>
         </div></details>
@@ -850,6 +1088,17 @@
         <div class="pitch"><b>Pitch</b>
           I run the data platform's orchestration: Airflow on EKS, which I upgraded from 2.6.3 to 3.2.1, running 28 warehouse DAGs. Production database changes stream into Redshift through Debezium and Kafka change-data-capture; the largest table is about 983M rows.
         </div>
+        <details class="qa story"><summary>End-to-end story: data collection → launch</summary><div class="a">
+          <table class="phases">
+            <tr><th>Phase</th><th>What happened</th></tr>
+            <tr><td>1. Scope</td><td>Airflow on EKS running 28 warehouse DAGs; production DB changes stream into Redshift via Debezium and Kafka; largest table ~983M rows.</td></tr>
+            <tr><td>2. Upgrade</td><td>Airflow 2.6.3 → 3.2.1. <span class="gap" data-n="">what broke and how the migration was staged</span></td></tr>
+            <tr><td>3. CDC path</td><td>Debezium reads the change log → Kafka → landed and merged into Redshift (upsert by key, apply deletes). <span class="gap" data-n="">source DB, sink method, latency</span></td></tr>
+            <tr><td>4. Incident</td><td>A task ran twice and wrote duplicates: patched with cleanup, then fixed properly with idempotent upserts keyed on run or data ID.</td></tr>
+            <tr><td>5. Performance and monitoring</td><td><span class="gap" data-n="">sort / dist keys on the large table, and DAG alerting</span></td></tr>
+          </table>
+          <p class="tip"><strong>Interviewers probe here:</strong> Airflow 2 → 3 breakage, idempotency, CDC end to end, schema changes, a 983M-row table</p>
+        </div></details>
         <details class="qa"><summary>What broke in the Airflow 2 → 3 upgrade?</summary><div class="a">
           <p>Airflow 3 brings a new task execution API (tasks no longer talk to the metadata DB directly), removed deprecated imports and operators, <code>schedule</code> replacing <code>schedule_interval</code>, changed context variables (e.g. <code>execution_date</code> gone in favour of logical date), and a new UI.</p>
           <p><span class="gap" data-n="">Fill in: what actually broke for you, and how you staged the migration (parallel environment? DAG-by-DAG?).</span></p>
@@ -878,6 +1127,17 @@
         <div class="pitch"><b>Pitch</b>
           <span class="gap" data-n="">Fill in: what was forecast (orders per outlet per hour/day?), horizon, number of series, and who used the forecast. From interviews: Prophet with day-of-week and is-weekend regressors, peaks defined by a z-score threshold, and MAPE at peaks under 10%.</span>
         </div>
+        <details class="qa story"><summary>End-to-end story: data collection → launch</summary><div class="a">
+          <table class="phases">
+            <tr><th>Phase</th><th>What happened</th></tr>
+            <tr><td>1. Problem</td><td><span class="gap" data-n="">what was forecast, horizon, number of series, who used it</span></td></tr>
+            <tr><td>2. Data</td><td><span class="gap" data-n="">history length, granularity, cleaning</span></td></tr>
+            <tr><td>3. Model</td><td>Prophet with day-of-week and is-weekend regressors; special days as holidays. <span class="gap" data-n="">seasonalities actually seen</span></td></tr>
+            <tr><td>4. Evaluation</td><td>MAPE at demand peaks (z-score threshold) under 10%. <span class="gap" data-n="">backtest setup</span> MAPE fell 10% while cost fell 5%.</td></tr>
+            <tr><td>5. Deployment and use</td><td><span class="gap" data-n="">how forecasts reached staffing or stock decisions</span></td></tr>
+          </table>
+          <p class="tip"><strong>Interviewers probe here:</strong> how Prophet works, why MAPE at peaks, seasonality, stationarity, other models</p>
+        </div></details>
         <details class="qa"><summary>How does Prophet work? (asked in interviews)</summary><div class="a">
           <p>Don't answer with "we tuned hyperparameters". Give the model: an additive decomposition \(y(t) = g(t) + s(t) + h(t) + \beta^\top x(t) + \varepsilon\). <strong>\(g\)</strong>: piecewise-linear (or logistic) trend with automatic changepoints (<code>changepoint_prior_scale</code> sets flexibility). <strong>\(s\)</strong>: seasonality as a Fourier series (<code>fourier_order</code> = number of sine/cosine pairs). <strong>\(h\)</strong>: holidays. <strong>\(x\)</strong>: extra regressors, whose future values must be known or precomputed for the horizon (you got this right).</p>
         </div></details>
@@ -906,6 +1166,17 @@
         <div class="pitch"><b>Pitch</b>
           I built version 3 of the geospatial polygon pipeline, producing 1.73M polygons across 7 cities, at about USD 1,033 for a pan-India run.
         </div>
+        <details class="qa story"><summary>End-to-end story: data collection → launch</summary><div class="a">
+          <table class="phases">
+            <tr><th>Phase</th><th>What happened</th></tr>
+            <tr><td>1. Problem</td><td><span class="gap" data-n="">what the polygons are used for (delivery-address clustering into housing societies?)</span></td></tr>
+            <tr><td>2. Data</td><td>Merged Google, our own (EatClub) and OpenStreetMap polygon data, with many edge-case branches.</td></tr>
+            <tr><td>3. Method</td><td>DBSCAN on delivery pins (haversine, eps in metres) to form clusters; Shapely for unions and differences. <span class="gap" data-n="">libraries, CRS, where RoBERTa was used</span></td></tr>
+            <tr><td>4. Redesign (v3)</td><td>After the CTO called it over-engineered, I measured each source against ground truth: Google >90% coverage / ~70% precision; OSM 40–50% / 60–70%; own data ~5% / 20–30%; 90–95% of final picks were Google's. Rebuilt on Google alone, with a manual labelling UI for the 5–10 outlets Google missed.</td></tr>
+            <tr><td>5. Impact</td><td>1.73M polygons across 7 cities at ~USD 1,033 per pan-India run; CI and runtime down to about a quarter. <span class="gap" data-n="">cost driver of the USD 1,033</span></td></tr>
+          </table>
+          <p class="tip"><strong>Interviewers probe here:</strong> what the polygons are for, v2 → v3 changes, DBSCAN choice, cost per run, RoBERTa</p>
+        </div></details>
         <details class="qa"><summary>What are the polygons used for?</summary><div class="a">
           <p><span class="gap" data-n="">Fill in. In an interview you described an address-clustering project: delivery pins clustered into housing societies, one polygon per society, merged with OpenStreetMap building footprints, and a phase 2 marking entry gates to cut rider fuel waste. Confirm whether that is this pipeline.</span></p>
         </div></details>
