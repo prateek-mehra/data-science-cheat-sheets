@@ -331,6 +331,23 @@ NaN        0.208    197</code></pre><p class="why">Same idea with group sizes, s
         <tr><td>PR AUC</td><td>Area under precision vs recall</td><td>Better for imbalance: ignores the many true negatives that inflate ROC AUC.</td></tr>
       </table>
       <p class="why">Threshold trade-off: a higher threshold gives fewer FP (precision up) but more FN (recall down).</p>
+      <h3 id="f1-averaging" class="eda-group">Multi-class F1: macro vs weighted vs micro</h3>
+      <table>
+        <tr><th>Average</th><th>Formula</th><th>Behaviour</th></tr>
+        <tr><td>Per class</td><td><span class="formula">\(F1_k = \dfrac{2\,TP_k}{2\,TP_k + FP_k + FN_k}\)</span></td><td>The building block for the three averages.</td></tr>
+        <tr><td>Macro</td><td><span class="formula">\(\dfrac{1}{K}\sum_k F1_k\)</span></td><td>Every class counts equally, so a missed rare class pulls the score down.</td></tr>
+        <tr><td>Weighted</td><td><span class="formula">\(\sum_k \dfrac{n_k}{N}\, F1_k\)</span></td><td>Weighted by support \(n_k\) (true count), so it is dominated by big classes.</td></tr>
+        <tr><td>Micro</td><td><span class="formula">\(\dfrac{2\sum TP_k}{2\sum TP_k + \sum FP_k + \sum FN_k}\)</span></td><td>Pool the counts, then compute once. In single-label multi-class each error is one FP and one FN, so micro-P = micro-R = micro-F1 = <strong>accuracy</strong>.</td></tr>
+      </table>
+      <p><strong>Example:</strong> 100 tickets: Billing 80, Bug 15, Fraud 5. The model never predicts Fraud.</p>
+      <table>
+        <tr><th>True ↓ / Pred →</th><th>Billing</th><th>Bug</th><th>Fraud</th><th>F1</th></tr>
+        <tr><td>Billing (80)</td><td>78</td><td>2</td><td>0</td><td>156/168 = 0.93</td></tr>
+        <tr><td>Bug (15)</td><td>6</td><td>9</td><td>0</td><td>18/27 = 0.67</td></tr>
+        <tr><td>Fraud (5)</td><td>4</td><td>1</td><td>0</td><td>0.00</td></tr>
+      </table>
+      <p>Macro = (0.93 + 0.67 + 0) / 3 = <strong>0.53</strong>. Weighted = 0.8·0.93 + 0.15·0.67 + 0 = 0.84. Micro = 174 / (174 + 26) = 0.87 = accuracy. Only macro exposes the missed Fraud class.</p>
+      <p class="why">Use macro when rare classes matter as much as common ones (fraud, abuse); micro or weighted when you care about overall hit rate. In sklearn: <code>f1_score(y, p, average="macro" | "weighted" | "micro")</code>.</p>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
           <li><strong>What is a confusion matrix?</strong> A table of actual vs. predicted classes: for binary, TP, FP, FN, TN. Every threshold metric comes from it (precision, recall, specificity \(= \frac{TN}{TN+FP}\), accuracy). For multi-class it's \(K \times K\); read the off-diagonal cells to see which classes get confused, and normalise rows to compare per-class recall.</li>
