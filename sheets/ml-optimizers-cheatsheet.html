@@ -116,7 +116,9 @@
       <section>
         <details class="card"><summary><h2>Training optimizations that go along</h2></summary>
         <table><tr><th>Technique</th><th>What it changes</th></tr>
-          <tr><td>Warmup</td><td>Ramp the learning rate up at the start to avoid unstable early updates.</td></tr>
+          <tr id="warmup"><td>Warmup</td><td>Start with a tiny LR and ramp it (usually linearly, per batch) to the target over the first few epochs or steps, then follow the normal decay. Ultralytics YOLO: <code>warmup_epochs=3</code> up to <code>lr0=0.01</code>, also ramping momentum 0.8 → 0.937. Transformers: e.g. 4,000 warmup steps in "Attention Is All You Need".
+            <br><strong>Why:</strong> (1) a freshly initialised head makes large, noisy gradients, and big early steps throw the weights somewhere bad or damage pretrained layers; (2) Adam's moment estimates and momentum start empty, so early step sizes are unreliable; (3) BatchNorm statistics are still adapting; (4) it lets you use a higher peak LR for the rest of the run.
+            <br><strong>Say it:</strong> "Warmup ramps the LR from near zero to its target over the first epochs, because early gradients from the random head are large and Adam's statistics are still empty, so small early steps keep training from diverging."</td></tr>
           <tr><td>LR schedule</td><td>Decay or vary \(\eta\) over training (cosine, step, linear, one-cycle); often as important as optimizer choice.</td></tr>
           <tr><td>Gradient clipping</td><td>Cap gradient norm: <span class="formula">\(g \leftarrow g \cdot \min\!\left(1, \frac{\tau}{\|g\|}\right)\)</span>; controls extreme steps.</td></tr>
           <tr><td>Weight decay</td><td>Regularize weights; for Adam-like methods prefer decoupled decay (AdamW).</td></tr>
