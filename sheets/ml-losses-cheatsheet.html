@@ -110,6 +110,17 @@
           <li><strong>Multiply:</strong> the \(p(1-p)\) cancels, leaving \(\frac{\partial L}{\partial z} = p - y\): prediction minus truth. (My own by-hand version, with the slip to avoid: <a href="ml-optimizers-cheatsheet.html#my-derivations">optimizers sheet</a>.)</li>
         </ol>
         <p><strong>Why it matters.</strong> Truly spam (\(y = 1\)) but confidently wrong: \(z = -6\), \(p = 0.0025\). Log loss: gradient \(\approx -1\), a full push. Squared error instead: \((p-y) \cdot p(1-p) \approx -0.0025\), almost none, so training stalls on its worst mistakes. That's why sigmoid pairs with log loss, not MSE.</p>
+        <h3 id="bce-convex">Convex vs non-convex: the other reason not to use MSE</h3>
+        <p><strong>Convex</strong> = the loss, plotted against the weights, is one bowl: a single bottom, no other dips, and a straight line between any two points on the curve never dips below it. Downhill from anywhere reaches the same best answer. <strong>Non-convex</strong> = several dips or flat stretches, so gradient descent can stall or settle somewhere worse.</p>
+        <table>
+          <tr><th>\(z\) (true \(y = 1\))</th><th>\(p\)</th><th>Log loss \(-\ln p\)</th><th>MSE \((1-p)^2\)</th></tr>
+          <tr><td>+4</td><td>0.98</td><td>0.02</td><td>0.0003</td></tr>
+          <tr><td>0</td><td>0.50</td><td>0.69</td><td>0.25</td></tr>
+          <tr><td>−4</td><td>0.018</td><td>4.0</td><td>0.96</td></tr>
+          <tr><td>−8</td><td>0.0003</td><td>8.0</td><td>0.9994</td></tr>
+        </table>
+        <p>Log loss keeps climbing as the model becomes more confidently wrong (about +1 per unit of \(z\)), so it's a bowl. MSE saturates at 1 and goes flat on the wrong side: an S-shape, which is non-convex. For logistic regression, log loss is convex in the weights (its Hessian \(X^\top \operatorname{diag}(p(1-p)) X\) is positive semi-definite), so gradient descent finds the global minimum. It is also the maximum-likelihood loss for a Bernoulli label.</p>
+        <p><strong>Say it in one line:</strong> “Log loss on a sigmoid is convex, so gradient descent reaches the global minimum, and its gradient \(p - y\) stays large when the model is confidently wrong. MSE through a sigmoid is non-convex, and the \(\sigma'\) factor kills the gradient exactly when the model is most wrong.” (For deep nets the whole loss is non-convex anyway; the vanishing-gradient point is the one that still matters.)</p>
         </details>
       </section>
       <section>
