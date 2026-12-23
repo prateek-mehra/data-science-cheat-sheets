@@ -280,7 +280,51 @@
         <tr><td>6. Analyze</td><td>Report the lift with a confidence interval, then check guardrails.</td></tr>
       </table>
       <div class="math-block"><p>Sample size per group for a difference of \(\delta\) in means:</p>\[ n = \dfrac{2\,(z_{1-\alpha/2} + z_{1-\beta})^2\,\sigma^2}{\delta^2} \]<p>For conversion rates, use \(\sigma^2 = p(1-p)\). With \(\alpha = 0.05\) and 80% power this is roughly:</p>\[ n \approx \dfrac{16\,\sigma^2}{\delta^2} \]<p><strong>Example:</strong> baseline \(p = 0.10\), detect \(+1\) point (\(\delta = 0.01\)):</p>\[ n \approx \dfrac{16 \times 0.1 \times 0.9}{0.01^2} = 14{,}400 \text{ per group} \]</div>
-      <div class="note">Halving the MDE needs four times the users. To lose fewer sales while testing, see <a href="#bandits">bandits</a>.</div>
+      <div class="note">Halving the MDE needs four times the users. To lose fewer sales while testing, see <a href="#bandits">bandits</a>. Why you can't stop early: <a href="#peeking">peeking</a>.</div>
+      </details>
+    </section>
+
+    <section id="peeking">
+      <details class="card"><summary><h2>Peeking: why stopping at the first p &lt; 0.05 is wrong</h2></summary>
+      <p><strong>Scenario:</strong> a test is planned for 14 days. On day 4 the dashboard shows p = 0.03 and the PM wants to ship.</p>
+
+      <h3 id="p-uniform">Why one look has a 5% false-positive rate</h3>
+      <ol>
+        <li>p = P(a result at least this extreme | the treatment does nothing).</li>
+        <li>p &lt; 0.05 means the result is in the most extreme 5% of what noise alone produces. Two-sided, that's \(|z| &gt; 1.96\), which is 2.5% in each tail of the standard normal (see <a href="#why-1-96">1.96</a>).</li>
+        <li>If \(H_0\) is true, every result <em>is</em> noise alone. So the result lands in that extreme 5% exactly 5% of the time. That's what \(\alpha = 0.05\) means.</li>
+      </ol>
+      <p>Put another way: <strong>under \(H_0\), the p-value is uniformly random between 0 and 1.</strong> Out of 1,000 A/A tests, about 50 fall below 0.05 by chance, about 50 between 0.05 and 0.10, and so on.</p>
+
+      <h3 id="peeking-inflates">Why daily looks inflate it</h3>
+      <p>The rule "ship if p &lt; 0.05 on <em>any</em> day" gives noise 14 chances instead of one. You're taking the <strong>smallest</strong> of 14 p-values, and that minimum is no longer uniform. It leans towards small values.</p>
+      <table>
+        <tr><th>Case</th><th>False-positive rate</th></tr>
+        <tr><td>One look at the planned end</td><td>5%</td></tr>
+        <tr><td>14 looks, if they were independent</td><td>\(1 - 0.95^{14} \approx 51\%\) (upper bound)</td></tr>
+        <tr><td>14 daily looks at cumulative data (realistic)</td><td><strong>≈ 22%</strong>. A simulated A/A test (10% baseline, 1,000 users per arm per day) gave 5.0% for a single look and 22% for stopping at the first hit.</td></tr>
+      </table>
+      <p>It's below 51% because the looks are correlated: day 5's data contains days 1-4, so consecutive p-values move together. The running p-value wanders like a random walk, so it is quite likely to dip below 0.05 <em>at some point</em>, even when it ends at 0.4.</p>
+      <table>
+        <tr><th>Day</th><th>p (treatment does nothing)</th></tr>
+        <tr><td>2</td><td>0.31</td></tr>
+        <tr><td>4</td><td><strong>0.03</strong> ← peeking ships here</td></tr>
+        <tr><td>7</td><td>0.18</td></tr>
+        <tr><td>14</td><td>0.42 ← a fixed-horizon test says "no effect"</td></tr>
+      </table>
+
+      <h3 id="early-unrepresentative">Why day 4 is unrepresentative anyway</h3>
+      <ul>
+        <li><strong>Weekly seasonality:</strong> Mon-Thu leaves out weekend users and traffic. Run full weeks.</li>
+        <li><strong>Novelty effect:</strong> early curiosity inflates the lift, and it fades within a week or two.</li>
+        <li><strong>Winner's curse:</strong> with a small n, an early "significant" estimate usually overstates the size of the effect.</li>
+      </ul>
+      <div class="note"><strong>Fix:</strong> fix n from a power calculation (baseline, MDE, \(\alpha\), power, traffic) and look once. If you need early stops, plan a sequential test up front (O'Brien-Fleming or alpha spending), which needs a much smaller p on early looks, for example p &lt; 0.001 on day 4.</div>
+        <p><strong>Asked in interviews</strong></p>
+        <ul class="asked">
+          <li><strong>p = 0.03 on day 4 of a 14-day test. Ship?</strong> "If the treatment did nothing, we'd see a gap this large 3% of the time, but that holds for one planned look. Checking daily gives noise many chances to cross 0.05, so the real false-positive rate is around 20%. Day 4 also misses weekends and the novelty effect. I'd run the full 14 days, or use a sequential test if we need early stops." (Missed in the 23 Dec mock breadth round.)</li>
+          <li><strong>Why is the false-positive rate 5% on one look?</strong> "Under the null, the p-value is uniform on 0 to 1, so it falls below 0.05 exactly 5% of the time. Peeking takes the minimum of many p-values, and that minimum isn't uniform."</li>
+        </ul>
       </details>
     </section>
 
@@ -377,7 +421,7 @@
       <table>
         <tr><th>Trap</th><th>What to say</th></tr>
         <tr><td>Multiple testing</td><td>With 20 tests at \(\alpha = 0.05\), expect one false positive. Correct with Bonferroni (<span class="formula">\(\alpha / m\)</span>) or Benjamini-Hochberg (controls the false discovery rate).</td></tr>
-        <tr><td>Peeking</td><td>Checking results daily and stopping at the first \(p &lt; 0.05\) inflates Type I error. Fix \(n\) in advance or use sequential testing.</td></tr>
+        <tr><td>Peeking</td><td>Checking results daily and stopping at the first \(p &lt; 0.05\) inflates Type I error (≈22% over 14 daily looks, see <a href="#peeking">peeking</a>). Fix \(n\) in advance or use sequential testing.</td></tr>
         <tr><td>Statistical vs practical significance</td><td>A huge \(n\) makes tiny effects significant. Report effect size and its interval.</td></tr>
         <tr><td>Correlation vs causation</td><td>Confounders can drive both variables. Randomized experiments establish causation.</td></tr>
         <tr><td>Simpson's paradox</td><td>A trend in every subgroup can reverse when groups are pooled. Check segments.</td></tr>
