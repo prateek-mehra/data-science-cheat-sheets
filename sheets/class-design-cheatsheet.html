@@ -331,12 +331,74 @@ class Leaderboard:
       <p class="note">25–30 min each, timer on, out loud, Python, the 6-step script. Each one comes after a pick-the-structure drill.</p>
       <div class="scroll"><table>
         <tr><th>Problem</th><th>Why it's here</th><th>Status</th></tr>
-        <tr><td>LC 1396 Design Underground System</td><td>The transit check-in/check-out problem Mercari R1 asked</td><td>Planned 24 Dec</td></tr>
+        <tr><td>LC 1396 Design Underground System</td><td>The transit check-in/check-out problem Mercari R1 asked</td><td><a href="#mock-interviews">Done 24 Dec: 3.7/5, hire</a></td></tr>
         <tr><td>LC 146 LRU Cache · LC 353 Design Snake Game</td><td>The most asked class-design pair</td><td>Planned 25 Dec</td></tr>
         <tr><td>LC 933 Recent Calls · LC 359 Logger Rate Limiter</td><td>Time-window classes, like the InMobi rate limiter</td><td>Planned 26 Dec</td></tr>
         <tr><td>LC 981 Time Based Key-Value Store</td><td>Needs <code>bisect</code> on per-key timestamps</td><td>Planned 27 Dec</td></tr>
         <tr><td>LC 355 Design Twitter</td><td>Dict of sets + heap merge for the feed</td><td>Planned 27 Dec</td></tr>
       </table></div>
+      </details>
+    </section>
+
+    <section id="mock-interviews">
+      <details class="card"><summary><h2>Mock interview results</h2></summary>
+      <p class="note">Full class-design rounds, spoken, with Claude as the interviewer. Each section is scored out of 5; the overall score is their average.</p>
+      <div class="scroll"><table>
+        <tr><th>Mock</th><th>Date</th><th>Problem</th><th>Score</th><th>Verdict</th><th>Main gap</th></tr>
+        <tr><td>1</td><td>24 Dec 2026</td><td>LC 1396 Design Underground System</td><td>3.7/5</td><td>Hire, not a strong hire</td><td>Not sure a Python <code>dict</code> is a hash table; said O(log n)</td></tr>
+      </table></div>
+
+      <details class="sub"><summary>Mock 1 (24 Dec 2026): LC 1396 Design Underground System, scores and fixes</summary>
+      <p>30-minute limit, Python. Code written and run on the sample cases in about 20 minutes.</p>
+      <div class="scroll"><table>
+        <tr><th>Section</th><th>Score</th><th>Why</th></tr>
+        <tr><td>Understanding and clarifying</td><td>3.5</td><td>Asked what "consistent" calls means and drew the right conclusions. Read the problem aloud instead of restating it.</td></tr>
+        <tr><td>Approach and design</td><td>4</td><td>Two dicts, with a running total and count per route. Started with an (ID, station) key, then fixed it after one question: a customer is only checked in at one place, so ID alone works.</td></tr>
+        <tr><td>Complexity and fundamentals</td><td>2.5</td><td>Changed a correct O(1) to O(log n) and thought a <code>dict</code> might be a tree. Space needed a nudge.</td></tr>
+        <tr><td>Code correctness and quality</td><td>4.5</td><td>Correct, clearly named, and matched the design. The if/else at checkout could be shorter.</td></tr>
+        <tr><td>Testing and edge cases</td><td>3.5</td><td>Ran the samples unprompted and traced the example correctly. Covered invalid input only when asked.</td></tr>
+        <tr><td>Communication</td><td>4</td><td>Set out the plan first (structure, constraint, cost) and corrected mistakes openly. Some answers needed a second question.</td></tr>
+      </table></div>
+
+      <h3>Top 3 fixes</h3>
+      <ol>
+        <li><strong>Know the dict cold.</strong> "A Python dict is a hash table: the key's hash leads to a slot, so get, set and delete are O(1) on average, O(n) in the worst case when many keys collide."</li>
+        <li><strong>Restate in your own words.</strong> "I store open check-ins, turn each checkout into a trip time, and return the average per route."</li>
+        <li><strong>Raise edge cases first.</strong> After coding, name two: a checkout with no check-in, and a route with no trips. Both raise a <code>KeyError</code> today; a clear custom error is better.</li>
+      </ol>
+
+      <h3>Against the 6-step script</h3>
+      <p>Steps 4 to 6 went well. Two gaps: step 1 was a read-through, not a restatement, and step 2 (say the brute force) was skipped. Here it is: keep every trip in a list and scan it for each average, O(n) per query.</p>
+
+      <h3>Precise answers to reuse</h3>
+      <ul>
+        <li><strong>Plan:</strong> "Two dicts : a customer is only checked in at one place at a time, and only the average is asked for, so a total and a count per route are enough : every operation O(1) average."</li>
+        <li><strong>Space:</strong> O(C + R): C customers currently checked in, R distinct routes travelled.</li>
+        <li><strong>Trace:</strong> say what is stored, then the result. A→B trips 3→10 and 5→14 store <code>[7, 1]</code>, then <code>[16, 2]</code>, so the average is 8.</li>
+      </ul>
+
+      <h3>The solution, with a shorter checkout</h3>
+<pre><code>from collections import defaultdict
+
+class UndergroundSystem:
+    def __init__(self):
+        self.checkIns = {}                          # id -&gt; (station, time)
+        self.trips = defaultdict(lambda: [0, 0])    # (start, end) -&gt; [total, count]
+
+    def checkIn(self, id, stationName, t):
+        self.checkIns[id] = (stationName, t)
+
+    def checkOut(self, id, stationName, t):
+        start, startTime = self.checkIns.pop(id)
+        trip = self.trips[(start, stationName)]
+        trip[0] += t - startTime
+        trip[1] += 1
+
+    def getAverageTime(self, startStation, endStation):
+        total, count = self.trips[(startStation, endStation)]
+        return total / count</code></pre>
+      <p class="note">Catch: looking up an unknown route in a <code>defaultdict</code> creates <code>[0, 0]</code>, so the average fails with a division by zero. If inputs aren't guaranteed, check that the route exists first.</p>
+      </details>
       </details>
     </section>
   </main>
