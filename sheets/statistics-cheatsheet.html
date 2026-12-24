@@ -195,6 +195,15 @@
       <p><strong>Reading "0.8% to 3.2%":</strong> "a true proxy rate anywhere from about 0.8% to 3.2% fits these 500 audited check-ins; 5% does not." The 95% belongs to the <em>method</em> (95% of intervals built this way contain the truth), not to this one interval. The true rate is fixed: it's either inside or not.</p>
       <p><strong>Wilson interval for small \(p\):</strong> near 0 the sampling distribution is lopsided (it can't go below 0), but the simple formula forces symmetry and can even dip below 0. Wilson stays inside [0, 1], is asymmetric, and keeps true 95% coverage:</p>
       <div class="math-block">\[ \frac{\hat p + \frac{z^2}{2n} \pm z\sqrt{\frac{\hat p(1-\hat p)}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}} \]</div>
+      <h4 id="wald-vs-wilson-small-n">Worked example: recall of 6 out of 11 (asked in a 23 Dec mock)</h4>
+      <p>A camera-inspection VLM caught 6 of the 11 truly obstructed cameras: recall \(\hat p = 6/11 = 0.545\). With \(z = 1.96\), \(z^2 = 3.84\).</p>
+      <table>
+        <tr><th>Method</th><th>Formula</th><th>Working</th><th>95% CI</th></tr>
+        <tr><td><strong>Wald</strong> (simple)</td><td>\(\hat p \pm z\sqrt{\frac{\hat p(1-\hat p)}{n}}\)</td><td>SE = √(0.545 × 0.455 / 11) = √0.0225 = 0.150 → 0.545 ± 0.294</td><td>25% – 84%</td></tr>
+        <tr><td><strong>Wilson</strong></td><td>centre \(= \frac{\hat p + z^2/2n}{1 + z^2/n}\); half \(= \frac{z\sqrt{\hat p(1-\hat p)/n + z^2/4n^2}}{1 + z^2/n}\)</td><td>centre = (0.545 + 0.175) / 1.349 = 0.534; half = 1.96 × √(0.0225 + 0.0079) / 1.349 = 1.96 × 0.174 / 1.349 = 0.254</td><td><strong>28% – 79%</strong></td></tr>
+      </table>
+      <p>At n = 11, Wald is unreliable: its real coverage is below 95% and it can spill past 0 or 1. Wilson pulls the centre toward 50% and stays inside [0, 1]. Python: <code>proportion_confint(6, 11, method="wilson")</code> → (0.280, 0.787). <strong>The width depends on the number of positives, not on how many frames you labelled:</strong> at the same 54.5%, 33 positives give 38–70% and 110 give 45–63%, so 10× the positives buys only about a 3× narrower interval (√n). <strong>All-correct case</strong> (k = n): the Wilson lower bound ≈ n / (n + 3.84), so 6/6 is at least about 61% and 281/281 at least about 98.7%. "100% precision" means very different things depending on n.</p>
+      <p><strong>Say:</strong> "Recall is 6 of 11. With so few positives I use a Wilson interval, not the normal approximation, which gives about 28 to 79%, so I report it as 'about half' and grow the positive set before tuning on it."</p>
       <div class="note">Clustered data (many check-ins per outlet) makes these formulas too narrow: bootstrap over outlets instead. Sample size for a ±\(E\) margin: \(n = z^2\,p(1-p)/E^2\); at \(p = 2\%\), \(E = 1\) pt → about 750.</div>
       <h3 id="rule-of-three">Zero errors: the rule of three</h3>
       <p>The proportion formula breaks at \(\hat{p} = 0\) (it gives an interval of width 0). When a model makes <strong>0 errors in \(n\) cases</strong>, the 95% upper bound on its true error rate is about \(3/n\).</p>
