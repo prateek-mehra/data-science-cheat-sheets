@@ -299,7 +299,7 @@
           <tr><td><b>Dropout</b></td><td>Randomly zero activations with prob. \(p\) during training; scale survivors by \(1/(1-p)\); off at inference.</td><td>Prevents co-adaptation; acts like an ensemble of thinned networks.</td></tr>
           <tr><td><b>Early stopping</b></td><td>Stop when validation loss stops improving (patience); keep the best checkpoint.</td><td>Limits effective capacity / training time.</td></tr>
           <tr><td><b>Batch norm</b></td><td><span class="formula">\(\hat x = \frac{x - \mu_B}{\sqrt{\sigma_B^2 + \varepsilon}},\ y = \gamma \hat x + \beta\)</span>; running stats at inference.</td><td>Stabilizes activations, allows higher \(\eta\); batch noise gives a mild regularizing effect.</td></tr>
-          <tr id="batchnorm-vs-layernorm"><td><b>Layer norm</b></td><td>Same formula, but \(\mu, \sigma\) are computed <em>per sample across its features</em> (per token over <code>dim</code>), not per feature across the batch. Learned \(\gamma, \beta\); no running stats; identical in train and eval.</td><td>Independent of batch size and of other sequences, so it's the transformer default.</td></tr>
+          <tr id="batchnorm-vs-layernorm"><td><b>Layer norm</b></td><td>Same formula, but \(\mu, \sigma\) are computed <em>per sample across its features</em> (per token over <code>dim</code>), not per feature across the batch. Learned \(\gamma, \beta\); no running stats; identical in train and eval.</td><td>Independent of batch size and of other sequences, so it's the transformer default. <a href="#norm-first-principles">From first principles, with a worked grid</a>.</td></tr>
           <tr><td>Data / capacity</td><td>Collect more data; data augmentation; reduce model size.</td><td>More effective data or fewer parameters to memorize with.</td></tr>
         </table>
         <p><strong>Asked in interviews</strong></p>
@@ -312,6 +312,49 @@
           <li id="l2-vs-adamw"><strong>L2 in the loss vs weight decay in AdamW?</strong> With plain SGD they're the same. In Adam, an L2 term \(\lambda w\) is added to the gradient and then divided by \(\sqrt{\hat v}\) like everything else, so weights with large or noisy gradients get barely any regularisation. AdamW <strong>decouples</strong> it: \(w \leftarrow w - \eta\lambda w\) is applied directly, outside the adaptive scaling, so every weight shrinks by the same fraction. That's why AdamW is the default.</li>
           <li><strong>Why "SGD generalises better" for CNNs, yet Adam/AdamW for transformers?</strong> SGD with momentum and a long schedule tends to settle in flatter minima, which helps on vision benchmarks (ResNets, YOLO's default is SGD for long runs). Transformers have very different gradient scales across parameters (embeddings, attention, LayerNorm) and are unstable early, so per-parameter adaptive steps plus warmup are what make them train at all. Adam keeps two EMAs per parameter (m of gradients, v of squared gradients) and steps by \(\eta\,\hat m/(\sqrt{\hat v}+\varepsilon)\): smaller steps where gradients are large or noisy.</li>
         </ul>
+        </details>
+      </section>
+      <section id="norm-first-principles" class="full">
+        <details class="card"><summary><h2>BatchNorm vs LayerNorm from first principles: which direction do you average?</h2></summary>
+        <p>Same build-up as the video <a href="https://www.youtube.com/watch?v=o4chPk_S5C0">"Batch Norm vs Layer Norm – Explained" (DataMListic, YouTube)</a>, worked through with my own numbers. Short version: <a href="#batchnorm-vs-layernorm">regularisation table row</a>.</p>
+        <ol>
+          <li><strong>The job both do.</strong> Keep the activations flowing between layers well behaved: centred, with a sensible spread, neither exploding nor vanishing. This makes deep nets trainable at higher learning rates. BatchNorm (2015) is what first made very deep CNNs train reliably. Every modern transformer uses LayerNorm instead. The <em>only</em> real difference is <strong>which numbers you average over</strong>.</li>
+          <li><strong>Lay the activations out as a grid.</strong> One layer's output for a batch is a table: <strong>rows = examples</strong> in the batch, <strong>columns = features</strong> (hidden units). A single cell, say 2, means nothing alone. To call it "large" or "small" you need a reference group, and the two methods pick different groups.</li>
+          <li><strong>BatchNorm looks down a column:</strong> one feature, across all examples in the batch.</li>
+          <li><strong>LayerNorm looks across a row:</strong> one example, across all of its own features.</li>
+          <li><strong>After the mean and variance, both do exactly the same thing:</strong> subtract the mean, divide by the standard deviation (+ε), then multiply by a learned <strong>γ</strong> and add a learned <strong>β</strong>, one pair per feature. γ and β let the network undo the normalisation if a layer needs a different scale.</li>
+        </ol>
+        <p><strong>Worked example:</strong> a batch of 4 examples × 3 features.</p>
+        <table>
+          <tr><th></th><th>f1</th><th>f2</th><th>f3</th><th>LayerNorm: row mean (its own features)</th></tr>
+          <tr><td>ex1</td><td><strong>2</strong></td><td>4</td><td>6</td><td>4</td></tr>
+          <tr><td>ex2</td><td>4</td><td>8</td><td>0</td><td>4</td></tr>
+          <tr><td>ex3</td><td>6</td><td>2</td><td>4</td><td>4</td></tr>
+          <tr><td>ex4</td><td>8</td><td>6</td><td>4</td><td>6</td></tr>
+          <tr><td><strong>BatchNorm: column mean</strong> (across the batch)</td><td>5</td><td>5</td><td>3.5</td><td></td></tr>
+        </table>
+        <p>The same cell, ex1·f1 = 2, comes out differently:</p>
+        <ul>
+          <li><strong>BatchNorm:</strong> column f1 = 2, 4, 6, 8 → mean 5, variance (9 + 1 + 1 + 9)/4 = 5, sd ≈ 2.24 → (2 − 5)/2.24 ≈ <strong>−1.34</strong>. "Small compared with the <em>other examples</em>."</li>
+          <li><strong>LayerNorm:</strong> row ex1 = 2, 4, 6 → mean 4, variance (4 + 0 + 4)/3 ≈ 2.67, sd ≈ 1.63 → (2 − 4)/1.63 ≈ <strong>−1.22</strong>. "Small compared with <em>its own</em> other features."</li>
+          <li><strong>The hidden dependence:</strong> put ex1 in a different batch, where the other three examples have f1 = 10, 12, 14. BatchNorm's column mean jumps to 9.5, and the spread to sd ≈ 4.56, so ex1's output changes to (2 − 9.5)/4.56 ≈ <strong>−1.65</strong>, purely because of its batch-mates. LayerNorm's output for ex1 stays at −1.22: it only ever looks at its own row.</li>
+        </ul>
+        <p><strong>Why transformers choose the row.</strong> In a transformer the tensor is (batch B, tokens T, features D), and the batch direction is unreliable in three ways:</p>
+        <table>
+          <tr><th>Problem</th><th>What goes wrong with BatchNorm</th><th>Why LayerNorm is fine</th></tr>
+          <tr><td>Variable-length sequences</td><td>Short sentences are padded. Towards the end positions most entries are padding, so the batch statistic is computed largely over junk.</td><td>Each token is normalised over its own D features. Pads never mix into real tokens.</td></tr>
+          <tr><td>Small batches</td><td>With 2 examples, a column mean is the mean of 2 numbers, which swings wildly from batch to batch, so training is noisy.</td><td>Statistics come from D (e.g. 768) numbers per token, whatever the batch size.</td></tr>
+          <tr><td>Inference, token by token</td><td>Generating text gives a batch of 1 token: there's nothing to average over. BN falls back on running averages stored during training, so test behaviour ≠ train behaviour.</td><td>Identical computation in training and inference. No running stats at all.</td></tr>
+        </table>
+        <p><strong>Why CNNs (like YOLO) are fine with BatchNorm.</strong> In a conv net, BN averages each channel over batch <em>and</em> spatial positions (N × H × W). Even 8 images at 80 × 80 give 51,200 values per channel, so the statistics are stable, and the slight batch-to-batch noise acts as a mild regulariser. At inference BN becomes a fixed scale and shift that's <a href="cv-depth-cheatsheet.html#kernel-fusion">folded into the conv</a> for free. Tiny batches in a CNN (e.g. detection at batch size 2 per GPU) are where people switch to <strong>GroupNorm</strong>, which averages over groups of channels within one image, a middle ground.</p>
+        <pre><code>x = torch.randn(4, 3)          # (batch, features)
+bn_mean = x.mean(dim=0)        # BatchNorm: per feature, down the column → shape (3,)
+ln_mean = x.mean(dim=-1)       # LayerNorm: per example, across the row → shape (4,)
+nn.BatchNorm1d(3)              # keeps running_mean / running_var buffers for eval()
+nn.LayerNorm(3)                # no running stats; same in train() and eval()
+# Transformer: x is (B, T, D); nn.LayerNorm(D) normalises each token over its D features</code></pre>
+        <p><strong>Related, often asked:</strong> <strong>RMSNorm</strong> (LLaMA and most new LLMs) is LayerNorm without the mean subtraction or β: divide by the root-mean-square of the row, then scale by γ. It's cheaper and works as well. <strong>Pre-norm</strong> (LayerNorm before attention and the FFN, inside the residual branch) trains more stably for deep stacks than the original post-norm.</p>
+        <p><strong>Say (25 s):</strong> "Both standardise activations, then apply a learned γ and β. The only difference is the axis. BatchNorm averages each feature across the batch, so an example's output depends on its batch-mates, and inference has to use running stats. LayerNorm averages each example across its own features, so it's self-contained. Transformers use LayerNorm because sequences are padded, batches are small, and decoding runs one token at a time, which all break batch statistics. CNNs keep BatchNorm because they average over the batch and all spatial positions, and it folds into the conv at inference."</p>
         </details>
       </section>
       <section class="full">
