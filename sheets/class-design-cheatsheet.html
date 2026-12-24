@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Class Design and Pick-the-Structure Cheat Sheet</title>
+  <style>
+    :root { --ink: #172026; --muted: #52616b; --line: #d7dee4; --soft: #f5f7f9; --blue: #0b67b2; --red: #b42318; --green: #1f7a3d; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: #fff; font: 14px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    main { max-width: 900px; margin: 0 auto; padding: 24px; }
+    header { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 2px solid var(--ink); }
+    h1 { margin: 0 0 5px; font-size: 30px; line-height: 1.1; }
+    .subtitle { color: var(--muted); }
+    a { color: var(--blue); }
+    section { margin: 16px 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; }
+    h2 { margin: 0 0 10px; font-size: 18px; }
+    h3 { margin: 16px 0 4px; font-size: 14px; }
+    p { margin: 10px 0 0; }
+    pre { overflow-x: auto; margin: 10px 0 0; padding: 14px; border-radius: 6px; background: var(--soft); }
+    code { font: 13px/1.55 "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+    pre code { font-size: 12.5px; }
+    ul, ol { margin: 8px 0 0; padding-left: 20px; }
+    li { margin: 3px 0; }
+    .scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+    th { color: var(--muted); font-weight: 600; }
+    .note { margin-top: 10px; color: var(--muted); }
+    .formula { margin-top: 10px; padding: 12px 14px; border-left: 3px solid var(--blue); background: var(--soft); font-size: 15px; }
+    .bad { color: var(--red); } .good { color: var(--green); }
+    details.card > summary { cursor: pointer; list-style: none; }
+    details.card > summary::-webkit-details-marker { display: none; }
+    details.card:not([open]) > summary h2 { margin-bottom: 0; }
+    details.sub { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+    details.sub > summary { cursor: pointer; font-weight: 600; }
+    @media (max-width: 600px) { main { padding: 16px; } }
+  </style>
+</head>
+<body>
+  <main id="sheet">
+    <header>
+      <div>
+        <h1>Class Design and Pick-the-Structure</h1>
+        <div class="subtitle">For "implement this class" coding rounds: how to answer, which phrase in the prompt picks the structure, and what each drill taught.</div>
+      </div>
+    </header>
+    <p><a href="../index.html">← Back to cheat sheets</a> · Python syntax for each structure: <a href="python-dsa-data-structures-cheatsheet.html">Python DSA</a> · Earlier interview learnings: <a href="python-dsa-data-structures-cheatsheet.html#interview-learnings">rate limiter and windowed top-k</a></p>
+
+    <section id="answer-framework">
+      <details class="card" open><summary><h2>How to answer: the framework</h2></summary>
+      <h3>Picking the structure: one sentence, three parts, in this order</h3>
+      <div class="formula"><strong>structure</strong> : <strong>deciding constraint</strong> : <strong>cost of the main operation</strong></div>
+      <ol>
+        <li><strong>Structure.</strong> One or two words. Pick one; "a tree, trie" or "a dictionary, or maybe a list" counts as no decision.</li>
+        <li><strong>Deciding constraint.</strong> Quote the phrase from the prompt that rules out the alternatives ("timestamps only go up", "never removed", "rank"). How the structure works is not a constraint, and neither is "it's the most optimised".</li>
+        <li><strong>Cost.</strong> The big-O of the operation the prompt cares about, plus average or amortised. Before saying "log n", check where the log would come from.</li>
+      </ol>
+      <p>Then stop. Python details (<code>defaultdict</code>, <code>heapq</code>) wait until they ask "how would you build it?" Whatever isn't said before the interviewer cuts in doesn't count, so the order matters.</p>
+      <h3>Delivery rules</h3>
+      <ul>
+        <li>Open with the skeleton: "I'll read it, think out loud, then give the structure, the constraint and the cost." The three headings are the cue for each next part, so you don't go blank at the switch.</li>
+        <li>Need a moment? Say "give me ten seconds", then think out loud: "this could be X or Y; the phrase that decides it is…". Never go silent without saying so.</li>
+        <li>Ask one clarifying question if the prompt is ambiguous ("can you undo several times in a row?"). It counts in your favour and doesn't use up answer time.</li>
+        <li>After the answer, name the likely follow-up yourself (memory at scale, top-k only, the path as well as the connectivity). That is what moves an answer from fine to strong.</li>
+      </ul>
+      <h3>Implementing the class: the 6-step script (25–30 min)</h3>
+      <div class="scroll"><table>
+        <tr><th>Step</th><th>What you say or do</th><th>Time</th></tr>
+        <tr><td>1. Restate and clarify</td><td>Per-key state? Sorted input? Window <code>(t − T, t]</code> or <code>[t − T, t]</code>? Does a rejected call count? Read the boundary off the example.</td><td>2 min</td></tr>
+        <tr><td>2. Brute force</td><td>Say it out loud. It costs nothing and shows you understood.</td><td>1 min</td></tr>
+        <tr><td>3. Ask for quiet</td><td>"Can I take two minutes to think?"</td><td>2 min</td></tr>
+        <tr><td>4. One-sentence plan</td><td>Structure : constraint : cost, then what each method does.</td><td>2 min</td></tr>
+        <tr><td>5. Code</td><td>State in <code>__init__</code>, one helper for eviction or rebalancing. If syntax blanks, write pseudocode at once.</td><td>12–15 min</td></tr>
+        <tr><td>6. Run the example</td><td>Trace it by hand to the last call, then run the tests.</td><td>3 min</td></tr>
+      </table></div>
+      </details>
+    </section>
+
+    <section id="signal-map">
+      <details class="card" open><summary><h2>Operation → structure: the signal map</h2></summary>
+      <p>Before naming a structure, list the operations the prompt needs, then pick the cheapest structure that does all of them. Each structure is good at one kind of operation, and the words in the prompt tell you which kind.</p>
+      <div class="scroll"><table>
+        <tr><th>If you need…</th><th>Signal words</th><th>Reach for</th></tr>
+        <tr><td>Look up, count or check by an exact key</td><td>"find by ID", "is X there?", "how many times", "already seen"</td><td><code>dict</code> / <code>set</code> / <code>Counter</code></td></tr>
+        <tr><td>Add at one end, remove from either end</td><td>"oldest first", "in arrival order", "last N", "sliding window", "queue"</td><td><code>deque</code></td></tr>
+        <tr><td>Add and remove at the same end only</td><td>"most recent first", "undo", "go back", "matching brackets", "nested"</td><td>stack (<code>list</code>)</td></tr>
+        <tr><td>Only the smallest or largest, again and again, while items keep arriving</td><td>"next most urgent", "cheapest so far", "top k", "earliest deadline", "merge sorted"</td><td>heap (<code>heapq</code>)</td></tr>
+        <tr><td><strong>Anything about order in the middle, with updates</strong></td><td>"rank", "k-th", "closest", "nearest smaller/larger", "at or before t", "next higher", "between A and B", "floor/ceiling", "in sorted order while it changes"</td><td><strong>balanced BST</strong> / <code>SortedList</code></td></tr>
+        <tr><td>The same, but the data never changes after loading</td><td>"given a fixed list", "many queries, no updates"</td><td>sorted list + <code>bisect</code></td></tr>
+        <tr><td>Strings sharing a beginning</td><td>"starts with", "as you type", "autocomplete", "prefix"</td><td>trie</td></tr>
+        <tr><td>Groups that only ever merge</td><td>"connected", "same group", "linked", "never removed"</td><td>union-find</td></tr>
+        <tr><td>Neighbours, paths, distances</td><td>"shortest", "route", "reachable in k steps", "path between"</td><td>graph (<code>defaultdict(list)</code>) + BFS/DFS</td></tr>
+        <tr><td>A running total or average only</td><td>"total so far", "average so far"</td><td>running variables, no structure</td></tr>
+      </table></div>
+
+      <h3>Getting to a BST: the test</h3>
+      <p>Ask: <strong>does any answer depend on where an item sits among the others?</strong> If yes, a dict can't help (it has no order) and a heap can't either (it only knows its top). If the data also changes, that leaves a balanced BST. In Python say "a balanced BST, which in Python I'd use <code>SortedList</code> from <code>sortedcontainers</code> for", and offer a heap with lazy deletion or a Fenwick tree if third-party packages aren't allowed.</p>
+      <ul>
+        <li>"What rank is X?" depends on how many are above X → BST.</li>
+        <li>"Who are the top 10?" alone depends only on the top → heap is enough.</li>
+        <li>"Price at or before time t" depends on t's neighbour → BST, or <code>bisect</code> if the data is fixed or appended in order.</li>
+      </ul>
+
+      <h3>What each structure does cheaply</h3>
+      <div class="scroll"><table>
+        <tr><th>Structure</th><th>By key</th><th>Insert</th><th>Delete any</th><th>Min / max</th><th>Rank, k-th, nearest</th><th>Sorted walk</th></tr>
+        <tr><td><code>dict</code> / <code>set</code></td><td class="good">O(1)</td><td class="good">O(1)</td><td class="good">O(1)</td><td class="bad">O(n)</td><td class="bad">O(n)</td><td class="bad">O(n log n)</td></tr>
+        <tr><td><code>list</code> (unsorted)</td><td class="bad">O(n)</td><td class="good">O(1) end</td><td class="bad">O(n)</td><td class="bad">O(n)</td><td class="bad">O(n)</td><td class="bad">O(n log n)</td></tr>
+        <tr><td><code>deque</code></td><td class="bad">O(n)</td><td class="good">O(1) ends</td><td class="good">O(1) ends</td><td class="bad">O(n)</td><td class="bad">O(n)</td><td class="bad">O(n log n)</td></tr>
+        <tr><td>heap</td><td class="bad">O(n)</td><td>O(log n)</td><td class="bad">O(n)</td><td class="good">O(1) peek, O(log n) pop</td><td class="bad">O(n)</td><td class="bad">O(n log n)</td></tr>
+        <tr><td>sorted list + <code>bisect</code></td><td>O(log n)</td><td class="bad">O(n)</td><td class="bad">O(n)</td><td class="good">O(1)</td><td>O(log n)</td><td class="good">O(n)</td></tr>
+        <tr><td>balanced BST / <code>SortedList</code></td><td>O(log n)</td><td>O(log n)</td><td>O(log n)</td><td>O(log n)</td><td class="good">O(log n)</td><td class="good">O(n)</td></tr>
+      </table></div>
+      <p class="note">The BST row is the only one with no bad cell. When a prompt needs a mix of these columns, the BST is the safe pick, and the dict, deque or heap wins only if the prompt needs just its one column.</p>
+
+      <h3>Two kinds of operation? Pair the structure with a dict</h3>
+      <p>If the prompt needs both an exact-key lookup and an ordered question, use two structures kept in sync, with the dict pointing into the ordered one.</p>
+      <ul>
+        <li>dict + <code>SortedList</code>: a leaderboard (player → score, plus rank).</li>
+        <li>dict + <code>deque</code>: a per-user sliding window.</li>
+        <li>dict + heap: "most urgent" with lookups, deleting lazily by skipping stale entries on pop.</li>
+      </ul>
+      </details>
+    </section>
+
+    <section id="cue-table">
+      <details class="card" open><summary><h2>Phrase in the prompt → structure</h2></summary>
+      <p class="note">Each row is a phrase to listen for, what it rules out, and what it costs. Rows come from the drills below.</p>
+      <div class="scroll"><table>
+        <tr><th>Phrase in the prompt</th><th>Structure</th><th>Why the alternatives lose</th><th>Cost</th></tr>
+        <tr><td>"in the last T seconds", events "arrive in time order" / "timestamps only go up"</td><td>deque (per key: <code>defaultdict(deque)</code>)</td><td>The oldest is always on the left, so expiry is <code>popleft</code>. Out-of-order timestamps would need a heap.</td><td>append O(1), expiry O(1) amortised, count <code>len</code> O(1)</td></tr>
+        <tr><td>"starts with", "as you type", prefix lookups on a growing set</td><td>trie</td><td>A hash set only answers exact matches. A sorted list + <code>bisect</code> finds the range but inserts cost O(n).</td><td>insert O(L), lookup O(P + k), independent of n</td></tr>
+        <tr><td>"always take the most severe / highest priority", with items still arriving</td><td>heap of <code>(−priority, arrival_no)</code></td><td>Sorting once breaks when items keep arriving; a sorted list inserts in O(n).</td><td>push and pop O(log n)</td></tr>
+        <tr><td>…and the priority has a small fixed range (1–10)</td><td>one FIFO deque per priority level</td><td>Beats the heap: no log, and FIFO gives the tie-break for free.</td><td>insert and pop O(1)</td></tr>
+        <tr><td>"are A and B connected?", links "never removed"</td><td>union-find (DSU)</td><td>A graph needs a BFS or DFS per query, O(V + E). Switch to a graph only if they want the path or removals.</td><td>union and find ~O(1) amortised, α(n)</td></tr>
+        <tr><td>"median" "after each new reading"</td><td>two heaps: max-heap low half, min-heap high half</td><td>Re-sorting is O(n log n) per reading; <code>insort</code> is O(n). A single number only works for the mean.</td><td>insert O(log n), median O(1)</td></tr>
+        <tr><td>"undo" / "redo", "a new edit clears redo"</td><td>two stacks</td><td>A new edit discards the old branch, so there's only ever one line of history; a tree is only for keeping old branches.</td><td>edit, undo, redo O(1); clearing redo O(1)</td></tr>
+        <tr><td>"rank of X", "k-th largest", "how many between A and B", with updates</td><td><code>SortedList</code> / balanced BST (+ dict key → value); Fenwick tree for a bounded integer range</td><td>A heap only knows its top: no rank, no in-place update.</td><td>update O(log n), rank O(log n), top 10 O(10)</td></tr>
+        <tr><td>"top k" only, items only added</td><td>min-heap of size k</td><td>Sorting everything is O(n log n).</td><td>push O(log k)</td></tr>
+        <tr><td>"is it already taken?", membership only, no order</td><td>hash set</td><td>Nothing needs order or counts.</td><td>add and lookup O(1) average</td></tr>
+        <tr><td>"average so far" (the mean, not the median)</td><td>running sum + count</td><td>No need to keep the readings.</td><td>O(1)</td></tr>
+      </table></div>
+      </details>
+    </section>
+
+    <section id="cost-traps">
+      <details class="card"><summary><h2>Cost traps</h2></summary>
+      <ul>
+        <li><strong>Trie is not O(log n).</strong> Insert is O(L) for a key of length L and lookup O(P + k). Not depending on n is why you pick it.</li>
+        <li><strong>Heap:</strong> push and pop O(log n), peek O(1), but finding or updating an arbitrary entry is O(n). Changing priorities need lazy deletion or a sorted structure. The top 10 is 10 pops, not one log n.</li>
+        <li><strong><code>bisect.insort</code></strong> finds the spot in O(log n) but the insert shifts elements: O(n).</li>
+        <li><strong><code>list.pop(0)</code></strong> is O(n); use <code>deque.popleft()</code>.</li>
+        <li><strong>Clearing a stack</strong> (<code>redo.clear()</code> or a new empty list) is O(1) in practice. Nothing about it is log n.</li>
+        <li><strong>Mean vs median:</strong> a running sum works for the mean; the median needs the readings kept in order.</li>
+        <li><strong>Union-find</strong> is only ~O(1) with path compression and union by rank; without them it can degrade to O(n) per find.</li>
+      </ul>
+      </details>
+    </section>
+
+    <section id="patterns-code">
+      <details class="card"><summary><h2>Patterns in code</h2></summary>
+      <h3>Running median: two heaps</h3>
+      <p>Push to the side the value belongs on by comparing with the top of <code>low</code>, then move one top across if the sizes differ by more than one. <code>low</code> may hold one extra.</p>
+<pre><code>import heapq
+
+class RunningMedian:
+    def __init__(self):
+        self.low = []   # max-heap via negation: smaller half
+        self.high = []  # min-heap: larger half
+
+    def add(self, x):
+        if not self.low or x &lt;= -self.low[0]:
+            heapq.heappush(self.low, -x)
+        else:
+            heapq.heappush(self.high, x)
+        if len(self.low) &gt; len(self.high) + 1:      # rebalance
+            heapq.heappush(self.high, -heapq.heappop(self.low))
+        elif len(self.high) &gt; len(self.low):
+            heapq.heappush(self.low, -heapq.heappop(self.high))
+
+    def median(self):
+        if len(self.low) &gt; len(self.high):
+            return -self.low[0]
+        return (-self.low[0] + self.high[0]) / 2</code></pre>
+      <p class="note">Trace 5, 2, 8, 1: medians 5 → 3.5 → 5 → 3.5.</p>
+
+      <h3>Union-find</h3>
+<pre><code>class DSU:
+    def __init__(self):
+        self.parent, self.rank = {}, {}
+
+    def find(self, x):
+        self.parent.setdefault(x, x); self.rank.setdefault(x, 0)
+        while self.parent[x] != x:
+            self.parent[x] = self.parent[self.parent[x]]   # path halving
+            x = self.parent[x]
+        return x
+
+    def union(self, a, b):
+        ra, rb = self.find(a), self.find(b)
+        if ra == rb: return
+        if self.rank[ra] &lt; self.rank[rb]: ra, rb = rb, ra
+        self.parent[rb] = ra                              # union by rank
+        if self.rank[ra] == self.rank[rb]: self.rank[ra] += 1
+
+    def connected(self, a, b):
+        return self.find(a) == self.find(b)</code></pre>
+
+      <h3>Undo / redo: two stacks</h3>
+<pre><code>class Editor:
+    def __init__(self):
+        self.undo_stack, self.redo_stack = [], []
+
+    def edit(self, op):
+        apply(op); self.undo_stack.append(op)
+        self.redo_stack.clear()          # a new edit drops the old future
+
+    def undo(self):
+        if self.undo_stack:
+            op = self.undo_stack.pop(); revert(op); self.redo_stack.append(op)
+
+    def redo(self):
+        if self.redo_stack:
+            op = self.redo_stack.pop(); apply(op); self.undo_stack.append(op)</code></pre>
+
+      <h3>Leaderboard with rank</h3>
+<pre><code>from sortedcontainers import SortedList   # not in the stdlib; say so, or use a BST
+
+class Leaderboard:
+    def __init__(self):
+        self.score = {}                 # player -&gt; score
+        self.board = SortedList()       # (-score, player)
+
+    def update(self, player, s):
+        if player in self.score:
+            self.board.remove((-self.score[player], player))
+        self.score[player] = s
+        self.board.add((-s, player))
+
+    def rank(self, player):             # 1-based
+        return self.board.index((-self.score[player], player)) + 1
+
+    def top(self, k=10):
+        return [p for _, p in self.board[:k]]</code></pre>
+      </details>
+    </section>
+
+    <section id="drill-log">
+      <details class="card"><summary><h2>Pick-the-structure drill log</h2></summary>
+      <p class="note">Scored out of 3 per prompt (structure, constraint, cost); time is tracked separately. The limit steps down by score: 5 min → 2 min → 90 s → 45 s. Step down after a round at ≥80%, back up below 70%. Pass bar: ≥85% at 45 s, two rounds in a row.</p>
+      <div class="scroll"><table>
+        <tr><th>Drill</th><th>Date</th><th>Limit</th><th>Prompts</th><th>Score</th><th>Main gap</th></tr>
+        <tr><td>1</td><td>24 Dec 2026</td><td>45 s (P1–P5), 5 min (P6)</td><td>6</td><td>8.5/18, 47%</td><td>The deciding constraint missing on nearly every prompt; two wrong costs</td></tr>
+        <tr><td>2</td><td>24 Dec 2026</td><td>5 min</td><td>in progress</td><td>4/6 after P2</td><td>Rank vs score on the leaderboard</td></tr>
+      </table></div>
+
+      <details class="sub"><summary>Drill 1 (24 Dec 2026): every prompt, your answer and the fix</summary>
+      <h3>P1 · 1/3 · time unknown</h3>
+      <p><em>A chat server has to show, for each user, "people you messaged in the last 5 minutes". Messages arrive in time order. On each lookup, drop anything older than 5 minutes and return how many are left.</em></p>
+      <p><span class="bad">Your answer:</span> "Dictionary with a deque in value for each user." Right structure, no constraint, no cost.</p>
+      <p><span class="good">Fix:</span> "Dict of deques : messages arrive in time order, so the oldest is always on the left and expiry is popleft : append O(1), expiry O(1) amortised, count O(1)." If "people" means distinct people, keep a <code>Counter</code> next to each deque.</p>
+
+      <h3>P2 · 1.5/3 · 76.7 s</h3>
+      <p><em>A search box suggests saved queries as you type. Given what's been typed so far, return every saved query that starts with it. There are hundreds of thousands of queries, and new ones are added all the time.</em></p>
+      <p><span class="bad">Your answer:</span> "A tree, trie; insertion O(log n); each node is a letter and the path makes the prefix." Hedged structure, described the mechanism instead of the constraint, wrong cost.</p>
+      <p><span class="good">Fix:</span> "Trie : the query is a prefix, which a hash set can't answer, and inserts are constant, so a sorted list's O(n) insert loses : insert O(L), lookup O(P + k)." Follow-up: keep the top-k suggestions at each node for O(P) lookups.</p>
+
+      <h3>P3 · 2/3 · within 45 s</h3>
+      <p><em>An ER triage desk sees patients arrive one at a time, each with a severity from 1 to 10. A doctor who frees up always takes the most severe patient waiting. Among equally severe patients, whoever arrived first goes first.</em></p>
+      <p><span class="bad">Your answer:</span> "Priority queue sorted by severity descending, then time ascending; insertion O(log n)." Gave the sort key instead of the access pattern; didn't cost the pop.</p>
+      <p><span class="good">Fix:</span> "Min-heap of (−severity, arrival_no) : arrivals interleave with take-the-max : push and pop O(log n)." Better: severity has only 10 values, so 10 FIFO deques give O(1) insert and pop.</p>
+
+      <h3>P4 · 0.5/3 · cut off at 45 s</h3>
+      <p><em>In a social app, people accept friend requests all day. At any moment you may be asked "are A and B connected through any chain of friends?" Friendships are never removed.</em></p>
+      <p><span class="bad">Your answer:</span> "A graph, a defaultdict of list…" Time went on implementation detail; a BFS per query is O(V + E).</p>
+      <p><span class="good">Fix:</span> "Union-find : edges are only added, never removed, and connectivity questions are interleaved with the adds : union and find near O(1) amortised." A graph only if they ask for the path.</p>
+
+      <h3>P5 · 0/3 · within 45 s</h3>
+      <p><em>A monitoring service receives one API response time after another. After each new reading, the dashboard must show the median of all readings so far.</em></p>
+      <p><span class="bad">Your answer:</span> "A floating point variable; read and update O(1)." That works for the mean, not the median.</p>
+      <p><span class="good">Fix:</span> "Two heaps : the median is needed after every insert, so you can't re-sort each time : insert O(log n), median O(1)." Code above.</p>
+
+      <h3>P6 · 1.5/3 · within 5 min</h3>
+      <p><em>A text editor needs Undo and Redo. Undo reverses the latest edit. Redo re-applies the edit you just undid. Making a new edit after undoing clears whatever could have been redone.</em></p>
+      <p><span class="bad">Your answer:</span> "A tree, because not allowing redo is removing a branch; add O(1), removal O(log n)." The first answer that quoted the prompt's phrase, but a tree is more than needed and the cost is wrong.</p>
+      <p><span class="good">Fix:</span> "Two stacks : undo and redo only step one edit along a single line of history, and a new edit throws away the future : every operation O(1)."</p>
+      <p class="note">After drill 1: limit raised to 5 min per prompt to fix coverage first, then step back down to 45 s.</p>
+      </details>
+
+      <details class="sub"><summary>Drill 2 (24 Dec 2026): every prompt, your answer and the fix</summary>
+      <h3>P1 · 2.5/3 · ~4 min</h3>
+      <p><em>A website wants to block a user who makes more than 100 requests in any rolling 60-second window. Each request carries a user ID and a timestamp, and timestamps only go up.</em></p>
+      <p><span class="bad">Your answer:</span> "Hash map of user ID → deque of timestamps; insert O(1), removal O(1) amortised. Constraint: we need the timestamps." Opened with the skeleton. The constraint given is true of any structure.</p>
+      <p><span class="good">Fix:</span> "Dict of user → deque : timestamps only go up, so the oldest is on the left and expiry is popleft : append O(1), expiry O(1) amortised, over-100 check O(1)." Follow-up: at most 101 entries per user, or a sliding-window counter for O(1) memory.</p>
+
+      <h3>P2 · 1.5/3 · 2 min 45 s</h3>
+      <p><em>A game keeps a live leaderboard. Players' scores change all the time. Two questions come in constantly: "What rank is player X right now?" and "Who are the top 10?"</em></p>
+      <p><span class="bad">Your answer:</span> "A heap for the top 10 and a dict of player → score for the rank; dict O(1), heap insert and top 10 O(log n). Constraint: questions come constantly, so be as optimised as possible." The dict gives the score, not the rank; a heap can't count how many are above X or update in place.</p>
+      <p><span class="good">Fix:</span> "SortedList of (−score, player) + dict : 'rank' needs the position in sorted order, which a heap can't give : update O(log n), rank O(log n), top 10 O(10)." Fenwick tree over a bounded score range; Redis ZSET (a skip list) in production.</p>
+      </details>
+      </details>
+    </section>
+
+    <section id="class-design-run">
+      <details class="card"><summary><h2>Class-design practice run</h2></summary>
+      <p class="note">25–30 min each, timer on, out loud, Python, the 6-step script. Each one comes after a pick-the-structure drill.</p>
+      <div class="scroll"><table>
+        <tr><th>Problem</th><th>Why it's here</th><th>Status</th></tr>
+        <tr><td>LC 1396 Design Underground System</td><td>The transit check-in/check-out problem Mercari R1 asked</td><td>Planned 24 Dec</td></tr>
+        <tr><td>LC 146 LRU Cache · LC 353 Design Snake Game</td><td>The most asked class-design pair</td><td>Planned 25 Dec</td></tr>
+        <tr><td>LC 933 Recent Calls · LC 359 Logger Rate Limiter</td><td>Time-window classes, like the InMobi rate limiter</td><td>Planned 26 Dec</td></tr>
+        <tr><td>LC 981 Time Based Key-Value Store</td><td>Needs <code>bisect</code> on per-key timestamps</td><td>Planned 27 Dec</td></tr>
+        <tr><td>LC 355 Design Twitter</td><td>Dict of sets + heap merge for the feed</td><td>Planned 27 Dec</td></tr>
+      </table></div>
+      </details>
+    </section>
+  </main>
+  <script src="../assets/card-link.js"></script>
+</body>
+</html>

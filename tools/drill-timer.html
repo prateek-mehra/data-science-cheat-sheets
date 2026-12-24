@@ -1,0 +1,223 @@
+<title>Drill Timer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: one centred clock column (dial, controls) with the lap log beneath; stacks naturally at phone width */
+:root {
+  --bg: #f3f5f8; --surface: #ffffff; --fg: #18212e; --muted: #5d6b7e; --line: #dbe1ea;
+  --accent: #0f7b74; --warn: #b7791f; --over: #c0392b; --track: #e3e8ef;
+  --display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #10151d; --surface: #18202b; --fg: #e6ebf2; --muted: #93a1b4; --line: #2a3442;
+  --accent: #3cc2b8; --warn: #e0a84a; --over: #f06a5c; --track: #263040; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #10151d; --surface: #18202b; --fg: #e6ebf2; --muted: #93a1b4; --line: #2a3442;
+  --accent: #3cc2b8; --warn: #e0a84a; --over: #f06a5c; --track: #263040; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--body); line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 24px 40px; }
+.wrap { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+h1 { font-family: var(--display); font-size: 1.35rem; font-weight: 600; margin: 0; text-wrap: balance; }
+.limit { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .85rem; }
+.limit input { width: 4.5em; font: 600 .95rem var(--mono); padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); }
+.presets { display: flex; gap: 6px; }
+.chip { font: 500 .78rem var(--mono); padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
+.chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+
+.clock { position: relative; width: min(100%, 320px); aspect-ratio: 1; max-width: 100%; margin: 0 auto; }
+.clock svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.clock circle { fill: none; stroke-width: 10; }
+.ring-track { stroke: var(--track); }
+.ring { stroke: var(--accent); stroke-linecap: round; transition: stroke .2s; }
+.readout { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.digits { font: 600 clamp(3.2rem, 17vw, 4.8rem) var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.state { font-size: .75rem; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); }
+.prompt-no { font: 500 .85rem var(--mono); color: var(--muted); }
+.warn .ring { stroke: var(--warn); } .warn .digits { color: var(--warn); }
+.over .ring { stroke: var(--over); } .over .digits { color: var(--over); }
+
+.controls { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
+button.main, button.sec { font: 600 1rem var(--body); padding: 14px; border-radius: 10px; cursor: pointer; }
+button.main { background: var(--accent); color: var(--bg); border: none; }
+button.sec { background: var(--surface); color: var(--fg); border: 1px solid var(--line); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hint { font-size: .8rem; color: var(--muted); text-align: center; margin: -8px 0 0; }
+kbd { font: 500 .75rem var(--mono); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+
+.log { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.log-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.log h2 { font-family: var(--display); font-size: 1rem; margin: 0; }
+.summary { font: 500 .85rem var(--mono); color: var(--muted); }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); font-size: .9rem; }
+th { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 500; }
+td.t { font-family: var(--mono); }
+.pill { font: 500 .72rem var(--mono); padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; }
+.pill.ok { color: var(--accent); } .pill.late { color: var(--over); }
+.empty { color: var(--muted); font-size: .88rem; margin: 0; }
+.log-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.log-actions button { font: 500 .85rem var(--body); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer; }
+#copyOut { width: 100%; font: .8rem var(--mono); min-height: 3em; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 8px; box-sizing: border-box; }
+@media (prefers-reduced-motion: reduce) { .ring { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Drill Timer</h1>
+    <div class="limit">
+      <label for="limit">Limit (s)</label>
+      <input id="limit" type="number" min="5" max="600" value="45">
+      <div class="presets" role="group" aria-label="Presets">
+        <button class="chip" data-s="20">20</button>
+        <button class="chip" data-s="35">35</button>
+        <button class="chip" data-s="45" aria-pressed="true">45</button>
+        <button class="chip" data-s="60">60</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="clock" id="clock">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <circle class="ring-track" cx="60" cy="60" r="52"></circle>
+      <circle class="ring" id="ring" cx="60" cy="60" r="52"></circle>
+    </svg>
+    <div class="readout">
+      <span class="prompt-no" id="promptNo">Prompt 1</span>
+      <span class="digits" id="digits" aria-live="off">0:45</span>
+      <span class="state" id="state">Ready</span>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="main" id="mainBtn">Start prompt 1</button>
+    <button class="sec" id="skipBtn">Skip</button>
+  </div>
+  <p class="hint"><kbd>Space</kbd> starts, then stops when you finish answering. After zero it keeps counting overtime.</p>
+
+  <section class="log">
+    <div class="log-head">
+      <h2>This round</h2>
+      <span class="summary" id="summary">0 answered</span>
+    </div>
+    <div id="logBody"><p class="empty">Times appear here after each prompt. Copy them into the chat at the end so Claude can score the time point.</p></div>
+    <div class="log-actions">
+      <button id="copyBtn">Copy times for Claude</button>
+      <button id="resetBtn">New round</button>
+    </div>
+    <textarea id="copyOut" readonly hidden aria-label="Times to paste"></textarea>
+  </section>
+</div>
+
+<script>
+(() => {
+  const C = 2 * Math.PI * 52;
+  const $ = id => document.getElementById(id);
+  const ring = $('ring'), digits = $('digits'), stateEl = $('state'), clock = $('clock');
+  const mainBtn = $('mainBtn'), skipBtn = $('skipBtn'), limitIn = $('limit');
+  ring.style.strokeDasharray = C;
+
+  let limit = 45, running = false, t0 = 0, raf = 0, beeped = false, laps = [], wake = null, actx = null;
+  try { const s = JSON.parse(localStorage.getItem('drillTimer') || 'null'); if (s) { laps = s.laps || []; limit = s.limit || 45; } } catch (e) {}
+  const save = () => { try { localStorage.setItem('drillTimer', JSON.stringify({ laps, limit })); } catch (e) {} };
+
+  const fmt = sec => { const neg = sec < 0; sec = Math.abs(sec); const m = Math.floor(sec / 60), s = Math.floor(sec % 60); return (neg ? '+' : '') + m + ':' + String(s).padStart(2, '0'); };
+
+  function beep(freq = 880, dur = 0.18) {
+    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = freq; o.connect(g); g.connect(actx.destination);
+      g.gain.setValueAtTime(0.15, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+      o.start(); o.stop(actx.currentTime + dur); } catch (e) {}
+  }
+
+  function paint(elapsed) {
+    const left = limit - elapsed;
+    digits.textContent = left >= 0 ? fmt(Math.ceil(left)) : fmt(-Math.floor(-left)).replace(/^/, '');
+    if (left < 0) digits.textContent = '+' + fmt(Math.floor(-left));
+    const frac = Math.max(0, Math.min(1, left / limit));
+    ring.style.strokeDashoffset = C * (1 - frac);
+    clock.classList.toggle('warn', left >= 0 && left <= 10 && running);
+    clock.classList.toggle('over', left < 0);
+  }
+
+  function tick() {
+    const el = (performance.now() - t0) / 1000;
+    paint(el);
+    if (!beeped && el >= limit) { beeped = true; beep(660, 0.35); stateEl.textContent = 'Overtime'; }
+    raf = requestAnimationFrame(tick);
+  }
+
+  function idle() {
+    running = false; cancelAnimationFrame(raf);
+    clock.classList.remove('warn', 'over');
+    digits.textContent = fmt(limit); ring.style.strokeDashoffset = 0;
+    stateEl.textContent = 'Ready';
+    const n = laps.length + 1;
+    $('promptNo').textContent = 'Prompt ' + n;
+    mainBtn.textContent = 'Start prompt ' + n;
+    skipBtn.disabled = true;
+  }
+
+  async function start() {
+    running = true; beeped = false; t0 = performance.now();
+    stateEl.textContent = 'Answering'; mainBtn.textContent = 'Done answering'; skipBtn.disabled = false;
+    beep(990, 0.08);
+    try { if ('wakeLock' in navigator && !wake) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+    tick();
+  }
+
+  function stop(skipped) {
+    const el = (performance.now() - t0) / 1000;
+    laps.push({ n: laps.length + 1, sec: Math.round(el * 10) / 10, limit, skipped: !!skipped });
+    save(); render(); idle();
+  }
+
+  function render() {
+    const body = $('logBody');
+    if (!laps.length) { body.innerHTML = '<p class="empty">Times appear here after each prompt. Copy them into the chat at the end so Claude can score the time point.</p>'; $('summary').textContent = '0 answered'; return; }
+    const rows = laps.map(l => {
+      const ok = !l.skipped && l.sec <= l.limit;
+      const tag = l.skipped ? '<span class="pill late">skipped</span>' : ok ? '<span class="pill ok">in time</span>' : '<span class="pill late">+' + Math.round(l.sec - l.limit) + 's over</span>';
+      return '<tr><td>' + l.n + '</td><td class="t">' + l.sec.toFixed(1) + 's</td><td>' + tag + '</td></tr>';
+    }).join('');
+    body.innerHTML = '<table><thead><tr><th>Prompt</th><th>Time</th><th>Result</th></tr></thead><tbody>' + rows + '</tbody></table>';
+    const done = laps.filter(l => !l.skipped), inTime = done.filter(l => l.sec <= l.limit).length;
+    const avg = done.length ? (done.reduce((a, l) => a + l.sec, 0) / done.length).toFixed(1) : '–';
+    $('summary').textContent = inTime + '/' + laps.length + ' in time · avg ' + avg + 's';
+  }
+
+  function copyText() {
+    return 'Drill times (limit ' + limit + 's): ' + laps.map(l => 'P' + l.n + ' ' + (l.skipped ? 'skipped' : l.sec.toFixed(1) + 's' + (l.sec > l.limit ? ' (over)' : ''))).join(', ');
+  }
+
+  mainBtn.addEventListener('click', () => running ? stop(false) : start());
+  skipBtn.addEventListener('click', () => { if (running) stop(true); });
+  document.addEventListener('keydown', e => {
+    if (e.code === 'Space' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); running ? stop(false) : start(); }
+  });
+
+  function setLimit(s) {
+    limit = Math.max(5, Math.min(600, s | 0 || 45)); limitIn.value = limit;
+    document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', String(+c.dataset.s === limit)));
+    save(); if (!running) idle();
+  }
+  limitIn.addEventListener('change', () => setLimit(+limitIn.value));
+  document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => setLimit(+c.dataset.s)));
+
+  $('copyBtn').addEventListener('click', () => {
+    const txt = copyText(), out = $('copyOut');
+    out.value = txt; out.hidden = false;
+    const btn = $('copyBtn');
+    Promise.resolve().then(() => navigator.clipboard.writeText(txt)).then(() => { btn.textContent = 'Copied'; setTimeout(() => btn.textContent = 'Copy times for Claude', 1500); })
+      .catch(() => { out.focus(); out.select(); btn.textContent = 'Select and copy below'; });
+  });
+  $('resetBtn').addEventListener('click', () => { laps = []; save(); render(); $('copyOut').hidden = true; idle(); });
+
+  document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && wake) { try { wake = await navigator.wakeLock.request('screen'); } catch (e) {} } });
+
+  setLimit(limit); render(); idle();
+})();
+</script>
