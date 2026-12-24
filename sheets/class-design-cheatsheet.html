@@ -29,6 +29,8 @@
     .note { margin-top: 10px; color: var(--muted); }
     .formula { margin-top: 10px; padding: 12px 14px; border-left: 3px solid var(--blue); background: var(--soft); font-size: 15px; }
     .bad { color: var(--red); } .good { color: var(--green); }
+    #mock-interviews table { min-width: 560px; }
+    #mock-interviews th, #mock-interviews td { overflow-wrap: normal; }
     details.card > summary { cursor: pointer; list-style: none; }
     details.card > summary::-webkit-details-marker { display: none; }
     details.card:not([open]) > summary h2 { margin-bottom: 0; }
@@ -364,7 +366,7 @@ class Leaderboard:
       <ol>
         <li><strong>Know the dict cold.</strong> "A Python dict is a hash table: the key's hash leads to a slot, so get, set and delete are O(1) on average, O(n) in the worst case when many keys collide."</li>
         <li><strong>Restate in your own words.</strong> "I store open check-ins, turn each checkout into a trip time, and return the average per route."</li>
-        <li><strong>Raise edge cases first.</strong> After coding, name two: a checkout with no check-in, and a route with no trips. Both raise a <code>KeyError</code> today; a clear custom error is better.</li>
+        <li><strong>Raise edge cases first.</strong> After coding, name two: a checkout with no check-in, and a route with no trips. Both raised a <code>KeyError</code> in your version; a clear custom error is better.</li>
       </ol>
 
       <h3>Against the 6-step script</h3>
