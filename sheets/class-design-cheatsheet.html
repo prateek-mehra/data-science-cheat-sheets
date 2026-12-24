@@ -120,7 +120,11 @@
         <li>dict + <code>SortedList</code>: a leaderboard (player → score, plus rank).</li>
         <li>dict + <code>deque</code>: a per-user sliding window.</li>
         <li>dict + heap: "most urgent" with lookups, deleting lazily by skipping stale entries on pop.</li>
+        <li>set + deque: "oldest without a reply". Mark removals in the set and skip them when they reach the front (lazy deletion).</li>
       </ul>
+
+      <h3>Read the deciding phrase as a rule against some structures</h3>
+      <p>Quoting the phrase isn't enough; say what it rules out. "Replies can target any message" means removal from the middle, so a list (O(n)) is out. "In no particular order" means inserts land in the middle, so a sorted list (O(n)) is out. If your fallback is the structure the phrase rules out, say what it still costs.</p>
       </details>
     </section>
 
@@ -137,6 +141,9 @@
         <tr><td>"median" "after each new reading"</td><td>two heaps: max-heap low half, min-heap high half</td><td>Re-sorting is O(n log n) per reading; <code>insort</code> is O(n). A single number only works for the mean.</td><td>insert O(log n), median O(1)</td></tr>
         <tr><td>"undo" / "redo", "a new edit clears redo"</td><td>two stacks</td><td>A new edit discards the old branch, so there's only ever one line of history; a tree is only for keeping old branches.</td><td>edit, undo, redo O(1); clearing redo O(1)</td></tr>
         <tr><td>"rank of X", "k-th largest", "how many between A and B", with updates</td><td><code>SortedList</code> / balanced BST (+ dict key → value); Fenwick tree for a bounded integer range</td><td>A heap only knows its top: no rank, no in-place update.</td><td>update O(log n), rank O(log n), top 10 O(10)</td></tr>
+        <tr><td>"doesn't overlap any already booked", requests "in no particular order"</td><td><code>SortedList</code> of (start, end) / balanced BST</td><td>Only the nearest neighbour on each side matters (floor/ceiling). A sorted list finds them in O(log n) but inserts in the middle in O(n).</td><td>check O(log n), insert O(log n)</td></tr>
+        <tr><td>"must finish before", "depends on", "prerequisites", "or report impossible"</td><td>directed graph + Kahn's topological sort</td><td>The dependencies are directed edges; a cycle is the impossible case, and Kahn's finds it in the same pass.</td><td>O(V + E)</td></tr>
+        <tr><td>removal "can target any earlier" item, but you only read the oldest / best</td><td>deque or heap + set of removed IDs (lazy deletion); or <code>OrderedDict</code></td><td>Removing from the middle of a list is O(n). Mark it instead, and skip marked items when they reach the front.</td><td>O(1) amortised (deque), O(log n) (heap)</td></tr>
         <tr><td>"top k" only, items only added</td><td>min-heap of size k</td><td>Sorting everything is O(n log n).</td><td>push O(log k)</td></tr>
         <tr><td>"is it already taken?", membership only, no order</td><td>hash set</td><td>Nothing needs order or counts.</td><td>add and lookup O(1) average</td></tr>
         <tr><td>"average so far" (the mean, not the median)</td><td>running sum + count</td><td>No need to keep the readings.</td><td>O(1)</td></tr>
@@ -252,7 +259,7 @@ class Leaderboard:
       <div class="scroll"><table>
         <tr><th>Drill</th><th>Date</th><th>Limit</th><th>Prompts</th><th>Score</th><th>Main gap</th></tr>
         <tr><td>1</td><td>24 Dec 2026</td><td>45 s (P1–P5), 5 min (P6)</td><td>6</td><td>8.5/18, 47%</td><td>The deciding constraint missing on nearly every prompt; two wrong costs</td></tr>
-        <tr><td>2</td><td>24 Dec 2026</td><td>5 min</td><td>in progress</td><td>4/6 after P2</td><td>Rank vs score on the leaderboard</td></tr>
+        <tr><td>2</td><td>24 Dec 2026</td><td>5 min</td><td>5</td><td>9/15, 60%</td><td>Rank vs score; fallback answers (list, sorted list) left at O(n); constraint quoted but not used to rule things out</td></tr>
       </table></div>
 
       <details class="sub"><summary>Drill 1 (24 Dec 2026): every prompt, your answer and the fix</summary>
@@ -298,6 +305,23 @@ class Leaderboard:
       <p><em>A game keeps a live leaderboard. Players' scores change all the time. Two questions come in constantly: "What rank is player X right now?" and "Who are the top 10?"</em></p>
       <p><span class="bad">Your answer:</span> "A heap for the top 10 and a dict of player → score for the rank; dict O(1), heap insert and top 10 O(log n). Constraint: questions come constantly, so be as optimised as possible." The dict gives the score, not the rank; a heap can't count how many are above X or update in place.</p>
       <p><span class="good">Fix:</span> "SortedList of (−score, player) + dict : 'rank' needs the position in sorted order, which a heap can't give : update O(log n), rank O(log n), top 10 O(10)." Fenwick tree over a bounded score range; Redis ZSET (a skip list) in production.</p>
+
+      <h3>P3 · 2.5/3 · 2 min 45 s</h3>
+      <p><em>A build system has hundreds of tasks. Some tasks list other tasks that must finish before they can start. Produce an order to run them all, or report that it's impossible.</em></p>
+      <p><span class="bad">Your answer:</span> "A graph as an adjacency list; a cycle means impossible, otherwise a topological sort. Constraint: tasks list others that must finish first. Build O(n), cycle check O(n)." Right structure, right phrase; the cost ignores edges.</p>
+      <p><span class="good">Fix:</span> "Directed graph + Kahn's topological sort : 'must finish before' gives directed edges, and a cycle makes it impossible : O(V + E)." Kahn's gives the order and the cycle check in one pass: if fewer than V tasks come out, the rest are in a cycle.</p>
+
+      <h3>P4 · 1.5/3 · 5 min</h3>
+      <p><em>A meeting-room booking app gets requests one at a time, in no particular order of date. Accept a new meeting only if it doesn't overlap any meeting already booked; otherwise reject it.</em></p>
+      <p class="note">Clarified: any length of at least 1 minute, any start minute, booked months ahead, half-open [start, end).</p>
+      <p><span class="bad">Your answer:</span> "A list: check O(n), insert O(n). Short on time, so keep the list and binary-search the starts for an O(log n) check." Good brute force and a good fallback, but the insert stays O(n) and the phrases weren't named.</p>
+      <p><span class="good">Fix:</span> "SortedList of (start, end), a balanced BST : 'overlap' only needs the nearest meeting on each side (floor/ceiling), and 'in no particular order' means inserts land in the middle : bisect O(log n), insert O(log n)." When you fall back, say what it still costs.</p>
+
+      <h3>P5 · 1/3 · 5 min</h3>
+      <p><em>A chat app shows the first message in a live stream that nobody has replied to yet. Replies arrive constantly and can target any earlier message. After each new message or reply, show the oldest message still without a reply.</em></p>
+      <p><span class="bad">Your answer:</span> "A list: removal O(n), show O(1) from the front. Constraints: shows the first message nobody replied to, replies arrive constantly and can target any message." Quoted the deciding phrase but didn't use it to rule the list out.</p>
+      <p><span class="good">Fix:</span> "Deque of IDs + set of replied IDs, with lazy deletion : replies can hit any message, which a list removes in O(n), so mark it and discard it only when it reaches the front : post, reply and show all O(1) amortised." One-structure version: an <code>OrderedDict</code> (<code>del</code> O(1), first key is the oldest).</p>
+      <p class="note">After drill 2: 47% → 60%. Clock rule from now on: the limit starts when you first read the prompt, including clarifying questions.</p>
       </details>
       </details>
     </section>
