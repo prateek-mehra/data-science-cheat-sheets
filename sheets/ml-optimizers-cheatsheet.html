@@ -324,6 +324,14 @@
           <li><strong>LayerNorm looks across a row:</strong> one example, across all of its own features.</li>
           <li><strong>After the mean and variance, both do exactly the same thing:</strong> subtract the mean, divide by the standard deviation (+ε), then multiply by a learned <strong>γ</strong> and add a learned <strong>β</strong>, one pair per feature. γ and β let the network undo the normalisation if a layer needs a different scale.</li>
         </ol>
+        <p id="gamma-beta"><strong>Why the learned γ and β? Isn't it just mapping back to the original?</strong> Not mainly. Normalising forces every feature to mean 0 and sd 1, which is a hard constraint and often the wrong one:</p>
+        <ul>
+          <li><strong>ReLU next:</strong> at mean 0, about half of every feature is negative and gets zeroed. A feature can't become "mostly on" or "rarely on".</li>
+          <li><strong>Sigmoid/tanh next:</strong> values near 0 sit in the curve's linear middle, so the nonlinearity barely acts.</li>
+          <li><strong>Features differ:</strong> a strong signal and a faint one are forced to the same spread.</li>
+        </ul>
+        <p>y = γ·x̂ + β gives each feature a <strong>learned spread (γ) and centre (β)</strong>, trained by gradient descent like any weight. It <em>can</em> undo the norm exactly (γ = σ, β = μ), which guarantees normalisation never reduces what the network can express, but in practice it learns whatever the next layer needs. The gain is that the scale is now set by two clean parameters per feature instead of depending on every upstream weight in a tangled way, so training stays stable at higher learning rates. Example: x̂ = −1.34 with γ = 0.5, β = 2 gives 0.5 × (−1.34) + 2 = <strong>1.33</strong>, a positive value that passes through a ReLU, which the bare normalised value wouldn't.</p>
+        <p><strong>Say:</strong> "Normalising forces mean 0 and variance 1, which can cripple the next layer, for example half of each feature dying in a ReLU. γ and β are a learned per-feature scale and shift, so the network picks the distribution it wants. In the extreme it recovers the original, so normalisation never costs expressiveness. It just makes the scale easy to optimise."</p>
         <p><strong>Worked example:</strong> a batch of 4 examples × 3 features.</p>
         <table>
           <tr><th></th><th>f1</th><th>f2</th><th>f3</th><th>LayerNorm: row mean (its own features)</th></tr>
