@@ -144,7 +144,7 @@ def chunk_python(source, path, max_chars=3000):
     </section>
     <section id="ann-first-principles">
       <details class="card"><summary><h2>Vector search from first principles: embeddings → flat search → ANN</h2></summary>
-      <p>Read this first, then <a href="#ivfflat-probes">IVFFlat</a> and <a href="#hnsw">HNSW</a>. Same build-up as the ANN explainer video by Mustafa Zaki (YouTube, "Vector Search &amp; ANN | FAISS (HNSW &amp; IVF)"), worked through with ECPedia's numbers.</p>
+      <p>Read this first, then <a href="#ivfflat-probes">IVFFlat</a> and <a href="#hnsw">HNSW</a>. Same build-up as the video <a href="https://www.youtube.com/watch?v=chz74Mtd1AA">"Vector Search &amp; Approximate Nearest Neighbors (ANN) | FAISS (HNSW &amp; IVF)" (Mustafa Zaki, YouTube)</a>, worked through with ECPedia's numbers. Chapters: IVF from 7:05, HNSW from 9:02 (skip lists, NSW, then insertion).</p>
       <ol>
         <li><strong>An embedding is a position.</strong> A model turns an item (a code chunk, a product listing, a face) into a list of numbers, e.g. 768 of them. Treat that list as a point in space. The model is trained so that <strong>similar meaning means nearby points</strong>: <code>retry_payment()</code> and "where do we retry failed payments?" land close together, and <code>render_navbar()</code> lands far away, even though no words are shared. <strong>Distance = dissimilarity</strong> (cosine or Euclidean).</li>
         <li><strong>"Find similar items" becomes "find the nearest points to the query".</strong> That's k-nearest-neighbour search.</li>
@@ -252,6 +252,7 @@ SELECT id, path FROM chunks ORDER BY embedding &lt;=&gt; :query_vec LIMIT 30;</c
     <section id="hnsw">
       <details class="card"><summary><h2>Vector indexes: HNSW graphs</h2></summary>
       <p><strong>The problem.</strong> Same as <a href="#ivfflat-probes">IVFFlat</a>: find the nearest vectors without comparing against all of them. HNSW (<em>Hierarchical Navigable Small World</em>) does it with a graph instead of clusters.</p>
+      <p class="note">Video walkthrough: <a href="https://www.youtube.com/watch?v=chz74Mtd1AA&amp;t=542s">HNSW section of the ANN explainer (Mustafa Zaki, from 9:02)</a>. Starts from vectors: <a href="#ann-first-principles">first-principles card</a>.</p>
       <p id="skip-list"><strong>Step 0, the inspiration: a skip list.</strong> A sorted linked list is slow to search (walk node by node), so add "express lanes" above it. Each higher lane keeps only a few of the nodes below. Search: start in the top lane, move right while the next node isn't past the target, then drop down a lane and repeat.</p>
       <table>
         <tr><th>Lane</th><th>Nodes</th><th>Searching for 11</th></tr>
