@@ -362,6 +362,20 @@ ln_mean = x.mean(dim=-1)       # LayerNorm: per example, across the row → shap
 nn.BatchNorm1d(3)              # keeps running_mean / running_var buffers for eval()
 nn.LayerNorm(3)                # no running stats; same in train() and eval()
 # Transformer: x is (B, T, D); nn.LayerNorm(D) normalises each token over its D features</code></pre>
+        <p id="bn-train-vs-eval"><strong>"Doesn't BatchNorm also behave the same in training and inference?" No.</strong> It uses the same formula with <em>different statistics</em>:</p>
+        <table>
+          <tr><th></th><th>Training</th><th>Inference (<code>eval()</code>)</th></tr>
+          <tr><td><strong>BatchNorm</strong></td><td>mean and variance of <strong>the current batch</strong></td><td><strong>running averages</strong> collected during training (an EMA of batch stats)</td></tr>
+          <tr><td><strong>LayerNorm</strong></td><td>mean and variance of <strong>this example's own features</strong></td><td>exactly the same calculation</td></tr>
+        </table>
+        <p>So BatchNorm gives the same image a slightly different output at test time than in training, and in training its output also depends on its batch-mates. Why the gap matters:</p>
+        <ul>
+          <li><strong>Stored stats can be wrong for the data being served.</strong> When production data shifts (new cameras, night footage), or the running stats lag the final weights, inference normalises with a mean and variance the model never trained with. LayerNorm stores nothing that can go stale.</li>
+          <li><strong>Small training batches widen the gap:</strong> the model trains on noisy batch stats but is tested with smooth averages.</li>
+          <li><strong>The mode itself causes bugs:</strong> forget <code>model.eval()</code> and BN uses batch stats at inference, which is garbage at batch size 1. LayerNorm has no mode to forget.</li>
+          <li><strong>Token-by-token decoding</strong> never has a real batch, so BN would always run on stored stats there, never on anything like what it trained with.</li>
+        </ul>
+        <p>For YOLO this is fine: CNN batches give stable per-channel stats (batch × H × W values), the running averages converge, and after folding, inference is a fixed scale and shift. The gap exists but is small. <strong>Say:</strong> "BatchNorm uses batch statistics in training but stored running averages at inference, so the two modes compute different things. LayerNorm normalises each example by its own features, so training and inference are identical."</p>
         <p><strong>Related, often asked:</strong> <strong>RMSNorm</strong> (LLaMA and most new LLMs) is LayerNorm without the mean subtraction or β: divide by the root-mean-square of the row, then scale by γ. It's cheaper and works as well. <strong>Pre-norm</strong> (LayerNorm before attention and the FFN, inside the residual branch) trains more stably for deep stacks than the original post-norm.</p>
         <p><strong>Say (25 s):</strong> "Both standardise activations, then apply a learned γ and β. The only difference is the axis. BatchNorm averages each feature across the batch, so an example's output depends on its batch-mates, and inference has to use running stats. LayerNorm averages each example across its own features, so it's self-contained. Transformers use LayerNorm because sequences are padded, batches are small, and decoding runs one token at a time, which all break batch statistics. CNNs keep BatchNorm because they average over the batch and all spatial positions, and it folds into the conv at inference."</p>
         </details>
