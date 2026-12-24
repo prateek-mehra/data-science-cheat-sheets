@@ -142,6 +142,29 @@ def chunk_python(source, path, max_chars=3000):
         </ul>
       </details>
     </section>
+    <section id="ann-first-principles">
+      <details class="card"><summary><h2>Vector search from first principles: embeddings → flat search → ANN</h2></summary>
+      <p>Read this first, then <a href="#ivfflat-probes">IVFFlat</a> and <a href="#hnsw">HNSW</a>. Same build-up as the ANN explainer video by Mustafa Zaki (YouTube, "Vector Search &amp; ANN | FAISS (HNSW &amp; IVF)"), worked through with ECPedia's numbers.</p>
+      <ol>
+        <li><strong>An embedding is a position.</strong> A model turns an item (a code chunk, a product listing, a face) into a list of numbers, e.g. 768 of them. Treat that list as a point in space. The model is trained so that <strong>similar meaning means nearby points</strong>: <code>retry_payment()</code> and "where do we retry failed payments?" land close together, and <code>render_navbar()</code> lands far away, even though no words are shared. <strong>Distance = dissimilarity</strong> (cosine or Euclidean).</li>
+        <li><strong>"Find similar items" becomes "find the nearest points to the query".</strong> That's k-nearest-neighbour search.</li>
+        <li><strong>Flat (exact) search</strong> compares the query with every stored vector and keeps the k smallest distances. It's always correct, but the cost is <em>n × d</em> per query: ECPedia's 123k chunks × 768 dims ≈ 94M multiply-adds per question. That's fine there, but 100M vectors gives about 77 billion per query, which is far too slow.</li>
+        <li><strong>ANN (approximate nearest neighbour)</strong> accepts missing a few true neighbours in exchange for checking only a small fraction of the vectors. There are two main ways to skip work: <strong>partition the space and search only nearby regions</strong> (IVF), or <strong>build a graph and walk towards the query</strong> (HNSW).</li>
+        <li><strong>How you measure "approximate": recall@k.</strong> Run exact search to get the true top 10, then run the ANN index. If it returns 8 of those 10, recall@10 = 0.8. Note: this is index recall against <em>exact search</em>. It isn't ECPedia's Hit@10, which is against <em>human gold chunks</em>. Measure index recall on a few hundred sample queries, with <code>probes = lists</code> or a sequential scan as the ground truth.</li>
+        <li><strong>The trade-off curve.</strong> Benchmarks such as ann-benchmarks plot <strong>recall on x</strong> and <strong>queries per second on y</strong>. Each algorithm is a curve traced by sweeping its knob (<code>probes</code>, <code>ef_search</code>). <strong>Up and to the right is better.</strong> Pick the knee: the point where extra recall starts costing a lot of speed.</li>
+      </ol>
+      <table>
+        <tr><th>Family</th><th>Idea in one line</th><th>Examples</th></tr>
+        <tr><td>Partition (inverted file)</td><td>Cluster the space; search only the clusters nearest the query.</td><td>IVFFlat, IVFPQ (compressed vectors)</td></tr>
+        <tr><td>Graph</td><td>Link each vector to its neighbours; greedily walk towards the query.</td><td>HNSW, DiskANN (graph on SSD)</td></tr>
+        <tr><td>Hashing</td><td>Random hyperplanes hash nearby vectors into the same bucket.</td><td>LSH</td></tr>
+        <tr><td>Trees</td><td>Recursively split space with random projections; search the leaves near the query.</td><td>Annoy</td></tr>
+        <tr><td>Quantisation</td><td>Compress vectors so each distance is cheap, then re-rank the top hits exactly.</td><td>PQ, ScaNN</td></tr>
+      </table>
+      <p><strong>Say:</strong> "Embeddings put similar items near each other, so 'find similar' is nearest-neighbour search. Exact search costs n × d per query, so at scale we use ANN, which trades a little recall, measured against exact search, for big speed-ups. IVF searches only the nearest clusters; HNSW walks a layered graph. I tune the knob on a recall-versus-latency curve and take the knee."</p>
+      </details>
+    </section>
+
     <section id="ivfflat-probes">
       <details class="card"><summary><h2>Vector indexes: IVFFlat lists and probes</h2></summary>
       <p><strong>The problem.</strong> Exact nearest-neighbour search compares the query with every vector: fine for thousands, slow for millions. An approximate (ANN) index trades a little recall for a lot of speed.</p>
@@ -152,6 +175,8 @@ def chunk_python(source, path, max_chars=3000):
         <li><strong>Query:</strong> compare the query with the centroids only, pick the <code>probes</code> nearest ones, and compare exactly against the vectors in just those lists.</li>
         <li><strong>The catch:</strong> with <code>probes = 1</code> (pgvector's default) a true neighbour that sits just across a cluster boundary, in the second-nearest list, is never looked at. More probes → higher recall, more vectors scanned, more latency. <code>probes = lists</code> is an exact search.</li>
       </ol>
+      <p id="ivf-boundary-miss"><strong>The boundary miss, with numbers.</strong> Two centroids, A = (0, 0) and B = (10, 0). Query q = (4.8, 0) is nearer A (4.8) than B (5.2), so <code>probes = 1</code> searches only A. A's best point is (1, 1), at distance ≈ 3.9 from q. But the point (5.5, 0) belongs to B (it's 4.5 from B and 5.5 from A), and it's only <strong>0.7</strong> from q. The true nearest neighbour is never looked at. That's exactly why it's "approximate": the query sits near an edge, and its neighbour sits on the other side. <code>probes = 2</code> finds it.</p>
+      <p><strong>Why it goes stale.</strong> The centroids are computed once, when the index is built. Later inserts are just dropped into the nearest <em>old</em> centroid's list, and nothing re-runs k-means. If new code (a new service, a new language) lands in one region, that list grows huge and others stay tiny: probes scan uneven amounts, and recall and latency drift. The fix is <code>REINDEX</code> on a schedule or after about 20% growth, then re-check index recall.</p>
       <p><strong>Why "inverted file"?</strong> The name comes from text search. A <em>forward</em> file maps each item to what it contains; an <em>inverted</em> file flips it, so each key points to the items that have it, and a query reads only the lists for its keys instead of scanning everything.</p>
       <table>
         <tr><th></th><th>Forward file (scan everything)</th><th>Inverted file (look up a few lists)</th></tr>
@@ -227,14 +252,31 @@ SELECT id, path FROM chunks ORDER BY embedding &lt;=&gt; :query_vec LIMIT 30;</c
     <section id="hnsw">
       <details class="card"><summary><h2>Vector indexes: HNSW graphs</h2></summary>
       <p><strong>The problem.</strong> Same as <a href="#ivfflat-probes">IVFFlat</a>: find the nearest vectors without comparing against all of them. HNSW (<em>Hierarchical Navigable Small World</em>) does it with a graph instead of clusters.</p>
+      <p id="skip-list"><strong>Step 0, the inspiration: a skip list.</strong> A sorted linked list is slow to search (walk node by node), so add "express lanes" above it. Each higher lane keeps only a few of the nodes below. Search: start in the top lane, move right while the next node isn't past the target, then drop down a lane and repeat.</p>
+      <table>
+        <tr><th>Lane</th><th>Nodes</th><th>Searching for 11</th></tr>
+        <tr><td>2 (sparsest)</td><td>1 → 9</td><td>1 → 9 (end of lane); drop down at 9</td></tr>
+        <tr><td>1</td><td>1 → 4 → 9 → 14</td><td>at 9, next is 14 &gt; 11, so drop down</td></tr>
+        <tr><td>0 (every node)</td><td>1 → 2 → 4 → 6 → 9 → 11 → 14 → 17</td><td>9 → <strong>11</strong>, found</td></tr>
+      </table>
+      <p>That's 3 moves instead of walking 6 nodes. HNSW is the same idea, but on a <em>graph of vectors</em> instead of a sorted list, and "move right" becomes "move to the neighbour closest to the query".</p>
       <p><strong>From first principles.</strong></p>
       <ol>
         <li><strong>Greedy walk on a graph.</strong> Link every vector to a few of its nearest neighbours. To search, start anywhere and keep stepping to whichever neighbour is closer to the query; stop when no neighbour is closer. Like asking for directions: each person points you somewhere nearer.</li>
-        <li><strong>The flaw: long walks.</strong> With only short links, crossing a million points takes many hops, and the walk can stall in a local dead end.</li>
+        <li><strong>The flaw: long walks and dead ends.</strong> With only short links, crossing a million points takes many hops. Worse, the walk can stop at a <strong>local minimum</strong>. Example on a line, with the query at 50: you enter at node 30, whose only links go to 15 and 80. Their distances are 35 and 30, both farther than 30's own distance of 20, so the rule "stop when no neighbour is closer" halts at 30, even though node 49 exists two hops away. A single flat graph (NSW, navigable small world) depends heavily on where you happen to enter.</li>
         <li><strong>The fix: add express layers.</strong> Every vector lives in layer 0. A random few also go up to layer 1, fewer still to layer 2, and so on (each layer roughly \(1/M\) of the one below). Upper layers are sparse, so their links are long. Search starts at the top, takes big jumps, then drops a layer and refines, like taking the motorway, then main roads, then side streets.</li>
         <li><strong>Beam, not one path, at the bottom.</strong> In layer 0 the search keeps the <code>ef_search</code> best candidates found so far and explores their neighbours, which avoids most dead ends. Bigger ef_search → higher recall, slower.</li>
         <li><strong>Building it.</strong> Insert vectors one at a time: pick the new vector's top layer at random, search down to find its nearest neighbours (keeping <code>ef_construction</code> candidates), and link it to up to <code>M</code> of them per layer, preferring neighbours in different directions so the graph stays navigable.</li>
       </ol>
+      <p id="hnsw-insert"><strong>Insertion, step by step.</strong></p>
+      <ol>
+        <li><strong>Roll the new vector's top layer.</strong> The level is drawn from a decaying distribution: level = ⌊−ln(U) / ln M⌋ with U uniform in (0, 1], so P(reaches layer ≥ l) = M^(−l). With M = 16: every vector is in layer 0, 1 in 16 reaches layer 1, 1 in 256 reaches layer 2. For ECPedia's 123k chunks that's about 7.7k in layer 1, 480 in layer 2, 30 in layer 3 and 2 in layer 4. This is the skip list's "fewer nodes in higher lanes", achieved by chance, with no global rebalancing.</li>
+        <li><strong>Descend to that layer without linking.</strong> From the global entry point at the top, do the normal greedy search down to the new vector's top layer, just to land in the right neighbourhood.</li>
+        <li><strong>Link on each layer from there down to 0.</strong> On each layer, find the nearest candidates (an <code>ef_construction</code>-sized beam) and connect the new vector to <code>M</code> of them, both ways.</li>
+        <li><strong>Prune overfull neighbours.</strong> If a neighbour now has more than <strong>M<sub>max</sub></strong> links on that layer, it keeps only its best ones (closest, with a diversity heuristic that prefers neighbours in different directions) and drops the rest. Layer 0 allows <strong>M<sub>max0</sub> = 2M</strong> (32 in pgvector's default), because it holds every vector and does the final fine-grained search.</li>
+        <li><strong>If the new vector rolled a level above the current top,</strong> it becomes the new global entry point.</li>
+      </ol>
+      <p><strong>Why this suits daily code changes:</strong> an insert only touches the new vector and a few neighbours' link lists. Nothing global, like IVF's centroids, goes stale, so there's no periodic full rebuild. Deletes are the weak spot: they leave holes that are cleaned up by vacuum or rebuild. <em>Common mix-up (23 Dec mock):</em> "HNSW is costly to refresh as code changes daily." It's the opposite. HNSW's cost is the <strong>first</strong> build and the memory; <strong>IVFFlat</strong> is the one that needs re-indexing as data drifts.</p>
       <p><strong>Worked example (1-D toy).</strong> Points 0, 5, 10, …, 100; query 73. Layer 2 holds {10, 60}; layer 1 holds {10, 35, 60, 90}; layer 0 holds every point, each linked to its neighbours.</p>
       <table>
         <tr><th>Layer</th><th>Walk</th><th>Why it stops</th></tr>
@@ -256,7 +298,10 @@ SELECT id, path FROM chunks ORDER BY embedding &lt;=&gt; :query_vec LIMIT 30;</c
         <tr><td>New data</td><td>Centroids go stale as data drifts; rebuild periodically</td><td>Inserts keep the graph good</td></tr>
         <tr><td>Speed / recall</td><td>Good; depends on probes</td><td>Usually better at the same recall</td></tr>
         <tr><td>Query knob</td><td><code>ivfflat.probes</code></td><td><code>hnsw.ef_search</code></td></tr>
+        <tr><td>Why it's approximate</td><td>The true neighbour sits in an unprobed cluster across a boundary</td><td>The greedy walk stops at a local minimum; the beam (ef_search) and upper layers make that rare</td></tr>
+        <tr><td>Main cost</td><td>Recall drifts as data changes; needs REINDEX</td><td>Memory (links per node) and the first build time</td></tr>
       </table>
+      <p><strong>Say (HNSW vs IVFFlat, 25 s):</strong> "HNSW is a layered nearest-neighbour graph, like a skip list for vectors. Search starts in a sparse top layer with long links and greedily drops down to denser layers, with a beam at the bottom. It usually gives better recall at the same latency, and inserts keep it healthy, which suits daily code pushes. It costs more memory and a slower first build. IVFFlat builds fast, but its centroids are frozen, so it drifts and needs REINDEX. At 123k chunks IVFFlat with probes = 13 was enough. If the corpus grew or churned faster, I'd switch."</p>
       <pre><code>CREATE INDEX ON chunks USING hnsw (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64);
 SET hnsw.ef_search = 100;
 SELECT id, path FROM chunks ORDER BY embedding &lt;=&gt; :query_vec LIMIT 30;</code></pre>
