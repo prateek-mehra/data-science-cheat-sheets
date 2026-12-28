@@ -156,6 +156,8 @@
     <section id="cost-traps">
       <details class="card"><summary><h2>Cost traps</h2></summary>
       <ul>
+        <li><strong>Dict and set are not O(log n).</strong> They are hash tables: get, set, delete and <code>in</code> are O(1) on average, O(n) worst case, and inserts are amortised O(1) through resizing. O(log n) with sorted keys is a tree map (<code>std::map</code>, <code>SortedDict</code>).</li>
+        <li><strong>Custom class as a key.</strong> Define <code>__eq__</code> without <code>__hash__</code> and Python sets <code>__hash__ = None</code>, so the class is unhashable. Hash the same fields <code>__eq__</code> compares, <code>return hash((self.x, self.y))</code>, and keep them immutable, or use <code>@dataclass(frozen=True)</code>.</li>
         <li><strong>Trie is not O(log n).</strong> Insert is O(L) for a key of length L and lookup O(P + k). Not depending on n is why you pick it.</li>
         <li><strong>Heap:</strong> push and pop O(log n), peek O(1), but finding or updating an arbitrary entry is O(n). Changing priorities need lazy deletion or a sorted structure. The top 10 is 10 pops, not one log n.</li>
         <li><strong><code>bisect.insort</code></strong> finds the spot in O(log n) but the insert shifts elements: O(n).</li>

@@ -187,6 +187,7 @@ d.rotate(1)           # deque([3, 0, 1, 2])</code></pre>
       <ul>
         <li>Keys must be unique. Values may repeat, and modern Python dictionaries preserve insertion order.</li>
         <li>Iterating (for example, <code>list(d)</code>) a dictionary yields its keys in insertion order.</li>
+        <li>A dict is a hash table (open addressing in CPython): get, set, delete and <code>in</code> are O(1) on average, O(n) worst case, not O(log n). The key's hash picks its slot, so the hash must never change: that's why mutable <code>list</code>, <code>dict</code> and <code>set</code> can't be keys. Internals and costs are in the DSA sheet's Dict card.</li>
       </ul>
       <p><strong>Asked in interviews</strong></p>
       <ul class="asked">

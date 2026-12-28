@@ -132,8 +132,33 @@
           <tr><td>Merge</td><td><code class="py"><span class="n">d3</span> <span class="o">=</span> <span class="n">d1</span> <span class="o">|</span> <span class="n">d2</span></code></td><td>O(n)</td></tr>
         </table>
         <div class="note">Python 3.7+ preserves insertion order. Keys must be hashable.</div>
+        <p><strong>How it works (a dict is a hash table, not a tree)</strong></p>
+        <ul>
+          <li><strong>Hash → slot.</strong> <code>hash(key) &amp; (size - 1)</code> picks a slot in an array (size is a power of 2). The slot stores the whole entry <code>(hash, key, value)</code>: the key is kept so a lookup can tell its key from another that landed there. Small ints hash to themselves, so with 8 slots key 13 goes to slot 5.</li>
+          <li><strong>Collision: two keys, one slot.</strong> 13 and 21 both give <code>% 8 = 5</code>. <em>Chaining</em> (C++ <code>unordered_map</code>, Java <code>HashMap</code>) keeps a list per slot and walks it. <em>Open addressing</em> (CPython) keeps one entry per slot and probes other slots until it finds the key or an empty slot (empty means "not here", so <code>KeyError</code>). CPython probes with <code>i = (5*i + 1 + perturb) % size</code>, mixing in the high bits of the hash, not plain "next slot".</li>
+          <li><strong>Delete leaves a tombstone.</strong> Emptying the slot would cut the probe chain, so keys stored after it couldn't be found. CPython marks it DUMMY instead: lookups skip over it, inserts can reuse it.</li>
+          <li><strong>Equality after the hash.</strong> A slot matches only if the hash and <code>key == stored_key</code> both match. Contract: <code>a == b</code> implies <code>hash(a) == hash(b)</code>; the reverse need not hold.</li>
+          <li><strong>Why a list can't be a key.</strong> Its hash would come from its contents. Append to it after insertion and its hash points to a different slot, leaving the entry stranded. So <code>list</code>, <code>dict</code> and <code>set</code> are unhashable; use <code>tuple(lst)</code> or <code>frozenset(s)</code>.</li>
+        </ul>
+        <table>
+          <tr><th>Why the cost</th><th>Reason</th></tr>
+          <tr><td>O(1) average</td><td>Probing is a serial walk, but its expected length depends on the load factor α (entries / slots), not on n: about 1 / (1 − α) probes for a missing key. At α = 2/3, ~3 probes for a missing key and ~1.6 for a present one, whether there are 10 keys or 10 million.</td></tr>
+          <tr><td>Resize keeps it O(1)</td><td>At about 2/3 full (Java: 0.75) the table grows to roughly double size and rehashes every key, because <code>hash % size</code> changes. The table grows with n, so the walk doesn't.</td></tr>
+          <tr><td>Insert: amortised O(1)</td><td>One resize costs O(n), but it follows n/2 cheap inserts. Total copying over n inserts is n + n/2 + n/4 + … ≤ 2n, so a constant per insert.</td></tr>
+          <tr><td>O(n) worst case</td><td>Every key collides (a <code>__hash__</code> returning a constant, or attacker-chosen keys), so each lookup walks all of them. CPython randomises <code>str</code> hashes per process (<code>PYTHONHASHSEED</code>) against hash flooding; Java 8+ turns long chains into red-black trees (O(log n)).</td></tr>
+        </table>
+        <table>
+          <tr><th></th><th>Hash map: <code>dict</code>, <code>unordered_map</code></th><th>Tree map: <code>std::map</code>, <code>TreeMap</code></th></tr>
+          <tr><td>Structure</td><td>Array + hash function</td><td>Balanced BST (red-black)</td></tr>
+          <tr><td>get / set / delete</td><td>O(1) average, O(n) worst</td><td>O(log n) guaranteed</td></tr>
+          <tr><td>Order</td><td>None by key (<code>dict</code> keeps insertion order)</td><td>Sorted by key</td></tr>
+          <tr><td>Range, floor / ceiling, min / max</td><td>O(n)</td><td>O(log n)</td></tr>
+          <tr><td>Key needs</td><td><code>__hash__</code> + <code>__eq__</code></td><td><code>&lt;</code></td></tr>
+        </table>
+        <div class="note">Python has no built-in tree map. For sorted keys use <code>sortedcontainers.SortedDict</code> / <code>SortedList</code> (not stdlib; say so), <code>bisect</code> on a sorted list (O(n) insert), or <code>heapq</code> if you only need the min.</div>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">
+          <li><strong>Is a dict a hash table? Why O(1)? (LC 1396 mock, 24 Dec: answered "log n")</strong> Say it in under 45 s: "A dict is a hash table. The key's hash picks a slot in an array, so lookup is O(1) on average. Collisions are handled by chaining or by open addressing, probing other slots, which is what CPython does. It resizes at about two-thirds full and rehashes, O(n) once but amortised O(1) per insert. Worst case O(n) if every key collides. A tree map like <code>std::map</code> is a balanced BST: O(log n), but keys stay sorted, so you get range and floor queries." Follow-up "isn't probing serial?": the expected number of probes depends only on the load factor, which resizing keeps under 2/3.</li>
           <li><strong>Two Sum: return indices of two numbers adding to target.</strong> Brute force: two loops, \(O(n^2)\) time, \(O(1)\) space. Optimal: one pass with a dict value → index; for each <code>x</code>, if <code>target − x</code> is already in the dict, return both indices, else store <code>x</code>. O(n) time, O(n) space. Check before inserting so an element isn't used twice. If the array is sorted: two pointers in O(1) space.
 <pre><code>def two_sum(nums, target):
     seen = {}
