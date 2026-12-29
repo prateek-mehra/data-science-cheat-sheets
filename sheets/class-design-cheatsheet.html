@@ -336,7 +336,8 @@ class Leaderboard:
       <div class="scroll"><table>
         <tr><th>Problem</th><th>Why it's here</th><th>Status</th></tr>
         <tr><td>LC 1396 Design Underground System</td><td>The transit check-in/check-out problem Mercari R1 asked</td><td><a href="#mock-interviews">Done 24 Dec: 3.7/5, hire</a></td></tr>
-        <tr><td>LC 146 LRU Cache · LC 353 Design Snake Game</td><td>The most asked class-design pair</td><td>Planned 25 Dec</td></tr>
+        <tr><td>LC 353 Design Snake Game</td><td>The most asked class-design pair, with LRU Cache</td><td><a href="#mock-interviews">Done 29 Dec: 2.3/5, no hire</a>. Redo from a blank editor in 15 min, out loud, hand trace first</td></tr>
+        <tr><td>LC 146 LRU Cache</td><td>The other half of that pair</td><td>Planned 25 Dec</td></tr>
         <tr><td>LC 933 Recent Calls · LC 359 Logger Rate Limiter</td><td>Time-window classes, like the InMobi rate limiter</td><td>Planned 26 Dec</td></tr>
         <tr><td>LC 981 Time Based Key-Value Store</td><td>Needs <code>bisect</code> on per-key timestamps</td><td>Planned 27 Dec</td></tr>
         <tr><td>LC 355 Design Twitter</td><td>Dict of sets + heap merge for the feed</td><td>Planned 27 Dec</td></tr>
@@ -350,6 +351,7 @@ class Leaderboard:
       <div class="scroll"><table>
         <tr><th>Mock</th><th>Date</th><th>Problem</th><th>Score</th><th>Verdict</th><th>Main gap</th></tr>
         <tr><td>1</td><td>24 Dec 2026</td><td>LC 1396 Design Underground System</td><td>3.7/5</td><td>Hire, not a strong hire</td><td>Not sure a Python <code>dict</code> is a hash table; said O(log n)</td></tr>
+        <tr><td>2</td><td>29 Dec 2026</td><td>LC 353 Design Snake Game</td><td>2.3/5</td><td>No hire</td><td>No hand trace or edge-case list; 63 min for a 30-min round</td></tr>
       </table></div>
 
       <details class="sub"><summary>Mock 1 (24 Dec 2026): LC 1396 Design Underground System, scores and fixes</summary>
@@ -402,6 +404,90 @@ class UndergroundSystem:
         total, count = self.trips[(startStation, endStation)]
         return total / count</code></pre>
       <p class="note">Catch: looking up an unknown route in a <code>defaultdict</code> creates <code>[0, 0]</code>, so the average fails with a division by zero. If inputs aren't guaranteed, check that the route exists first.</p>
+      </details>
+
+      <details class="sub"><summary>Mock 2 (29 Dec 2026): LC 353 Design Snake Game, scores and fixes</summary>
+      <p>30-minute limit, Python. The code passed all of LeetCode's tests, but it took about 63 minutes from the problem to the accepted submission, about 45 of them coding, and most bugs came out through the interviewer's questions.</p>
+      <div class="scroll"><table>
+        <tr><th>Section</th><th>Score</th><th>Why</th></tr>
+        <tr><td>Understanding and clarifying</td><td>2.5</td><td>Restated the problem in your own words and checked what the score means. Didn't ask about the tail cell, food landing on the snake, or calls after game over.</td></tr>
+        <tr><td>Approach and design</td><td>3</td><td>Chose a deque and gave the reason. Added a set yourself once asked about long snakes. For the food, went from set to stack to queue; no brute force or one-sentence plan.</td></tr>
+        <tr><td>Complexity and fundamentals</td><td>3</td><td>Explained the O(1) deque operations. Said O(log n) for the set lookup and corrected it when pushed. Never mentioned space or why <code>list.pop(0)</code> is O(n).</td></tr>
+        <tr><td>Code correctness and quality</td><td>2.5</td><td>Final order of steps is right and the names are clear, but the accepted code still has bugs (below).</td></tr>
+        <tr><td>Testing and edge cases</td><td>1</td><td>No trace unprompted. Named one edge case, no food, and the code hangs on it.</td></tr>
+        <tr><td>Communication</td><td>2</td><td>Open about being stuck, but coded for about 30 minutes without narrating, and answered trace questions with "corrected it" instead of an explanation.</td></tr>
+      </table></div>
+
+      <h3>Bugs</h3>
+      <p><strong>Fixed along the way:</strong> <code>get()</code> on every move, the wrong delta index for the column, removing the head from the set instead of the tail, and hanging on an empty queue.</p>
+      <p><strong>Still in the accepted code:</strong></p>
+      <ul>
+        <li>Game over isn't remembered: on a 2×2 board, <code>"U"</code> returns −1, but a following <code>"R"</code> returns 0. It should stay −1.</li>
+        <li>An empty food list hangs the constructor. LeetCode guarantees at least one piece, so its tests don't catch it.</li>
+        <li>A leftover <code>print(self.snakeSet)</code> prints the whole snake, so <code>move</code> is really O(n).</li>
+        <li>Clutter: <code>and self.snake and self.snakeSet</code> isn't needed, and <code>delta</code> is rebuilt on every call.</li>
+      </ul>
+
+      <h3>Top 3 fixes</h3>
+      <ol>
+        <li><strong>Trace before you run.</strong> "Before I run this, let me trace the example by hand, including a move where the snake is longer than one cell."</li>
+        <li><strong>Give the whole plan in one go.</strong> "I'll keep a deque for body order and a set for O(1) collision checks, with an index into the food list, so each move is O(1) on average."</li>
+        <li><strong>List the edge cases yourself.</strong> "I'd test moving into the tail cell, reversing into the neck, eating the last food, a 1×1 board, and calling move after game over."</li>
+      </ol>
+
+      <h3>Against the 6-step script</h3>
+      <p>Only steps 1 and 5 were done, and both partly. Restate: done, but no edge-case questions. Brute force: skipped; the O(n) body scan came up only when asked. Ask for quiet: skipped. One-sentence plan: skipped; it came out in pieces over about 15 minutes. Code: done, but far too long and mostly silent. Run the example: only when prompted, and not finished.</p>
+
+      <h3>Precise answers to reuse</h3>
+      <ul>
+        <li><strong>Plan:</strong> "A deque for body order, a set for occupancy and a food index : each move only changes the two ends : O(1) per move."</li>
+        <li><strong>Cost of move():</strong> "O(1) on average. Adding and removing at the ends of a deque is O(1), and set operations are hash-table operations, O(1) on average. A list's <code>pop(0)</code> is O(n) because every remaining element shifts left."</li>
+        <li><strong>Space:</strong> O(length of the snake + number of food items).</li>
+        <li><strong>Tail cell:</strong> "Moving into it is legal, because the tail leaves on the same move, unless the snake is eating, when the tail stays."</li>
+      </ul>
+
+      <h3>The solution</h3>
+<pre><code>from collections import deque
+
+class SnakeGame:
+    MOVES = {"U": (-1, 0), "D": (1, 0), "L": (0, -1), "R": (0, 1)}
+
+    def __init__(self, width, height, food):
+        self.width = width
+        self.height = height
+        self.food = [tuple(f) for f in food]
+        self.food_idx = 0              # also the score
+        self.body = deque([(0, 0)])    # head on the left, tail on the right
+        self.occupied = {(0, 0)}
+        self.game_over = False
+
+    def move(self, direction):
+        if self.game_over:
+            return -1
+
+        dr, dc = self.MOVES[direction]
+        row, col = self.body[0]
+        head = (row + dr, col + dc)
+
+        if not (0 &lt;= head[0] &lt; self.height and 0 &lt;= head[1] &lt; self.width):
+            self.game_over = True
+            return -1
+
+        eating = (self.food_idx &lt; len(self.food)
+                  and head == self.food[self.food_idx])
+        if not eating:
+            self.occupied.remove(self.body.pop())   # tail leaves first
+
+        if head in self.occupied:
+            self.game_over = True
+            return -1
+
+        self.body.appendleft(head)
+        self.occupied.add(head)
+        if eating:
+            self.food_idx += 1
+        return self.food_idx</code></pre>
+      <p class="note">Most common bug: checking for a collision before removing the tail, which wrongly ends the game when the head moves into the cell the tail is leaving. You avoided this one.</p>
       </details>
       </details>
     </section>
