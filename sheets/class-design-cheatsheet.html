@@ -98,13 +98,14 @@
         <tr><th>If you need…</th><th>Signal words</th><th>Reach for</th></tr>
         <tr><td>Look up, count or check by an exact key</td><td>"find by ID", "is X there?", "how many times", "already seen"</td><td><code>dict</code> / <code>set</code> / <code>Counter</code></td></tr>
         <tr><td>Add at one end, remove from either end</td><td>"oldest first", "in arrival order", "last N", "sliding window", "queue"</td><td><code>deque</code></td></tr>
+        <tr><td>The max or min of a sliding window, after every arrival</td><td>"highest in the last 10 minutes", "lowest of the last N", "timestamps only go up"</td><td>monotonic <code>deque</code>: pop from the right anything the new item beats, expire from the left; O(1) amortised (<a href="#drill-3">drill 3, P1</a>)</td></tr>
         <tr><td>Add and remove at the same end only</td><td>"most recent first", "undo", "go back", "matching brackets", "nested"</td><td>stack (<code>list</code>)</td></tr>
-        <tr><td>Only the smallest or largest, again and again, while items keep arriving</td><td>"next most urgent", "cheapest so far", "top k", "earliest deadline", "merge sorted"</td><td>heap (<code>heapq</code>)</td></tr>
+        <tr><td>Only the smallest or largest, again and again, while items keep arriving</td><td>"next most urgent", "cheapest so far", "top k", "earliest deadline", "merge sorted"</td><td>heap (<code>heapq</code>). "k-th highest so far" → <strong>min</strong>-heap of size k, O(log k). "Merge k sorted files" → heap of the k heads, O(N log k) (<a href="#drill-3">drill 3, P2 and P5</a>)</td></tr>
         <tr><td><strong>Anything about order in the middle, with updates</strong></td><td>"rank", "k-th", "closest", "nearest smaller/larger", "at or before t", "next higher", "between A and B", "floor/ceiling", "in sorted order while it changes"</td><td><strong>balanced BST</strong> / <code>SortedList</code></td></tr>
         <tr><td>The same, but the data never changes after loading</td><td>"given a fixed list", "many queries, no updates"</td><td>sorted list + <code>bisect</code></td></tr>
         <tr><td>Strings sharing a beginning</td><td>"starts with", "as you type", "autocomplete", "prefix"</td><td>trie</td></tr>
         <tr><td>Groups that only ever merge</td><td>"connected", "same group", "linked", "never removed"</td><td>union-find</td></tr>
-        <tr><td>Neighbours, paths, distances</td><td>"shortest", "route", "reachable in k steps", "path between"</td><td>graph (<code>defaultdict(list)</code>) + BFS/DFS</td></tr>
+        <tr><td>Neighbours, paths, distances</td><td>"shortest", "route", "reachable in k steps", "path between"</td><td>graph (<code>defaultdict(list)</code>) + BFS/DFS. "Fewest moves" with "every move costs the same" → BFS with a deque; different costs → Dijkstra. A grid needs no adjacency list (<a href="#drill-3">drill 3, P3</a>)</td></tr>
         <tr><td>A running total or average only</td><td>"total so far", "average so far"</td><td>running variables, no structure</td></tr>
       </table></div>
 
@@ -276,6 +277,7 @@ class Leaderboard:
         <tr><th>Drill</th><th>Date</th><th>Limit</th><th>Prompts</th><th>Score</th><th>Main gap</th></tr>
         <tr><td>1</td><td>24 Dec 2026</td><td>45 s (P1–P5), 5 min (P6)</td><td>6</td><td>8.5/18, 47%</td><td>The deciding constraint missing on nearly every prompt; two wrong costs</td></tr>
         <tr><td>2</td><td>24 Dec 2026</td><td>5 min</td><td>5</td><td>9/15, 60%</td><td>Rank vs score; fallback answers (list, sorted list) left at O(n); constraint quoted but not used to rule things out</td></tr>
+        <tr><td>3</td><td>29–30 Dec 2026</td><td>5 min</td><td>5</td><td>7.5/15, 50%</td><td>Listed several prompt phrases instead of one that rules something out; costs off (log n vs log k, missing + k); monotonic deque and k-way merge heap were new</td></tr>
       </table></div>
 
       <details class="sub"><summary>Drill 1 (24 Dec 2026): every prompt, your answer and the fix</summary>
@@ -338,6 +340,35 @@ class Leaderboard:
       <p><span class="bad">Your answer:</span> "A list: removal O(n), show O(1) from the front. Constraints: shows the first message nobody replied to, replies arrive constantly and can target any message." Quoted the deciding phrase but didn't use it to rule the list out.</p>
       <p><span class="good">Fix:</span> "Deque of IDs + set of replied IDs, with lazy deletion : replies can hit any message, which a list removes in O(n), so mark it and discard it only when it reaches the front : post, reply and show all O(1) amortised." One-structure version: an <code>OrderedDict</code> (<code>del</code> O(1), first key is the oldest).</p>
       <p class="note">After drill 2: 47% → 60%. Clock rule from now on: the limit starts when you first read the prompt, including clarifying questions.</p>
+      </details>
+
+      <details class="sub" id="drill-3"><summary>Drill 3 (29–30 Dec 2026): every prompt, your answer and the fix</summary>
+      <h3>P1 · 1/3 · 5 min 11 s (over)</h3>
+      <p><em>A trading dashboard receives price ticks for one stock, each with a timestamp, and timestamps only go up. After every new tick, it must show the highest price seen in the last 10 minutes. Ticks can arrive thousands of times a second.</em></p>
+      <p><span class="bad">Your answer:</span> "A priority queue… a combination of a heap and a deque; append (price, timestamp) to the deque and pop old ones…" Two structures where one does, the design never settled, no cost. "Timestamps only go up" was quoted but not used.</p>
+      <p><span class="good">Fix:</span> "Monotonic deque of (price, timestamp), prices decreasing left to right : 'timestamps only go up', so expired ticks always leave from the left, and for 'highest' an older tick can never win once a newer one is at least as high, so pop it from the right : each tick O(1) amortised, max is <code>q[0]</code> in O(1)." Fallback: a max-heap of (−price, timestamp) with lazy deletion, O(log n) per tick, with no deque beside it.</p>
+
+      <h3>P2 · 1/3 · 3 min 6 s</h3>
+      <p><em>A log-analysis job has 50 log files, each already sorted by timestamp, together about 2 billion lines. It must produce one combined file sorted by timestamp. The files are far too big to load into memory at once.</em></p>
+      <p><span class="bad">Your answer:</span> "A queue with a fixed memory cap, processing in batches. Constraint: the files are sorted and too big to load into memory. Cost O(total / k) for batch size k." Bounded memory, but nothing merges lines across files; the cost counts batches, not merge work. The constraint phrases were exactly right.</p>
+      <p><span class="good">Fix:</span> "Min-heap of the current first line from each of the 50 files, a k-way merge : each file is 'already sorted', so the next output line is always one of the 50 heads, and 'too big for memory' rules out load-and-sort : O(N log k), about 2 billion × log 50, memory O(k) plus a read buffer per file." Pop the smallest (timestamp, file), write it, push that file's next line. Your batches are the buffered reads under the heap.</p>
+
+      <h3>P3 · 2/3 · 2 min 17 s</h3>
+      <p><em>A warehouse robot moves on a 500 × 500 grid; some cells are blocked by shelves. Each move goes one cell up, down, left or right, and every move takes the same time. Find the fewest moves from a start to a target cell, or report that it can't be reached.</em></p>
+      <p><span class="bad">Your answer:</span> "A graph, a <code>defaultdict(list)</code>. Constraint: fewest moves, cells connect up/down/left/right. O(n × m)." Right model and right cost, but BFS and its queue weren't named, and a grid doesn't need an adjacency list.</p>
+      <p><span class="good">Fix:</span> "BFS with a deque and a visited set, on the grid directly : 'every move takes the same time', so all edges weigh the same and the first time BFS reaches the target is the fewest moves; with different costs it would be Dijkstra : O(R × C) time and space."</p>
+
+      <h3>P4 · 2/3 · 3 min 25 s</h3>
+      <p><em>A contacts app holds tens of thousands of names. People add and delete contacts all day. It must answer "does this exact name exist?" and "list every contact whose name falls alphabetically between two given names", e.g. from "Ma" up to "Mo".</em></p>
+      <p class="note">Clarified: the bounds are any strings, compared as plain strings, both ends included ("Mike" is in, "Mona" sorts after "Mo" and is out).</p>
+      <p><span class="bad">Your answer:</span> "A dict for the lookup and a binary search tree for the range; O(1) lookup, O(log n) listing." Right structures; listed nearly every phrase as the constraint; the listing cost misses k, and add/delete weren't costed.</p>
+      <p><span class="good">Fix:</span> "Hash set + SortedList (balanced BST) : 'between two names' needs sorted order, which a hash can't give, and 'add and delete all day' rules out a sorted array's O(n) shifts : lookup O(1), add/delete O(log n), range O(log n + k)." <code>bisect_left(lo)</code>, <code>bisect_right(hi)</code>, slice.</p>
+
+      <h3>P5 · 1.5/3 · 2 min 4 s</h3>
+      <p><em>An online game shows a "top 100 club" badge. Scores arrive one at a time, all day, and never change once submitted. After every new score, show the 100th-highest score so far.</em></p>
+      <p><span class="bad">Your answer:</span> "A max-heap with max length 100. Constraints: scores never change, arrive one at a time, show the 100th highest. O(log n) to add, O(1) to show the highest." Right idea (a heap capped at k), wrong direction; cost is log k, not log n; the question is the 100th-highest, not the highest.</p>
+      <p><span class="good">Fix:</span> "Min-heap of size 100 : only the 100th-highest is needed and scores 'never change', so keep the top 100 and compare each new score with the smallest of them : <code>heappushpop</code> O(log 100), effectively O(1), cut-off is <code>heap[0]</code> O(1)."</p>
+      <p class="note">After drill 3: 60% → 50%, limit stays at 5 min. Speed improved (four of five within 3½ min) and P3–P5 were near the right structure. Two habits to fix: say one phrase and what it rules out ("'X' rules out Y"), and check every cost for where the log comes from (log n vs log k) and add "+ k" when returning k items.</p>
       </details>
       </details>
     </section>
