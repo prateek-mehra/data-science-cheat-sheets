@@ -79,6 +79,7 @@
           <tr><td>Comprehension</td><td><code class="py"><span class="p">[</span><span class="n">f</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">a</span> <span class="k">if</span> <span class="n">ok</span><span class="p">(</span><span class="n">x</span><span class="p">)]</span></code></td><td>O(n)</td></tr>
         </table>
         <div class="note">Trap: <code class="py"><span class="n">a</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span></code> is O(n). Use <code class="py"><span class="n">deque</span></code> for queues.</div>
+        <div class="note">Why: a list is one contiguous array of pointers. Indexing is address arithmetic (O(1)); a front or middle insert/delete shifts every later pointer (O(n)); <code class="py">append</code> over-allocates, so it is O(1) amortised.</div>
         </details>
       </section>
       <section>
@@ -273,8 +274,18 @@
           <tr><td>Pop back</td><td><code class="py"><span class="n">q</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span></code></td><td>O(1)</td></tr>
           <tr><td>Peek</td><td><code class="py"><span class="n">q</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span></code>, <code class="py"><span class="n">q</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span></code></td><td>O(1)</td></tr>
           <tr><td>Fixed window</td><td><code class="py"><span class="n">deque</span><span class="p">(</span><span class="n">maxlen</span><span class="o">=</span><span class="n">k</span><span class="p">)</span></code></td><td>O(1)</td></tr>
+          <tr><td>Index middle / search</td><td><code class="py">q[i]</code>, <code class="py">x in q</code>, <code class="py">q.remove(x)</code></td><td>O(n)</td></tr>
+        </table>
+        <table>
+          <tr><th>Operation</th><th>deque</th><th>list</th></tr>
+          <tr><td>Add / remove right</td><td>O(1)</td><td>O(1)*</td></tr>
+          <tr><td>Add / remove left</td><td>O(1)</td><td>O(n)</td></tr>
+          <tr><td>Index middle</td><td>O(n)</td><td>O(1)</td></tr>
+          <tr><td>Insert / delete middle, search</td><td>O(n)</td><td>O(n)</td></tr>
+          <tr><td>Slice, sort</td><td>not supported</td><td>O(k), O(n log n)</td></tr>
         </table>
         <div class="note">BFS, sliding window max/min, recent k elements.</div>
+        <div class="note">Why: a deque is a doubly linked list of fixed-size blocks (64 slots in CPython) with a pointer to each end. Either end just fills or empties a slot, so O(1) with no shifting or resize copy. <code class="py">q[i]</code> walks block by block from the nearer end, so the middle is O(n) and slicing is not supported.</div>
         </details>
       </section>
       <section id="heap">
