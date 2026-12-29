@@ -76,6 +76,18 @@
         <tr><td>5. Code</td><td>State in <code>__init__</code>, one helper for eviction or rebalancing. If syntax blanks, write pseudocode at once.</td><td>12–15 min</td></tr>
         <tr><td>6. Run the example</td><td>Trace it by hand to the last call, then run the tests.</td><td>3 min</td></tr>
       </table></div>
+      <h3 id="script-mnemonic">Mnemonic: "Real Builders Quietly Plan, Code, Trace"</h3>
+      <p>One word per step, in order: <strong>R</strong>estate · <strong>B</strong>rute force · <strong>Q</strong>uiet · <strong>P</strong>lan · <strong>C</strong>ode · <strong>T</strong>race. Type <code># R B Q P C T</code> as the first line in the editor and delete each letter as you finish its step, so you always know which step comes next.</p>
+      <div class="scroll"><table>
+        <tr><th>Letter</th><th>The line that starts the step</th><th>Done by</th></tr>
+        <tr><td>R</td><td>"So I need to … Two questions first: … and what happens on …?" Ask about at least one edge case.</td><td>2 min</td></tr>
+        <tr><td>B</td><td>"The brute force would be … at O(n) per call, and that's what I'll improve."</td><td>3 min</td></tr>
+        <tr><td>Q</td><td>"Can I take two minutes to think?"</td><td>5 min</td></tr>
+        <tr><td>P</td><td>"Structure : constraint : cost." Then one line per method. The whole plan in one go, before any code.</td><td>7 min</td></tr>
+        <tr><td>C</td><td>"I'll start with the state in <code>__init__</code>." Narrate each decision as you write it.</td><td>22 min</td></tr>
+        <tr><td>T</td><td>"Before I run it, let me trace the example by hand." Then list the edge cases yourself: empty input, the boundary, calls after a terminal state.</td><td>25 min</td></tr>
+      </table></div>
+      <p class="note">Why it's here: in Mock 2 (Snake Game) you skipped B, Q and P and did T only when prompted. If the clock passes a "done by" time, say where you are and move on to the next letter.</p>
       </details>
     </section>
 
