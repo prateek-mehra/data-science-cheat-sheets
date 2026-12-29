@@ -44,7 +44,7 @@
       <div class="subtitle">The GenAI and retrieval topics an ML depth round digs into, each tied to where I used it.</div>
     </header>
     <p><a href="../index.html">← Back to cheat sheets</a></p>
-    <p class="note">Covered elsewhere: embeddings, transformers, RRF and reranking in <a href="ml-pipeline-cheatsheet.html#retrieval-reranking">ML Pipeline</a>; the RAG pipeline (chunking strategies, retrieval evaluation, hallucination) in <a href="system-design-cheatsheet.html">Backend System Design</a>.</p>
+    <p class="note">Transformer internals and LLM training/inference: <a href="#transformer-internals">Transformers from first principles</a> and <a href="#llm-training-inference">LLMs</a> below. Covered elsewhere: embeddings, RRF and reranking in <a href="ml-pipeline-cheatsheet.html#retrieval-reranking">ML Pipeline</a>; the RAG pipeline (chunking strategies, retrieval evaluation, hallucination) in <a href="system-design-cheatsheet.html">Backend System Design</a>.</p>
 
     <section id="ast-chunking">
       <details class="card"><summary><h2>AST: syntax-aware code chunking</h2></summary>
@@ -307,6 +307,149 @@ SELECT id, path FROM chunks ORDER BY embedding &lt;=&gt; :query_vec LIMIT 30;</c
 SET hnsw.ef_search = 100;
 SELECT id, path FROM chunks ORDER BY embedding &lt;=&gt; :query_vec LIMIT 30;</code></pre>
       <div class="mine">The codebase RAG assistant on the <a href="project-discussion.html#ecpedia">project discussion page</a> used IVFFlat. A good answer to "why not HNSW?": IVFFlat builds faster and uses less memory, and tuning probes gave a clear recall gain for under 30 ms; HNSW is the move if latency at higher recall or frequent re-indexing becomes the bottleneck.</div>
+      </details>
+    </section>
+
+    <section id="transformer-internals">
+      <details class="card"><summary><h2>Transformers from first principles: attention, √d, heads, positions</h2></summary>
+      <p><strong>The problem.</strong> To understand a token you need its context ("bank" in "river bank" vs "bank loan"). RNNs pass context along one step at a time, so they are slow (no parallelism over the sequence) and forget long-range links (vanishing gradients). Attention lets <em>every token look at every other token directly</em> in one step. Paper: <a href="https://arxiv.org/abs/1706.03762">Attention Is All You Need</a> (sections 3.2–3.5).</p>
+
+      <h3>1. Self-attention in four steps</h3>
+      <ol>
+        <li><strong>Project.</strong> Each token embedding \(x_i\) becomes a query, a key and a value: \(Q = XW_Q,\; K = XW_K,\; V = XW_V\). Query = "what am I looking for", key = "what do I offer", value = "what I pass on if chosen".</li>
+        <li><strong>Score.</strong> How well does token \(i\)'s query match token \(j\)'s key: \(s_{ij} = q_i \cdot k_j\).</li>
+        <li><strong>Scale and normalise.</strong> Divide by \(\sqrt{d_k}\), then softmax over \(j\), so each row becomes weights summing to 1.</li>
+        <li><strong>Mix.</strong> The output for token \(i\) is the weighted average of the values.</li>
+      </ol>
+      <p>\[ \text{Attention}(Q,K,V) = \text{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)V \]</p>
+      <p><strong>Worked example</strong> (3 tokens, \(d_k = 2\), \(W\) = identity, so \(Q = K\)):</p>
+      <table>
+        <tr><th>Step</th><th>Numbers</th></tr>
+        <tr><td>\(Q = K\), \(V\)</td><td>\(q_1 = (1,0)\), \(q_2 = (0,1)\), \(q_3 = (1,1)\)<br>\(v_1 = (1,0)\), \(v_2 = (0,2)\), \(v_3 = (1,1)\)</td></tr>
+        <tr><td>Scores / √2, row 1</td><td>\((1, 0, 1)/1.414\) \(= (0.71, 0, 0.71)\)</td></tr>
+        <tr><td>Softmax, row 1</td><td>\((0.40, 0.20, 0.40)\): token 1 attends to itself and token 3, which share its direction</td></tr>
+        <tr><td>Output, token 1</td><td>\(0.40(1,0)\) \(+\; 0.20(0,2)\) \(+\; 0.40(1,1)\) \(= (0.80, 0.80)\)</td></tr>
+        <tr><td>Row 3 (q = (1,1))</td><td>scores \((0.71, 0.71, 1.41)\) → weights \((0.25, 0.25, 0.50)\) → output \((0.75, 1.00)\)</td></tr>
+      </table>
+
+      <h3 id="why-sqrt-d">2. Why divide by √d</h3>
+      <p>If the components of \(q\) and \(k\) are independent with mean 0 and variance 1, then \(q \cdot k\) is a sum of \(d_k\) such products, so its <strong>variance is \(d_k\)</strong> and its standard deviation is \(\sqrt{d_k}\). With \(d_k = 64\) the scores spread over about ±16, so softmax becomes almost one-hot. Its gradient is then near zero everywhere except one entry, and training stalls. Dividing by \(\sqrt{d_k}\) brings the variance back to 1. <em>Say:</em> "Dot products grow with dimension, which saturates the softmax and kills its gradients; √d keeps the scores at unit variance."</p>
+
+      <h3>3. Multi-head attention</h3>
+      <ul>
+        <li>Split \(d_{model}\) into \(h\) heads of size \(d_k = d_{model}/h\) (e.g. 768 = 12 × 64). Each head has its own \(W_Q, W_K, W_V\) and attends separately; concatenate the heads, then project with \(W_O\).</li>
+        <li><strong>Why:</strong> one softmax can only form one weighted average per token. Several heads can track different relations at once (syntax, coreference, position) for about the same cost as one big head.</li>
+        <li><strong>Cost:</strong> the score matrix is \(n \times n\), so attention is \(O(n^2 d)\) time and \(O(n^2)\) memory per layer. The FFN is \(O(n d^2)\). Long context is dominated by the \(n^2\) term, hence FlashAttention (exact, tiled to avoid storing the \(n \times n\) matrix), sliding windows and sparse attention.</li>
+      </ul>
+
+      <h3>4. Positions</h3>
+      <p>Attention is <strong>permutation-invariant</strong>: shuffle the tokens and each output just moves with them. So order must be injected.</p>
+      <table>
+        <tr><th>Method</th><th>How</th><th>Trade-off</th></tr>
+        <tr><td>Sinusoidal (original)</td><td>Add a fixed vector to the embedding: dimension pair \(i\) is \(\sin\) and \(\cos\) of \(pos / 10000^{2i/d}\)</td><td>No parameters; each dimension pair is a clock at a different frequency</td></tr>
+        <tr><td>Learned absolute</td><td>A trainable vector per position (BERT, GPT-2)</td><td>Simple; can't go past the trained length</td></tr>
+        <tr><td><strong>RoPE</strong> (Llama, most current LLMs)</td><td>Rotate each 2-D pair of \(q\) and \(k\) by angle \(pos \cdot \theta_i\)</td><td>\(q_m \cdot k_n\) depends only on \(m - n\): relative position falls out of the dot product. Extends to longer contexts with scaling tricks</td></tr>
+        <tr><td>ALiBi</td><td>Subtract a penalty proportional to distance from the scores</td><td>Extrapolates well; no embedding change</td></tr>
+      </table>
+
+      <h3>5. The block, and the three families</h3>
+      <pre><code>x = x + MultiHeadAttention(LayerNorm(x))   # pre-LN: norm before, residual around
+x = x + FFN(LayerNorm(x))                  # FFN: Linear(d→4d) → GELU → Linear(4d→d)</code></pre>
+      <ul>
+        <li><strong>Residuals</strong> give gradients a direct path through deep stacks. <strong>LayerNorm</strong> normalises each token across features, independent of batch size (see <a href="ml-optimizers-cheatsheet.html#batchnorm-vs-layernorm">BatchNorm vs LayerNorm</a>). Pre-LN trains more stably than the original post-LN.</li>
+        <li><strong>Causal mask:</strong> in a decoder, set scores for future positions to −∞ before the softmax, so token \(i\) only sees tokens ≤ \(i\). This is what allows next-token training on a whole sequence in parallel.</li>
+        <li><strong>Parameter count:</strong> attention \(4d^2\) (Q, K, V, O) + FFN \(8d^2\) = <strong>\(12d^2\) per layer</strong>. GPT-2 small: \(12 \cdot 768^2 \cdot 12 \approx 85\)M + token embeddings \(50257 \cdot 768 \approx 39\)M ≈ 124M. ✓</li>
+      </ul>
+      <table>
+        <tr><th>Family</th><th>Attention</th><th>Trained on</th><th>Good for</th></tr>
+        <tr><td>Encoder (BERT)</td><td>Bidirectional</td><td>Masked LM: hide 15% of tokens, predict them (80% [MASK], 10% random, 10% unchanged)</td><td>Classification, NER, embeddings, reranking</td></tr>
+        <tr><td>Decoder (GPT, Llama)</td><td>Causal</td><td>Next-token prediction</td><td>Generation, chat, in-context learning</td></tr>
+        <tr><td>Encoder-decoder (T5, Whisper)</td><td>Encoder bidirectional; decoder causal + cross-attention to the encoder</td><td>Sequence to sequence</td><td>Translation, summarisation, speech → text</td></tr>
+      </table>
+
+      <h3 id="bpe">6. Tokenisation: BPE</h3>
+      <p>Words → huge vocabulary and out-of-vocabulary failures; characters → very long sequences. <strong>Byte-pair encoding</strong> sits in between: start from characters (or bytes), repeatedly <strong>merge the most frequent adjacent pair</strong> into a new token, and stop at the target vocabulary size (~32k–200k). Example corpus "low lower lowest": the pair <code>l o</code> is most frequent → <code>lo</code>; then <code>lo w</code> → <code>low</code>; then "lower" = <code>low</code> + <code>e</code> + <code>r</code>. Rare words split into known pieces, so nothing is out of vocabulary. Byte-level BPE (GPT) can encode any string. WordPiece (BERT) merges by likelihood gain instead of raw count.</p>
+
+      <h3>Asked in depth rounds</h3>
+      <table>
+        <tr><th>Question</th><th>Answer in 30 s</th></tr>
+        <tr><td>Why not an RNN?</td><td>Sequential, so it can't parallelise across the sequence, and the gradient through many steps vanishes. Attention connects any two tokens in one hop and trains in parallel; the price is \(O(n^2)\) in length.</td></tr>
+        <tr><td>Why do Q and K need different projections?</td><td>With one shared matrix the score is symmetric (\(i\) attends to \(j\) exactly as \(j\) to \(i\)) and each token would mostly match itself. Separate projections let "what I look for" differ from "what I offer".</td></tr>
+        <tr><td>Where does most compute go?</td><td>At short contexts, the FFN (\(8d^2\) of the \(12d^2\) parameters). At long contexts, the \(n^2\) attention.</td></tr>
+        <tr><td>Why do embeddings models use encoders?</td><td>Bidirectional context gives better whole-sentence representations; pool (mean or CLS) and train contrastively. Decoder-based embedders exist but need tricks such as last-token pooling.</td></tr>
+      </table>
+      <div class="mine">Where I used it: the codebase RAG assistant on the <a href="project-discussion.html#ecpedia">project discussion page</a> (encoder embeddings for retrieval, a decoder LLM for answers), and Whisper on the call-analytics project (encoder-decoder; see <a href="#whisper-production">Whisper in production</a>).</div>
+      </details>
+    </section>
+
+    <section id="llm-training-inference">
+      <details class="card"><summary><h2>LLMs: pretraining → SFT → RLHF/DPO, LoRA, KV cache, decoding</h2></summary>
+      <h3>1. The three training stages</h3>
+      <table>
+        <tr><th>Stage</th><th>Data</th><th>Loss</th><th>What it buys</th></tr>
+        <tr><td>Pretraining</td><td>Trillions of web, book and code tokens</td><td>Next-token cross-entropy</td><td>Knowledge and language. Chinchilla rule of thumb: ~20 training tokens per parameter for compute-optimal training</td></tr>
+        <tr><td>SFT (instruction tuning)</td><td>10k–1M (prompt, ideal response) pairs</td><td>Same cross-entropy, on the response tokens only</td><td>Follows instructions, uses the chat format</td></tr>
+        <tr><td>Preference tuning</td><td>(prompt, chosen, rejected) triples from humans or an AI judge</td><td>RLHF or DPO (below)</td><td>Helpful, harmless; prefers the better of two plausible answers</td></tr>
+      </table>
+
+      <h3 id="rlhf-vs-dpo">2. RLHF vs DPO</h3>
+      <ul>
+        <li><strong>RLHF:</strong> (a) train a <strong>reward model</strong> on pairs with the Bradley–Terry loss \(-\log \sigma(r(x,y_w) - r(x,y_l))\); (b) optimise the policy with <strong>PPO</strong> to maximise \(r(x,y) - \beta\,\text{KL}(\pi_\theta \,\|\, \pi_{ref})\). The KL term stops it drifting into reward hacking (gibberish the reward model happens to like). Four models in memory (policy, reference, reward, value), unstable, expensive.</li>
+        <li><strong>DPO:</strong> skip the reward model and the RL. Shows the optimal RLHF policy implies a closed-form reward, so you can train directly on the pairs:
+          \[ \mathcal{L}_{DPO} = -\log \sigma\!\Big(\beta\Big[\log\tfrac{\pi_\theta(y_w|x)}{\pi_{ref}(y_w|x)} - \log\tfrac{\pi_\theta(y_l|x)}{\pi_{ref}(y_l|x)}\Big]\Big) \]
+          It is a classification loss: raise the chosen answer's likelihood relative to the reference, lower the rejected one's. Two models, stable, cheap.</li>
+        <li><em>Say:</em> "RLHF learns a reward model and then does RL against it with a KL leash; DPO folds the reward into the policy and trains on preference pairs with a simple logistic loss. DPO is simpler and stabler; RLHF can still win when you need online exploration or a reusable reward model."</li>
+      </ul>
+
+      <h3 id="lora">3. Fine-tuning cheaply: LoRA and QLoRA</h3>
+      <p>Full fine-tuning updates every weight and needs optimiser state for each (Adam: about 16 bytes per parameter in mixed precision, so ~112 GB for 7B). <strong>LoRA</strong> freezes \(W\) and learns a low-rank update:</p>
+      <p>\[ W' = W + \tfrac{\alpha}{r} BA, \quad B \in \mathbb{R}^{d \times r},\; A \in \mathbb{R}^{r \times d},\; r \ll d \]</p>
+      <ul>
+        <li><strong>Count:</strong> one 4096 × 4096 projection has 16.8M weights; LoRA with \(r = 8\) trains \(2 \cdot 4096 \cdot 8 = 65{,}536\), about <strong>0.4%</strong>.</li>
+        <li>\(B\) starts at zero, so training starts from the base model exactly. Usually applied to the attention projections (Q, V, often all). After training, merge \(BA\) into \(W\): <strong>no extra inference latency</strong>, and you can keep one adapter per task.</li>
+        <li><strong>QLoRA:</strong> the frozen base is stored in 4-bit (NF4), LoRA adapters train in 16-bit. A 7B model fine-tunes on one 24 GB GPU.</li>
+        <li><strong>Why low rank works:</strong> the change needed to adapt a pretrained model to one task has low intrinsic dimension.</li>
+      </ul>
+
+      <h3 id="kv-cache">4. Inference: prefill, decode, KV cache</h3>
+      <ul>
+        <li><strong>Prefill:</strong> process the whole prompt in parallel (compute-bound). <strong>Decode:</strong> one token at a time, each needing a full pass (memory-bandwidth-bound). Time to first token comes from prefill; tokens per second from decode.</li>
+        <li><strong>KV cache:</strong> the keys and values of past tokens never change (causal mask), so store them instead of recomputing. Each new token computes only its own Q, K, V and attends to the cache: per-step cost drops from \(O(n^2)\) to \(O(n)\).</li>
+        <li><strong>Memory</strong> = 2 (K and V) × layers × heads × \(d_{head}\) × sequence length × bytes. Llama-2-7B in FP16: \(2 \cdot 32 \cdot 32 \cdot 128 \cdot 2\) B = <strong>0.5 MB per token</strong>, so a 4k context is 2 GB per sequence. That is why batch size is limited by the cache, and why <strong>GQA/MQA</strong> (several query heads share one K/V head), <strong>PagedAttention</strong> (vLLM: cache in pages, no fragmentation) and KV quantisation exist.</li>
+        <li><strong>Serving levers:</strong> continuous batching, INT8/INT4 weight quantisation, speculative decoding (a small draft model proposes tokens, the big model verifies several in one pass).</li>
+      </ul>
+
+      <h3 id="decoding">5. Decoding</h3>
+      <p>Softmax with temperature: \(p_i = e^{z_i/T} / \sum_j e^{z_j/T}\). Logits \((2, 1, 0)\):</p>
+      <table>
+        <tr><th>T</th><th>Probabilities</th><th>Effect</th></tr>
+        <tr><td>0.5</td><td>(0.87, 0.12, 0.02)</td><td>Sharper, close to greedy</td></tr>
+        <tr><td>1</td><td>(0.67, 0.24, 0.09)</td><td>The model's own distribution</td></tr>
+        <tr><td>2</td><td>(0.51, 0.31, 0.19)</td><td>Flatter, more diverse, more errors</td></tr>
+      </table>
+      <ul>
+        <li><strong>Greedy</strong> (T → 0): deterministic, can loop. <strong>Beam search:</strong> keeps the k best sequences; good for translation and ASR (Whisper), bland for chat.</li>
+        <li><strong>Top-k:</strong> sample from the k most likely tokens. <strong>Top-p (nucleus):</strong> the smallest set whose probabilities sum to ≥ p. At T = 1 with p = 0.9 above, keep the first two (0.67 + 0.24 = 0.91). Top-p adapts: few tokens when the model is sure, many when it isn't.</li>
+        <li>For extraction and classification use T = 0 and a fixed output schema; for creative text use T ≈ 0.7 with top-p 0.9.</li>
+      </ul>
+
+      <h3 id="prompt-rag-finetune">6. Prompt vs RAG vs fine-tune</h3>
+      <table>
+        <tr><th>Need</th><th>Choose</th><th>Why</th></tr>
+        <tr><td>Task the model can already do, format or tone</td><td>Prompting (+ few-shot)</td><td>Cheapest, instant to change</td></tr>
+        <tr><td>Private or fast-changing <strong>knowledge</strong></td><td><strong>RAG</strong></td><td>Updates by re-indexing, not retraining; answers cite sources; less hallucination on facts</td></tr>
+        <tr><td>New <strong>behaviour</strong>, style, domain format, or a smaller/cheaper model</td><td>Fine-tune (LoRA)</td><td>Bakes the skill into the weights; shorter prompts, lower latency</td></tr>
+        <tr><td>Both</td><td>Fine-tune + RAG</td><td>Fine-tune teaches how to use retrieved context; RAG supplies the facts</td></tr>
+      </table>
+      <p><strong>Hallucination causes:</strong> next-token training rewards fluency, not truth; gaps or conflicts in the training data; decoding randomness; long or noisy retrieved context. <strong>Mitigations:</strong> retrieval with citations, "say I don't know" instructions plus examples, a low temperature, constrained output schemas, and checking against a source (as with order IDs checked against the database).</p>
+
+      <h3>7. Evaluating LLM output</h3>
+      <ul>
+        <li><strong>With a reference:</strong> exact match / F1 for extraction; BLEU or ROUGE only for rough overlap (they miss meaning).</li>
+        <li><strong>LLM-as-judge:</strong> scale, but check it against ~100 human labels first. Known biases: position (prefers the first answer, so swap order and average), length (prefers longer) and self-preference.</li>
+        <li><strong>RAG specifically:</strong> retrieval quality (Hit@k, MRR) separately from answer quality (faithfulness to context, relevance), plus user signals (like rate).</li>
+      </ul>
+      <div class="mine">Where I used it: the codebase RAG assistant on the <a href="project-discussion.html#ecpedia">project discussion page</a> is a "knowledge, not behaviour" case: the code changes daily, so RAG over a re-indexed corpus beats fine-tuning, and a small Flash Lite model was enough once retrieval was good (cost and fewer "no context" answers). Its evaluation split retrieval (0.90 Hit@10, 0.78 MRR) from answers (67% of rated answers liked, 232 questions over 3 weeks).</div>
       </details>
     </section>
 
