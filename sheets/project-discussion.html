@@ -220,6 +220,7 @@
         </div></details>
         <details class="qa"><summary>How is a face matched exactly? Which distance and threshold? (asked in interviews)</summary><div class="a">
           <p>Detect the face → align it with landmarks → dlib's ResNet gives a <strong>128-dimensional</strong> embedding → compare with the employee's enrolled embeddings by <strong>Euclidean distance</strong>; below the threshold (dlib's default is 0.6) is a match. Say "128-d, Euclidean", not cosine: an interviewer caught this once. For L2-normalised vectors the two agree, since \(\lVert a - b\rVert^2 = 2 - 2\cos(a, b)\), so they rank identically.</p>
+          <p><strong>Library calls (asked):</strong> <code>face_recognition</code> wraps dlib. <code>face_locations(img)</code> → <code>face_encodings(img, locs)</code> gives 128-d vectors; <code>face_distance(known, query)</code> returns one Euclidean distance per known encoding; <code>compare_faces(known, query, tolerance=0.52)</code> applies the threshold and returns bools. Don't name <code>face_distance</code> as the embedding step. If an interviewer assumes 512-d, correct it to 128-d.</p>
           <p class="tip">Know your own numbers: embedding size, metric, threshold, enrolment photos per person, and the FAR/FRR at that threshold.</p>
         </div></details>
         <details class="qa"><summary>How do the checks combine in one check-in? (asked in interviews)</summary><div class="a">

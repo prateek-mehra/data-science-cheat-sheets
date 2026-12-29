@@ -111,6 +111,8 @@
           <tr><td><code>np.abs(a)</code>, <code>np.clip(a, 0, 1)</code></td><td>Absolute value, clamp to range</td></tr>
           <tr><td><code>a + 1</code>, <code>a * 2</code></td><td>Scalar broadcasts over every element</td></tr>
           <tr><td><code>(2,3)</code> array + <code>(3,)</code> array</td><td>Row vector adds to every row</td></tr>
+          <tr><td><code>np.linalg.norm(E - q, axis=1).argmin()</code></td><td>Nearest of N stored embeddings <code>E (N, D)</code> to one query <code>q (D,)</code>, no loop: <code>E - q</code> broadcasts to <code>(N, D)</code>, the norm gives <code>(N,)</code> distances. <code>min</code> alone only picks the smallest; it doesn't compute distances (asked in interviews)</td></tr>
+          <tr><td><code>E @ q</code> → <code>(N,)</code></td><td>One dot product per row; with L2-normalised rows it's the cosine similarity, so take <code>argmax</code>. Many queries: <code>Q @ E.T</code> → <code>(M, N)</code></td></tr>
         </table>
         <div class="note">Broadcasting: compare shapes from the right; dimensions are compatible when equal or one of them is 1.</div>
         </details>
