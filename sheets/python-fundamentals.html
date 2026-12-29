@@ -284,6 +284,27 @@ Counter.inc(a)                  # 2: what a.inc() really does</code></pre>
     </section>
     <section aria-labelledby="interview-learnings-h" id="interview-learnings">
       <details class="card"><summary><h2 id="interview-learnings-h">Learnings from past interviews</h2></summary>
+      <h3>AI voice screen: project, NumPy on embeddings, Python basics</h3>
+      <p class="note">Bot interviewer, ~15–20 min: one project deep dive, "your two best tools" applied to it, then Python rapid fire. Answers are scored from the transcript, so slips count.</p>
+      <p><strong>Top 3 fixes</strong></p>
+      <ol>
+        <li><strong>Say mutability → hashability correctly:</strong> list mutable, tuple immutable, so a tuple (of hashable items) can be a dict key. Both pickle, so "serializable" is the wrong word.</li>
+        <li><strong>Vectorise out loud with shapes:</strong> <code>(N, D) - (D,)</code> broadcasts, <code>norm(..., axis=1)</code> → <code>(N,)</code>, then <code>argmin</code>. <code>min</code> alone isn't the answer.</li>
+        <li><strong>Name only tools you can tie to the project.</strong> The bot follows up on each one straight away.</li>
+      </ol>
+      <table>
+        <thead><tr><th>Asked</th><th>Ideal answer</th></tr></thead>
+        <tbody>
+          <tr><td>Main built-in data types?</td><td><code>int, float, complex, bool</code>; <code>str, bytes, bytearray</code>; <code>list, tuple, range</code>; <code>set, frozenset</code>; <code>dict</code>; <code>None</code>. <code>defaultdict</code>/<code>deque</code>/<code>Counter</code> come from <code>collections</code>; <code>heapq</code> works on a list.</td></tr>
+          <tr><td>List vs tuple?</td><td>Mutable vs immutable → only the tuple is hashable (dict key, set member). Tuples suit fixed records like <code>(lat, lon)</code> and are slightly smaller. See <a href="#tuple">Tuple</a>.</td></tr>
+          <tr><td>Which hash does Python use for strings?</td><td>SipHash (PEP 456), salted per process (<code>PYTHONHASHSEED</code>) against hash flooding. Not MD5.</td></tr>
+          <tr><td>N stored embeddings, one query: all distances without a loop?</td><td><code>np.linalg.norm(E - q, axis=1)</code> → <code>(N,)</code>, then <code>.argmin()</code>; or <code>E @ q</code> on normalised rows → cosine, <code>.argmax()</code>.</td></tr>
+          <tr><td>100 refs × 512-d, one query: shapes for one dot product each?</td><td><code>(100, 512) @ (512,) → (100,)</code>.</td></tr>
+          <tr><td>Favourite third-party libraries?</td><td>3–4, each with a use: OpenCV (stream capture), PyTorch (fine-tuning), NumPy (embedding search). <code>pickle</code> is standard library.</td></tr>
+          <tr><td>A numerical bug you diagnosed?</td><td>Pick a real NumPy one: a dtype mismatch (float64 vs float32), unnormalised vectors or a broadcasting shape error. Give the symptom, then the check you added (an assert on dtype, shape and norm at load).</td></tr>
+        </tbody>
+      </table>
+
       <h3>Python fundamentals screen: types, arguments, modules</h3>
       <p class="note">Rapid-fire Python theory after a small dict/tuple coding task, before GenAI questions.</p>
       <p><strong>Top 3 fixes</strong></p>
