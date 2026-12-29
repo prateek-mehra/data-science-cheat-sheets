@@ -30,6 +30,7 @@
     details.card > summary { cursor: pointer; list-style: none; }
     details.card > summary::-webkit-details-marker { display: none; }
     details.card:not([open]) > summary h2 { margin-bottom: 0; }
+    details.code > summary { cursor: pointer; font-weight: 600; margin: 6px 0; }
     /* Python syntax colors (pre-rendered with Pygments) */
     .py .k, .py .kn, .py .kc, .py .ow { color: #a626a4; font-weight: 600; }
     .py .nn { color: #172026; }
@@ -309,6 +310,7 @@ top = [heapq.heappop(h)[1] for _ in range(min(k, len(h)))]</code></pre>Tuples co
         </table>
         <div class="note"><strong>Why heapify is O(n) but n pushes are O(n log n):</strong> in both, the expensive trip is the full height, and it happens where the nodes are. A push appends at the next empty slot and sifts <em>up</em>, so the long climb falls on the many leaves (about n/2 of them). Heapify skips the leaves and sifts each parent <em>down</em>, so the long trip falls on the one root. E.g. <code>[7, 6, 5, 4, 3, 2, 1]</code>: 7 pushes cost 10 swaps, heapify 4.</div>
         <div class="note"><strong>By hand: heapify, nlargest, nsmallest</strong> (asked when built-ins are banned). Children of <code>i</code> are <code>2i+1</code> and <code>2i+2</code>; the last parent is <code>n//2 - 1</code>.
+<details class="code"><summary>Show code: heapify, nlargest, nsmallest</summary>
 <pre><code>def heapify(a):                            # O(n), in place, returns None
     n = len(a)
     for i in range(n // 2 - 1, -1, -1):    # last parent up to the root
@@ -342,6 +344,7 @@ def nsmallest(k, nums):                    # mirror: MAX-heap via negation
         elif x &lt; -h[0]:                    # smaller than the largest kept
             heapq.heapreplace(h, -x)
     return sorted(-v for v in h)</code></pre>
+</details>
         Why log k: the heap never holds more than k items, so it is about log₂ k levels tall, and each push or replace makes at most one swap per level. n items × log k = O(n log k). The heap is the <em>opposite</em> kind: top k largest keeps a min-heap so <code>h[0]</code> is the one to evict. Guard <code>k &lt;= 0</code>, or <code>h[0]</code> raises <code>IndexError</code>.</div>
         <div class="note">Dijkstra, top k, merge k sorted lists, median stream, task / triage queues with cancellation.</div>
         </details>
