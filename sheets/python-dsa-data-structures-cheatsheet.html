@@ -285,7 +285,7 @@
           <tr><td>Slice, sort</td><td>not supported</td><td>O(k), O(n log n)</td></tr>
         </table>
         <div class="note">BFS, sliding window max/min, recent k elements.</div>
-        <div class="note">Why: a deque is a doubly linked list of fixed-size blocks (64 slots in CPython) with a pointer to each end. Either end just fills or empties a slot, so O(1) with no shifting or resize copy. <code class="py">q[i]</code> walks block by block from the nearer end, so the middle is O(n) and slicing is not supported.</div>
+        <div class="note">Why: a deque is a doubly linked list of fixed-size blocks (64 slots in CPython) with a pointer to each end. One pair of links per block, not per item, so it uses less memory than a node-per-item linked list. Either end just fills or empties a slot, so O(1) with no shifting or resize copy. <code class="py">q[i]</code> walks block by block from the nearer end, so the middle is O(n) and slicing is not supported.</div>
         </details>
       </section>
       <section id="heap">
