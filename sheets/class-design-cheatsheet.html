@@ -348,7 +348,7 @@ class Leaderboard:
       <div class="scroll"><table>
         <tr><th>Problem</th><th>Why it's here</th><th>Status</th></tr>
         <tr><td>LC 1396 Design Underground System</td><td>The transit check-in/check-out problem Mercari R1 asked</td><td><a href="#mock-interviews">Done 24 Dec: 3.7/5, hire</a></td></tr>
-        <tr><td>LC 353 Design Snake Game</td><td>The most asked class-design pair, with LRU Cache</td><td><a href="#mock-interviews">Done 29 Dec: 2.3/5, no hire</a>. Redo planned 29 Dec, 22:30: blank editor, 15 min, out loud, hand trace first</td></tr>
+        <tr><td>LC 353 Design Snake Game</td><td>The most asked class-design pair, with LRU Cache</td><td><a href="#mock-interviews">Done 29 Dec: 2.3/5, no hire</a>. <a href="#snake-redo-1">Redo 1, 29 Dec: code in 15 min, no dry run, 2 crashing bugs</a>. Next: 11 min code + 4 min trace</td></tr>
         <tr><td>LC 146 LRU Cache</td><td>The other half of that pair</td><td>Planned 31 Dec, 21:15</td></tr>
         <tr><td>LC 933 Recent Calls · LC 359 Logger Rate Limiter</td><td>Time-window classes, like the InMobi rate limiter</td><td>Planned 26 Dec</td></tr>
         <tr><td>LC 981 Time Based Key-Value Store</td><td>Needs <code>bisect</code> on per-key timestamps</td><td>Planned 27 Dec</td></tr>
@@ -500,6 +500,24 @@ class SnakeGame:
             self.food_idx += 1
         return self.food_idx</code></pre>
       <p class="note">Most common bug: checking for a collision before removing the tail, which wrongly ends the game when the head moves into the cell the tail is leaving. You avoided this one.</p>
+
+      <h3 id="snake-redo-1">Redo 1 (29 Dec, 22:30): 15 min from a blank editor</h3>
+      <p>Code finished in 15 minutes (vs about 45 in the mock), but no time was left for the dry run. The design was right: a deque plus a set, the tail removed before the collision check, no tail removal when eating, and a <code>gameOver</code> flag. As written, it crashed on the first move of LeetCode's example.</p>
+      <div class="scroll"><table>
+        <tr><th>#</th><th>Bug</th><th>Effect</th><th>Trace step that finds it</th></tr>
+        <tr><td>1</td><td><code>valid()</code> reads <code>self.height</code> / <code>self.width</code>, but <code>__init__</code> stored <code>screenHeight</code> / <code>screenWidth</code></td><td><code>AttributeError</code> on the first move</td><td>Call 1, <code>"R"</code></td></tr>
+        <tr><td>2</td><td><code>self.currRow, self.currCol = newRow, newCol</code> indented inside the food <code>if</code></td><td>The head only moves when it eats: <code>[0, 0, 0, -1, …]</code> instead of <code>[0, 0, 1, 1, 2, -1]</code></td><td>Call 2, <code>"D"</code>: the head is still at (0, 0)</td></tr>
+        <tr><td>3</td><td>After game over, <code>move</code> returns <code>True</code></td><td>Should stay −1</td><td>Any call after a −1</td></tr>
+        <tr><td>4</td><td>After the last food, <code>foodRow, foodCol</code> keep its position</td><td>Coming back to that cell grows the snake and scores again</td><td>Eating the last food, then revisiting the cell</td></tr>
+        <tr><td>5</td><td>Constructor takes <code>(height, width, food)</code>; LeetCode passes <code>(width, height, food)</code>. <code>queue.Queue().get()</code> on empty food</td><td>Board transposed; an empty food list waits forever</td><td>Restate step: read the signature off the prompt</td></tr>
+      </table></div>
+      <p>Fixing 1 and 2 alone gives exactly <code>[0, 0, 1, 1, 2, -1]</code>. Bugs 3 to 5 are one line each.</p>
+      <ul>
+        <li><strong>Split the 15 minutes 11 / 4.</strong> At 11 minutes, stop and trace whatever exists. Both crashing bugs showed up in the first two calls, so even a partial trace finds them.</li>
+        <li><strong>Name each attribute once,</strong> in <code>__init__</code>, and copy it rather than retyping.</li>
+        <li><strong>Read the head from <code>self.snake[-1]</code></strong> instead of keeping <code>currRow</code> / <code>currCol</code>, so it can't fall out of sync (bug 2).</li>
+        <li><strong>Use a food index,</strong> <code>self.food_idx &lt; len(self.food)</code>, not <code>queue.Queue</code>. It removes bug 4 and the empty-list hang. <code>queue.Queue</code> is a thread-safe class for passing data between threads; <code>get()</code> blocks when it's empty.</li>
+      </ul>
       </details>
       </details>
     </section>
