@@ -370,6 +370,19 @@ class Leaderboard:
       <p><span class="good">Fix:</span> "Min-heap of size 100 : only the 100th-highest is needed and scores 'never change', so keep the top 100 and compare each new score with the smallest of them : <code>heappushpop</code> O(log 100), effectively O(1), cut-off is <code>heap[0]</code> O(1)."</p>
       <p class="note">After drill 3: 60% → 50%, limit stays at 5 min. Speed improved (four of five within 3½ min) and P3–P5 were near the right structure. Two habits to fix: say one phrase and what it rules out ("'X' rules out Y"), and check every cost for where the log comes from (log n vs log k) and add "+ k" when returning k items.</p>
       </details>
+
+      <details class="sub" id="drill-3-revision"><summary>Drill 3 revision (30 Dec 2026): same five prompts, 2 min each, 9.5/15 (63%)</summary>
+      <p>The drill 3 prompts answered again out loud, before reopening the fixes, with a 2-minute limit per prompt (drill 3 was 5 min).</p>
+      <table>
+        <tr><th>Prompt</th><th>Drill 3</th><th>Revision</th><th>Time</th><th>What was still off</th></tr>
+        <tr><td>P1 monotonic deque</td><td>1</td><td>1.5</td><td>1 min 16 s</td><td>Right structure. Named two phrases with no "rules out". Gave the cost as "log n + k", which is the cost of a SortedList range query; the right cost is O(1) amortised per tick, max in O(1)</td></tr>
+        <tr><td>P2 k-way merge</td><td>1</td><td>0.5</td><td>2 min 55 s (over, after a hint)</td><td>"Heap, size n". The heap holds only the k = 50 file heads, because each file is already sorted, so the cost is O(N log k) with O(k) memory. A heap of size n would mean loading everything</td></tr>
+        <tr><td>P3 BFS on the grid</td><td>2</td><td>2.5</td><td>38 s</td><td>Right phrase and cost. Called it a graph instead of BFS on the grid with a deque and visited set; didn't say equal costs rule out Dijkstra</td></tr>
+        <tr><td>P4 set + SortedList</td><td>2</td><td>2.5</td><td>1 min 23 s</td><td>Added the "+ k" this time. Missed the deciding phrase: "add and delete all day" rules out a sorted array's O(n) inserts. Add and delete weren't costed (O(log n))</td></tr>
+        <tr><td>P5 min-heap of size k</td><td>1.5</td><td>2.5</td><td>55 s</td><td>Min-heap and log k this time. Didn't say the size of 100. Named two phrases; the deciding one is "only the 100th-highest", which rules out storing all n scores</td></tr>
+      </table>
+      <p class="note">50% → 63%, and all but P2 within 2 minutes. The log k and "+ k" habit is starting to stick (P4, P5). The "rules out" half is still missing or weak on every prompt. Still to do: the monotonic deque mechanics (block on 1 Jan, 19:15) and writing the k-way merge loop from memory. Hook: <em>k sorted inputs → heap of k heads → log k.</em></p>
+      </details>
       </details>
     </section>
 
@@ -382,7 +395,7 @@ class Leaderboard:
         <tr><td>LC 353 Design Snake Game</td><td>The most asked class-design pair, with LRU Cache</td><td><a href="#mock-interviews">Done 29 Dec: 2.3/5, no hire</a>. <a href="#snake-redo-1">Redo 1, 29 Dec: code in 15 min, no dry run, 2 crashing bugs</a>. Next: 11 min code + 4 min trace</td></tr>
         <tr><td>LC 146 LRU Cache</td><td>The other half of that pair</td><td>Planned 31 Dec, 21:15</td></tr>
         <tr><td>LC 933 Recent Calls · LC 359 Logger Rate Limiter</td><td>Time-window classes, like the InMobi rate limiter</td><td>Planned 26 Dec</td></tr>
-        <tr><td>LC 981 Time Based Key-Value Store</td><td>Needs <code>bisect</code> on per-key timestamps</td><td>Planned 27 Dec</td></tr>
+        <tr><td>LC 981 Time Based Key-Value Store</td><td>Needs <code>bisect</code> on per-key timestamps</td><td><a href="#mock-3">Done 30 Dec: 3.2/5, lean hire (just)</a>. Accepted, but only after a run caught a <code>KeyError</code>; no hand trace</td></tr>
         <tr><td>LC 355 Design Twitter</td><td>Dict of sets + heap merge for the feed</td><td>Planned 27 Dec</td></tr>
       </table></div>
       </details>
@@ -395,6 +408,7 @@ class Leaderboard:
         <tr><th>Mock</th><th>Date</th><th>Problem</th><th>Score</th><th>Verdict</th><th>Main gap</th></tr>
         <tr><td>1</td><td>24 Dec 2026</td><td>LC 1396 Design Underground System</td><td>3.7/5</td><td>Hire, not a strong hire</td><td>Not sure a Python <code>dict</code> is a hash table; said O(log n)</td></tr>
         <tr><td>2</td><td>29 Dec 2026</td><td>LC 353 Design Snake Game</td><td>2.3/5</td><td>No hire</td><td>No hand trace or edge-case list; 63 min for a 30-min round</td></tr>
+        <tr><td>3</td><td>30 Dec 2026</td><td>LC 981 Time Based Key-Value Store</td><td>3.2/5</td><td>Lean hire, only just</td><td>Ran the code instead of tracing it; no edge cases named; 6 min behind when coding started</td></tr>
       </table></div>
 
       <details class="sub"><summary>Mock 1 (24 Dec 2026): LC 1396 Design Underground System, scores and fixes</summary>
@@ -549,6 +563,81 @@ class SnakeGame:
         <li><strong>Read the head from <code>self.snake[-1]</code></strong> instead of keeping <code>currRow</code> / <code>currCol</code>, so it can't fall out of sync (bug 2).</li>
         <li><strong>Use a food index,</strong> <code>self.food_idx &lt; len(self.food)</code>, not <code>queue.Queue</code>. It removes bug 4 and the empty-list hang. <code>queue.Queue</code> is a thread-safe class for passing data between threads; <code>get()</code> blocks when it's empty.</li>
       </ul>
+      </details>
+
+      <details class="sub" id="mock-3"><summary>Mock 3 (30 Dec 2026): LC 981 Time Based Key-Value Store, scores and fixes</summary>
+      <p>30-minute limit (14:53 to 15:23 IST), Python. Accepted on LeetCode, and it matched the reference solution on 3,000 random tests within the stated rules. The one crash, a <code>KeyError</code>, came out by pressing Run, not by tracing. No formal hints, but three questions steered: where the query timestamp fits in the check, what <code>get</code> does before any <code>set</code>, and what <code>timeValue</code> is keyed by.</p>
+      <div class="scroll"><table>
+        <tr><th>Section</th><th>Score</th><th>Why</th></tr>
+        <tr><td>Understanding and clarifying</td><td>4</td><td>Good restatement, and asking whether <code>set</code> timestamps are sorted unlocked the solution. Duplicates came up only at 9 min; the timestamp range never did.</td></tr>
+        <tr><td>Approach and design</td><td>3.5</td><td>Reached binary search per key yourself. The timestamp → value dict only works if timestamps are unique across all keys. First follow-up answer, a heap, was wrong.</td></tr>
+        <tr><td>Complexity and fundamentals</td><td>3</td><td>Defined k and got O(log k) right. n was vague at first, space needed a prompt, the final <code>set</code> cost was never stated, and you never said why it's a log.</td></tr>
+        <tr><td>Code correctness and quality</td><td>3</td><td>Accepted, but only after a run exposed the <code>KeyError</code>. A debug print is still in <code>get</code>, and the search conditions are more complex than needed.</td></tr>
+        <tr><td>Testing and edge cases</td><td>1.5</td><td>No hand trace; straight to Run. None of the four edge cases named as tests.</td></tr>
+        <tr><td>Communication</td><td>4</td><td>Narrated nearly every line and took corrections well.</td></tr>
+      </table></div>
+      <p class="note">Overall 3.2/5. Without a Run button the <code>KeyError</code> would have stayed in, and the verdict would have been lean no hire. (The spoken summary gave 3 for approach and 1 for testing, which averages to 3.0; the written scorecard above is the final one.)</p>
+
+      <h3>Against the 6-step script</h3>
+      <div class="scroll"><table>
+        <tr><th>Step</th><th>Done by</th><th>Finished</th><th>Notes</th></tr>
+        <tr><td>R Restate</td><td>2</td><td>3</td><td>The question asked was about ordering, not an edge case</td></tr>
+        <tr><td>B Brute force</td><td>3</td><td>7</td><td>Its cost came late and needed correcting</td></tr>
+        <tr><td>Q Quiet</td><td>5</td><td>9</td><td>Overlapped with brute force</td></tr>
+        <tr><td>P Plan</td><td>7</td><td>13</td><td>Good content, not in "structure : constraint : cost" form</td></tr>
+        <tr><td>C Code</td><td>22</td><td>26</td><td>13 min of coding, inside the 15 allowed</td></tr>
+        <tr><td>T Trace</td><td>25</td><td>Skipped</td><td>Ran the code instead, 26 to 29</td></tr>
+      </table></div>
+      <p>Times are approximate (opening LeetCode took up to a minute). Already 6 minutes behind when coding started; the coding itself was on pace, so the lost time is all in R, B and P.</p>
+
+      <h3>Bugs left in the final code</h3>
+      <p><strong>Within the stated rules:</strong></p>
+      <ul>
+        <li><code>print(self.timeValue)</code> in <code>get</code> prints every stored entry, so each successful <code>get</code> is O(N), not O(log k). The same leftover print as Mock 2.</li>
+        <li><code>get</code> on an unknown key reads <code>self.tsList[key]</code> on a <code>defaultdict</code>, which creates an empty list: 1,000 lookups of unset keys leave 1,000 empty lists. Check <code>key not in</code> first.</li>
+      </ul>
+      <p><strong>If the rules loosen:</strong></p>
+      <ul>
+        <li>Duplicate timestamps loop forever: <code>set("a","x",1)</code>, <code>set("a","y",1)</code>, <code>get("a",1)</code>. When the middle value equals <code>ans</code>, neither branch runs.</li>
+        <li>Negative timestamps loop forever: <code>set("a","x",-1)</code>, <code>get("a",-1)</code>, because −1 is also the "not found" value.</li>
+        <li>Keys overwrite each other: <code>set("a","x",1)</code>, <code>set("b","y",1)</code>, <code>get("a",1)</code> returns <code>"y"</code>. Defended by the uniqueness rule, but storing values per key removes it.</li>
+      </ul>
+      <p>Dropping the <code>&gt; ans</code> checks for a plain <code>else</code> fixes both loops; the negative case also needs a different "not found" value (an index or <code>None</code>). Simpler still: use <code>bisect_right</code>.</p>
+
+      <h3>Top 3 fixes</h3>
+      <ol>
+        <li><strong>Trace before you run.</strong> Walking <code>get("foo", 1)</code> through the last line would have caught the <code>KeyError</code>. Then name the four cases: key never set, before the first timestamp, exact match, after the last.</li>
+        <li><strong>Give costs in one breath, unprompted.</strong> "<code>set</code> O(1), <code>get</code> O(log k), k is the versions of this key, space O(N) total sets."</li>
+        <li><strong>Brute force in one sentence, then move on.</strong> Ask about order, duplicates and range together in the first two minutes.</li>
+      </ol>
+
+      <h3>Precise answers to reuse</h3>
+      <ul>
+        <li><strong>Plan:</strong> "A dict of key → sorted timestamps and values : <code>set</code> times only increase, so appending keeps each list sorted, and 'largest timestamp ≤ t' is a floor search : <code>set</code> O(1) amortised, <code>get</code> O(log k)."</li>
+        <li><strong>Why log k:</strong> "Each step of the binary search halves the remaining range, so about log₂ k steps. The dict lookup for the key is O(1) average, so other keys add nothing."</li>
+        <li><strong>What <code>bisect_right</code> returns:</strong> the number of stored timestamps ≤ t. The answer is at <code>i − 1</code>; <code>i == 0</code> means none.</li>
+        <li><strong>Space:</strong> O(N) for N total <code>set</code> calls.</li>
+      </ul>
+
+      <h3>The solution</h3>
+<pre><code>from bisect import bisect_right
+
+class TimeMap:
+    def __init__(self):
+        self.store = {}  # key -&gt; (timestamps, values), parallel lists
+
+    def set(self, key: str, value: str, timestamp: int) -&gt; None:
+        times, values = self.store.setdefault(key, ([], []))
+        times.append(timestamp)  # stays sorted: set times only increase
+        values.append(value)
+
+    def get(self, key: str, timestamp: int) -&gt; str:
+        if key not in self.store:
+            return ""
+        times, values = self.store[key]
+        i = bisect_right(times, timestamp)  # count of times &lt;= timestamp
+        return values[i - 1] if i else ""</code></pre>
+      <p class="note">Second leftover debug print in two mocks: delete prints before you say "done". If <code>set</code> times weren't sorted, appending breaks the floor search: use <code>SortedList</code> (insert O(log k)), or <code>insort</code> at O(k) per insert.</p>
       </details>
       </details>
     </section>
