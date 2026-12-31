@@ -53,7 +53,7 @@
       return "<li><strong>Q" + n + " — " + esc(STAGES[it.stage] || it.stage) + " (" + tag + ")</strong>" +
         "<p><strong>Exact question:</strong> " + esc(it.question) + "</p>" +
         (it.code ? "<pre>" + esc(it.code) + "</pre>" : "") +
-        "<p><strong>Choices as shown:</strong></p><ol type=\"A\" class=\"opts\">" + opts + "</ol>" +
+        "<p><strong>Choices as shown:</strong></p><ol class=\"opts\">" + opts + "</ol>" +
         "<p><strong>Your answer:</strong> " + (it.picked ? esc(it.picked) : "<em>none</em>") +
         " · <strong>Correct result:</strong> " + esc(it.answer) + "</p>" +
         "<p><strong>Concept learned:</strong> " + esc(it.learn) + "</p>" +

@@ -60,7 +60,7 @@ button.btn.primary { background:var(--blue); border-color:var(--blue); color:#ff
 h2.sec { font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin:18px 0 6px; }
 .learning { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:8px 0; }
 .learning pre { margin:6px 0 0; padding:7px 9px; border-radius:5px; background:var(--soft); font-size:12px; overflow-x:auto; }
-.learning ol { margin:6px 0 0; padding-left:22px; font-size:13px; } .learning li.right { color:var(--green); font-weight:600; } .learning li.picked { color:var(--red); }
+.learning ol { margin:6px 0 0; padding-left:22px; font-size:13px; } .learning ol.opts { list-style:none; padding-left:4px; } .learning li.right { color:var(--green); font-weight:600; } .learning li.picked { color:var(--red); }
 .learning .tag { font-size:11px; font-weight:800; padding:1px 7px; border-radius:10px; margin-right:6px; }
 .tag.ok { background:#eaf6ee; color:var(--green); } .tag.bad { background:#fdecea; color:var(--red); } .tag.skip { background:var(--soft); color:var(--muted); }
 .learning .row { margin-top:4px; font-size:13px; } .learning .row b { display:inline-block; min-width:78px; color:var(--muted); font-weight:600; }

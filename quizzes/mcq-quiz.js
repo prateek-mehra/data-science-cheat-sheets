@@ -177,7 +177,7 @@
       const tag = r.status === 'correct' ? '<span class="tag ok">CORRECT</span>' : r.status === 'wrong' ? '<span class="tag bad">WRONG</span>' : `<span class="tag skip">${r.kind === 'timeout' ? 'TIMEOUT' : 'SKIPPED'}</span>`;
       const opts = r.shown.map((c, k) => `<li class="${c === r.q.choices[0] ? 'right' : c === r.picked ? 'picked' : ''}">${LETTERS[k]}. ${esc(c)}</li>`).join('');
       return `<div class="learning">${tag}<strong>Q${i + 1}. ${esc(r.q.q)}</strong>
-        ${r.q.code ? `<pre>${esc(r.q.code)}</pre>` : ''}<ol type="A">${opts}</ol>
+        ${r.q.code ? `<pre>${esc(r.q.code)}</pre>` : ''}<ol class="opts">${opts}</ol>
         <div class="row"><b>You picked</b>${r.picked ? esc(r.picked) : '<i>nothing</i>'}</div>
         ${r.status !== 'correct' ? `<div class="row"><b>Answer</b>${esc(r.q.choices[0])}</div>` : ''}
         <div class="row"><b>Learned</b>${esc(r.q.learn)}</div>
