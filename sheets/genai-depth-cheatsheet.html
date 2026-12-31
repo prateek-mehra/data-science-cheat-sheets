@@ -142,6 +142,35 @@ def chunk_python(source, path, max_chars=3000):
         </ul>
       </details>
     </section>
+    <section id="encoders-first-principles">
+      <details class="card"><summary><h2>Encoders from first principles: bi-encoder vs cross-encoder</h2></summary>
+      <p>Read this before <a href="#ann-first-principles">vector search</a>: it explains where the embeddings come from, and why retrieval runs in two stages.</p>
+      <h3>1. What an encoder is</h3>
+      <ol>
+        <li><strong>Role:</strong> an encoder maps an input (text, image, audio) to a representation that captures its meaning. Text: tokenise → self-attention layers update each token's vector using every other token → one <strong>contextual vector per token</strong> → optionally <strong>pool</strong> (mean, or the <code>[CLS]</code> token) into one embedding, e.g. 768 numbers. Trained so similar meaning gives a high cosine similarity.</li>
+        <li><strong>Output shape:</strong> one pooled vector (sentence embeddings, Jina code embeddings, CLIP, a 512-d face embedding), or one vector per token/patch (BERT's raw output, <strong>Whisper's encoder</strong>, which the decoder cross-attends to). Vector search needs the pooled kind.</li>
+        <li><strong>Role vs architecture:</strong> a transformer <em>encoder</em> block uses bidirectional attention (BERT); a <em>decoder</em> uses causal attention (GPT). Usually they agree, but a decoder-only LLM can act as an encoder if you take its last token's hidden state as the embedding (e.g. e5-mistral). Images: a CNN (ResNet) or ViT backbone is an image encoder; CLIP has an image encoder and a text encoder.</li>
+        <li><strong>Not an encoder:</strong> <code>nn.Embedding</code>, a plain lookup table from token ID to a fixed vector with no context ("bank" gets the same vector in "river bank" and "bank loan"). The encoder is what turns those lookups into context-aware vectors.</li>
+      </ol>
+      <h3>2. Bi-encoder vs cross-encoder</h3>
+      <pre><code>Bi-encoder:     query ─► encoder ─► q ┐
+                doc   ─► encoder ─► d ┴─► cosine(q, d)     d precomputed offline
+
+Cross-encoder:  [CLS] query [SEP] doc [SEP] ─► encoder ─► score   one pass per pair</code></pre>
+      <table>
+        <tr><th></th><th>Bi-encoder</th><th>Cross-encoder</th></tr>
+        <tr><td>How</td><td>Query and doc encoded <strong>separately</strong>; they never see each other</td><td>Query and doc joined into <strong>one input</strong>; attention runs across both, token by token</td></tr>
+        <tr><td>Output</td><td>A reusable vector per text</td><td>A relevance score for this one pair</td></tr>
+        <tr><td>Precompute docs?</td><td><strong>Yes</strong>: embed every doc once, store in pgvector, ANN lookup at query time</td><td><strong>No</strong>: the doc's encoding depends on the query</td></tr>
+        <tr><td>Cost per query</td><td>1 forward pass + an ANN lookup: milliseconds</td><td>1 forward pass <strong>per candidate</strong>: 123k chunks = 123k passes</td></tr>
+        <tr><td>Accuracy</td><td>Lower: each doc is squeezed into one vector without knowing the question (bottleneck)</td><td>Higher: compares query and doc tokens directly</td></tr>
+        <tr><td>Used for</td><td>Retrieval (stage 1, recall)</td><td>Reranking the top 50–100 (stage 2, precision)</td></tr>
+      </table>
+      <p><strong>Two-stage retrieval:</strong> query → bi-encoder (+ BM25) → top ~50–100, cheap and high recall → cross-encoder → re-sorted top ~8, expensive and precise → LLM. Stage 1 only needs the right chunk <em>somewhere</em> in the list; stage 2 puts it first. For ECPedia, the next step is a cross-encoder over the top 30 (see <a href="project-discussion.html#one-pager-ecpedia">the one-pager</a>). Why only the top-k is also on <a href="ml-pipeline-cheatsheet.html#cross-encoder-top-k">ML Pipeline</a>.</p>
+      <p class="note"><strong>Middle ground, late interaction (ColBERT):</strong> store a vector for every document token, precomputed; at query time match each query token to its best document token and sum. You get much of the cross-encoder's token-level detail while docs can still be precomputed, at the cost of far more storage. <strong>CLIP</strong> is a bi-encoder across two modalities (image and text towers), which is why its image vectors can be indexed for search.</p>
+      <p><strong>Say (about 20 s):</strong> "An encoder maps an input to a representation, either one pooled embedding or a vector per token. A bi-encoder embeds query and document separately, so document vectors are precomputed and search is one ANN lookup: fast, but each document is compressed into one vector. A cross-encoder reads them together, so it's more accurate, but every pair needs its own forward pass. So retrieve the top 50–100 with a bi-encoder, then rerank only those with a cross-encoder."</p>
+      </details>
+    </section>
     <section id="ann-first-principles">
       <details class="card"><summary><h2>Vector search from first principles: embeddings → flat search → ANN</h2></summary>
       <p>Read this first, then <a href="#ivfflat-probes">IVFFlat</a> and <a href="#hnsw">HNSW</a>. Same build-up as the video <a href="https://www.youtube.com/watch?v=chz74Mtd1AA">"Vector Search &amp; Approximate Nearest Neighbors (ANN) | FAISS (HNSW &amp; IVF)" (Mustafa Zaki, YouTube)</a>, worked through with ECPedia's numbers. Chapters: IVF from 7:05, HNSW from 9:02 (skip lists, NSW, then insertion).</p>
