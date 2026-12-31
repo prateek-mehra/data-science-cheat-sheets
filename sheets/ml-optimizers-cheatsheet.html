@@ -139,6 +139,7 @@
           <li><strong>Vanishing gradients:</strong> product of many factors \(\lt 1\) → tiny early-layer gradients; common with sigmoid/tanh (saturate; \(\sigma' \le 0.25\)). Fix: ReLU, residual connections, normalization, good init.</li>
           <li><strong>Exploding gradients:</strong> factors \(\gt 1\) → huge updates / NaNs. Fix: gradient clipping, lower \(\eta\), good init.</li>
           <li><strong>Initialization</strong> keeps activation variance stable across layers. Xavier/Glorot <span class="formula">\(\mathrm{Var}(w) = \frac{2}{n_{in} + n_{out}}\)</span> for tanh/sigmoid; He/Kaiming <span class="formula">\(\mathrm{Var}(w) = \frac{2}{n_{in}}\)</span> for ReLU.</li>
+          <li id="zero-init-symmetry"><strong>Why not all-zero weights?</strong> Every neuron in a layer then computes the same output and receives the <strong>same gradient</strong>, so they stay identical forever and the layer acts like one neuron. Random init <strong>breaks the symmetry</strong>. It is not about exploding gradients (that's init that is too large). Biases can start at zero, because random weights already make units differ. (ML Breadth quiz, 30 Dec: picked "gradients explode".)</li>
         </ul>
         </details>
       </section>

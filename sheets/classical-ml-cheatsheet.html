@@ -113,6 +113,7 @@
         <tr><td>L2 (Ridge)</td><td>Adds \(\lambda\sum w^2\). Shrinks weights smoothly; good with correlated features.</td></tr>
         <tr><td>Elastic net</td><td>Both. Selects features but keeps groups of correlated ones together.</td></tr>
         <tr><td>Larger \(\lambda\)</td><td>More bias, less variance. Tune \(\lambda\) with cross-validation.</td></tr>
+        <tr id="scale-before-penalty"><td>Standardise first</td><td>The penalty treats every coefficient alike, so units would decide how hard each is shrunk: a length in millimetres needs a 1000× smaller coefficient than the same length in metres and is barely penalised, while the metre version is hit hard. Standardise (fit the scaler on the training fold only) so the penalty compares features fairly. Don't penalise the intercept. (ML Breadth quiz, 30 Dec: skipped.)</td></tr>
         <tr><td>Other forms</td><td>Early stopping, dropout, tree depth limits, min samples per leaf, data augmentation.</td></tr>
       </table>
       <p><strong>Why L1 reaches 0, intuitively.</strong> Think of each weight as money and regularization as a tax:</p>
@@ -264,7 +265,7 @@ p = model.predict_proba(X_te)[:, 1]</code></pre>
       <details class="card"><summary><h2>SVM, kNN and naive Bayes</h2></summary>
       <table>
         <tr><th>Model</th><th>Key points</th></tr>
-        <tr><td>SVM</td><td>Maximises the margin between classes. Only support vectors matter. <code>C</code> trades margin width for training errors. Kernels (RBF, polynomial) give non-linear boundaries without computing the features.</td></tr>
+        <tr><td>SVM</td><td>Maximises the margin between classes. Only support vectors matter. <code>C</code> trades margin width for training errors. Kernels (RBF, polynomial) give non-linear boundaries without computing the features. <span id="rbf-gamma">RBF \(\gamma\) is the inverse width of each point's Gaussian: <strong>large \(\gamma\)</strong> → each point's influence is very local → bumpy boundary that memorises the training set (<strong>overfit</strong>); <strong>small \(\gamma\)</strong> → smooth, near-linear boundary (underfit). Large <code>C</code> also overfits (fewer margin violations allowed), so grid-search \(\gamma\) and <code>C</code> together on a log scale. (ML Breadth quiz, 22 Dec: skipped.)</span></td></tr>
         <tr><td>kNN</td><td>No training; predicts from the k nearest points. Needs scaling; slow at prediction time; suffers in high dimensions.</td></tr>
         <tr><td>Naive Bayes</td><td>Assumes features are independent given the class. Fast, strong on text, poorly calibrated probabilities.</td></tr>
       </table>

@@ -345,7 +345,7 @@ window.ML_BREADTH_BANK = [
    "Scaling removes the multicollinearity between correlated features",
    "Scaling makes the fitted model nonlinear in the original features"
   ],
-  "learn": "A feature measured in millimetres needs a big coefficient and gets punished more than the same feature in metres."
+  "learn": "A length in millimetres has values 1000× larger than in metres, so it needs a 1000× smaller coefficient and is barely penalized, while the same feature in metres is shrunk hard."
  },
  {
   "id": "r2-junk",

@@ -152,6 +152,12 @@
         <div class="note">Expectation is the long-run average, not necessarily the most likely value.</div>
         </details>
       </section>
+      <section id="covariance-independence">
+        <details class="card"><summary><h2>Zero covariance is not independence</h2></summary>
+        <div class="math-block">\[ \text{Cov}(X, Y) = E[XY] - E[X]\,E[Y] \]<p>Independent ⇒ Cov = 0. The reverse fails: Cov = 0 only rules out a <strong>linear</strong> relationship.</p><p><strong>Counter-example:</strong> \(X\) uniform on {−1, 0, 1}, \(Y = X^2\). \(E[X] = 0\) and \(E[XY] = E[X^3] = 0\), so Cov = 0, yet knowing \(X\) fixes \(Y\) exactly.</p></div>
+        <div class="note">Uncorrelated is enough for variances to add: \(\text{Var}(X \pm Y) = \text{Var}(X) + \text{Var}(Y)\) when Cov = 0. The one common case where uncorrelated does imply independent: \(X\) and \(Y\) jointly normal. To detect non-linear dependence, use mutual information or a scatter plot, not Pearson correlation. (ML Breadth quiz, 30 Dec: picked "must be independent".)</div>
+        </details>
+      </section>
       <section id="expected-value-decisions">
         <details class="card"><summary><h2>Expected value decisions: when to act on a probability</h2></summary>
         <p><strong>Rule:</strong> act when the expected gain beats the cost. If acting on someone with probability \(p\) of success earns \(B\) on success and costs \(C\) every time:</p>
