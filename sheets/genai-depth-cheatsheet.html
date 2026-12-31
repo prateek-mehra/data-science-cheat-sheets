@@ -446,6 +446,7 @@ x = x + FFN(LayerNorm(x))                  # FFN: Linear(d→4d) → GELU → Li
 
       <h3>7. Evaluating LLM output</h3>
       <ul>
+        <li id="perplexity"><strong>Perplexity (intrinsic, no reference answer):</strong> \(\text{PPL} = \exp\big(\tfrac1N\sum_i -\log p(x_i \mid x_{<i})\big)\), the exponential of the mean per-token cross-entropy. PPL 10 means mean loss \(\ln 10 \approx 2.30\) nats (3.32 bits): the model is as unsure as a uniform 10-way guess at each token. It is not a loss of 10, nor 10% accuracy. Only comparable on the same tokenizer and test set (a bigger vocabulary changes what a "token" is), and low perplexity doesn't mean helpful or true answers. (ML Depth quiz, 31 Dec: picked "loss is exactly 10 nats".)</li>
         <li><strong>With a reference:</strong> exact match / F1 for extraction; BLEU or ROUGE only for rough overlap (they miss meaning).</li>
         <li><strong>LLM-as-judge:</strong> scale, but check it against ~100 human labels first. Known biases: position (prefers the first answer, so swap order and average), length (prefers longer) and self-preference.</li>
         <li><strong>RAG specifically:</strong> retrieval quality (Hit@k, MRR) separately from answer quality (faithfulness to context, relevance), plus user signals (like rate).</li>

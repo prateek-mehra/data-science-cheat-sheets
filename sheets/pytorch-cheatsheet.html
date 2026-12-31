@@ -68,6 +68,7 @@ with torch.no_grad():   # no graph built
           <tr><td><code>t.shape</code>, <code>t.dtype</code>, <code>t.device</code></td><td>Shape, dtype, where it lives</td></tr>
           <tr><td><code>t.to("cuda")</code></td><td>Move to GPU (returns a new tensor)</td></tr>
           <tr><td><code>t.item()</code></td><td>A one-element tensor as a Python number</td></tr>
+          <tr id="detach"><td><code>t.detach()</code></td><td>The same data cut off from the autograd graph: <code>requires_grad=False</code>, no gradient flows back through it. It <strong>shares storage</strong> (no copy), so an in-place edit shows up in both; add <code>.clone()</code> for an independent copy. Use <code>t.detach().cpu().numpy()</code> for logging and metrics, and to stop gradients (e.g. a target network). <code>no_grad()</code> instead stops a whole block from building a graph. (ML Depth quiz, 31 Dec: skipped.)</td></tr>
           <tr><td><code>t.view(2, -1)</code>, <code>t.reshape(2, -1)</code></td><td>Reshape; reshape copies if it must</td></tr>
         </table>
         </details>
