@@ -278,6 +278,7 @@ class Leaderboard:
         <tr><td>1</td><td>24 Dec 2026</td><td>45 s (P1–P5), 5 min (P6)</td><td>6</td><td>8.5/18, 47%</td><td>The deciding constraint missing on nearly every prompt; two wrong costs</td></tr>
         <tr><td>2</td><td>24 Dec 2026</td><td>5 min</td><td>5</td><td>9/15, 60%</td><td>Rank vs score; fallback answers (list, sorted list) left at O(n); constraint quoted but not used to rule things out</td></tr>
         <tr><td>3</td><td>29–30 Dec 2026</td><td>5 min</td><td>5</td><td>7.5/15, 50%</td><td>Listed several prompt phrases instead of one that rules something out; costs off (log n vs log k, missing + k); monotonic deque and k-way merge heap were new</td></tr>
+        <tr><td>4</td><td>31 Dec 2026</td><td>4–5 min</td><td>2 (cut short)</td><td>4.5/6, 75%</td><td>First full "rules out" (P2); still listing phrases on P1; heap where arrival order already gives a deque; amortised cost of lazy deletion</td></tr>
       </table></div>
 
       <details class="sub"><summary>Drill 1 (24 Dec 2026): every prompt, your answer and the fix</summary>
@@ -382,6 +383,20 @@ class Leaderboard:
         <tr><td>P5 min-heap of size k</td><td>1.5</td><td>2.5</td><td>55 s</td><td>Min-heap and log k this time. Didn't say the size of 100. Named two phrases; the deciding one is "only the 100th-highest", which rules out storing all n scores</td></tr>
       </table>
       <p class="note">50% → 63%, and all but P2 within 2 minutes. The log k and "+ k" habit is starting to stick (P4, P5). The "rules out" half is still missing or weak on every prompt. Still to do: the monotonic deque mechanics (block on 1 Jan, 19:15) and writing the k-way merge loop from memory. Hook: <em>k sorted inputs → heap of k heads → log k.</em></p>
+      </details>
+
+      <details class="sub" id="drill-4"><summary>Drill 4 (31 Dec 2026): two prompts, 4.5/6 (75%), cut short at 10:55</summary>
+      <p>Squeezed into 10:47–10:55 before the ML Depth quiz, so only two prompts; the other three carry into drill 5.</p>
+      <p><strong>P1 · 2.5/3 · about 2 min</strong></p>
+      <p>A spell-checker loads a dictionary of 200,000 English words once at startup, and the dictionary never changes after that. While someone types, it is asked "is this exact word in the dictionary?" millions of times a day.</p>
+      <p>Clarified: exact words only, never prefixes.</p>
+      <p><strong>Your answer:</strong> "Hash set. Constraint: the exact-word question is asked millions of times, and the dictionary never changes. Lookup O(1) on average." Right structure and cost; two phrases listed, nothing ruled out, though the clarifying question showed the point.</p>
+      <p><strong>Fix:</strong> "Hash set : 'exact word' only, so a trie's prefix power is wasted, and 'never changes' means build once : lookup O(L) to hash the word, effectively O(1); build O(n) once."</p>
+      <p><strong>P2 · 2/3 · 5 min 1 s, including a clarifying question</strong></p>
+      <p>A ride-hailing app assigns each new ride request to the driver who has been idle the longest. A driver becomes idle when they finish a ride. Any idle driver can also go offline at any moment, not just the one who's been idle longest.</p>
+      <p><strong>Your answer:</strong> "'Go offline at any moment' means remove from the middle must be fast, which rules out a list. A priority queue by idle timestamp, plus a hash map of online status checked when popping. Offline O(1), assigning a ride O(number of drivers)." The first full "rules out" answer, and lazy deletion is the right idea. But the heap is unneeded, and the assign cost is wrong.</p>
+      <p><strong>Fix:</strong> "OrderedDict of driver → idle-since : 'any idle driver can go offline' needs O(1) removal from the middle, which rules out a list or a plain deque, and drivers become idle in time order, so insertion order is idle order and no heap is needed : join O(1), assign popitem(last=False) O(1), offline del O(1)." Deque version: deque + set of offline drivers, skip stale heads, O(1) amortised, since each stale entry is popped once. A driver who goes offline and returns while the old entry is queued needs a version number per driver.</p>
+      <p class="note">Hook: <em>arrivals already in time order → deque, not heap.</em> Same lesson as drill 2 P5. Amortised cost of lazy deletion: each stale entry is popped once ever, so it's never O(n) per operation.</p>
       </details>
       </details>
     </section>
