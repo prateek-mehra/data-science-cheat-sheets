@@ -500,9 +500,9 @@
           <table class="phases">
             <tr><th>Phase</th><th>What happened</th></tr>
             <tr><td>1. Problem and success metric</td><td>Support calls had to be linked to orders by hand. Goal: transcribe calls and extract the order ID automatically. Metric: order-ID precision and recall.</td></tr>
-            <tr><td>2. Data</td><td>Call recordings, phone-quality, Indian English with Hindi code-mixing. Eval set: <strong>147 calls</strong> <span class="gap" data-n="">how the ground-truth order IDs were labelled</span>. Volume seen: 1,463 calls / 82 h of audio in 8 days.</td></tr>
+            <tr><td>2. Data</td><td>Call recordings between two customer-care representatives (not customer-to-agent), phone-quality, Indian English with Hindi code-mixing. Eval set: <strong>147 calls</strong> <span class="gap" data-n="">how the ground-truth order IDs were labelled</span>. Volume seen: 1,463 calls / 82 h of audio in 8 days.</td></tr>
             <tr><td>3. Model choice</td><td>Whisper large-v3, most accurate on spoken digits; Distil-Whisper was 4× faster but dropped to 93.9% <span class="gap" data-n="">93.9% of which metric</span>. <span class="gap" data-n="">did you compare an STT API's error rate on the same calls?</span></td></tr>
-            <tr><td>4. Order-ID extraction</td><td><span class="gap" data-n="">regex over normalised digits, an LLM step, or matching against the customer's recent orders? How spoken numbers ("double five") were normalised</span></td></tr>
+            <tr><td>4. Order-ID extraction</td><td><span class="gap" data-n="">regex over normalised digits, an LLM step, or matching against recent orders (narrowed by call time or the agents' open tickets, since both speakers are representatives)? How spoken numbers ("double five") were normalised</span></td></tr>
             <tr><td>5. Evaluation</td><td><strong>98% precision / 96.1% recall</strong> on 147 calls; with that sample size, present it as roughly 96–98% and keep checking production samples.</td></tr>
             <tr><td>6. Deployment and cost</td><td>AWS g4dn GPU, <strong>10–13× faster</strong> than CPU, about USD 0.0013 per call. Self-hosted, so customer audio and PII stay in our cloud. <span class="gap" data-n="">always-on vs batch / spot, and daily volume</span></td></tr>
             <tr><td>7. Launch and monitoring</td><td><span class="gap" data-n="">production status, who consumes the order IDs, and how quality is spot-checked</span></td></tr>
@@ -510,7 +510,7 @@
           <p class="tip"><strong>Interviewers probe here:</strong> why self-host instead of an API, why large-v3, how order IDs are extracted from speech, confidence on 147 calls, cost per minute</p>
         </div></details>
         <details class="qa"><summary>How do you extract the order ID from the transcript?</summary><div class="a">
-          <p><span class="gap" data-n="">Fill in: regex over normalised digits, an LLM extraction step, or matching against the customer's recent orders?</span></p>
+          <p><span class="gap" data-n="">Fill in: regex over normalised digits, an LLM extraction step, or matching against recent orders (narrowed by call time or the agents' open tickets, since both speakers are representatives)?</span></p>
           <p class="tip">Spoken numbers are tricky ("double five", "one-two", Hindi/English mixing). Mention how you normalised them.</p>
         </div></details>
         <details class="qa"><summary>Why large-v3 and not a smaller or faster variant?</summary><div class="a">
@@ -987,11 +987,22 @@
           <p><span class="gap" data-n="">Confirm: which model, and the output schema (JSON with fault type + reason?).</span></p>
         </div></details>
         <details class="qa"><summary>Obstruction recall is only 54.55%. How would you improve it?</summary><div class="a">
-          <p>Precision is 100% by design: every flag sends someone to an outlet, so false alarms waste ops time and kill trust. To raise recall: add a cheap pixel heuristic (very low variance or brightness means likely blocked) as a second signal, give few-shot examples of partial blockage in the prompt, compare against a reference frame from when the camera was known to be fine, or ask the model for a confidence score and tune the threshold.</p>
+          <p>Precision is 100% by design: every flag sends someone to an outlet, so false alarms waste ops time and kill trust. To raise recall: add a cheap pixel heuristic (very low variance or brightness means likely blocked) as a second signal, give few-shot examples of partial blockage in the prompt, compare against a reference frame from when the camera was known to be fine, or get a confidence score from the verdict's token logprobs or from self-consistency votes and tune the threshold (see <a href="#vlm-confidence">confidence from a VLM yes/no</a>).</p>
           <p><strong>Say the size up front:</strong> the 54.55% is 6 of <strong>11</strong> obstruction positives, a count chosen to match how rare obstruction is in production. With so few positives, the Wilson 95% interval is about 28–79%, so report it as "about half" and grow the positive set before tuning on it.</p>
         </div></details>
         <details class="qa"><summary>How do you evaluate an LLM/VLM output?</summary><div class="a">
           <p>A hand-labelled set of frames per fault type, structured JSON output so results can be scored automatically, per-class precision/recall, and spot checks of the reasoning text. Re-run the set whenever the prompt or model version changes, since prompts are code.</p>
+        </div></details>
+        <details class="qa" id="vlm-confidence"><summary>How do you get a confidence score out of a VLM yes/no?</summary><div class="a">
+          <p>A bare yes/no gives one operating point. A score lets you choose the threshold, rank flags for human review, and trade precision for recall (for example, to lift obstruction recall above 54.55%).</p>
+          <ul>
+            <li><strong>Token logprobs</strong> (cheapest, one call): ask for the verdict as the first output token and request <code>logprobs</code>. Score = P("yes") / (P("yes") + P("no")) on that token. Put the verdict <em>before</em> any reasoning text so the token is easy to find. Some vision APIs and the Batch API return logprobs only for some models, so check yours.</li>
+            <li><strong>Self-consistency</strong> (works without logprobs): sample N = 5–10 times at temperature ~0.7 and score = share of "yes". It costs N times as much; at USD 0.00023 a frame, 5 samples still come to about USD 8 a run.</li>
+            <li><strong>Not self-reported numbers:</strong> "confidence: 0.8" in the JSON is poorly calibrated. Models cluster at 0.8–0.95 whether right or wrong. Use it as a tie-breaker at most.</li>
+          </ul>
+          <p><strong>Then:</strong> pick the threshold from the precision-recall curve on the labelled set (keep precision near 100%, since every flag sends someone to an outlet). Send the uncertain band (say 0.3–0.7) to human review rather than auto-flagging it, and check calibration with a reliability plot. Fold reviewed verdicts back in as labels.</p>
+          <p><strong>Say (about 30 s):</strong> "I'd put the yes/no first and read its token logprob, P(yes) over P(yes) plus P(no). If the API doesn't expose logprobs, sample five times and use the vote share. Self-reported confidence is badly calibrated, so I wouldn't trust it. Then I tune the threshold on the labelled set to hold precision and send the middle band to a human."</p>
+          <p><em>(23 Dec mock: camera-VLM evaluation 3/10; no confidence answer)</em></p>
         </div></details>
         <details class="qa"><summary>What happened to the 579 flagged cameras?</summary><div class="a">
           <p>Auditors <strong>visually checked all 579 flags</strong> for false positives, and found <strong>0 false positives</strong>. So precision held in production, not only on the test set: 0 errors in 579 bounds the error rate at about 3/579 ≈ 0.5%, so precision is at least ~99.5% (95%, rule of three).</p>
