@@ -169,6 +169,13 @@
     <section id="cost-traps">
       <details class="card"><summary><h2>Cost traps</h2></summary>
       <ul>
+        <li id="amortised-vs-average"><strong>O(1) amortised vs O(1) average.</strong> Both mean "cheap per operation", but they promise different things.
+          <ul>
+            <li><strong>Amortised:</strong> a worst-case guarantee spread over a <em>sequence</em>. One operation can spike, but any n operations cost O(n) in total. No randomness, so it holds even against an adversary. <code>list.append</code>: an occasional O(n) resize, but capacity grows geometrically, so the copies sum to O(n). Lazy deletion (<a href="#drill-4">drill 4, P2</a>): one call may skip 50 stale entries, but each entry is pushed once and popped once ever, so O(1) per operation. Never call that "O(n) per operation".</li>
+            <li><strong>Average (expected):</strong> a probabilistic guarantee per operation, assuming random inputs or hashing. No worst-case promise: if every key collides, each <code>dict</code> lookup is O(n), and a whole sequence can be slow (hash flooding, which is why Python randomises string hashes).</li>
+            <li><strong>Both at once:</strong> a <code>dict</code> insert is O(1) average (hashing) and O(1) amortised (resizing).</li>
+          </ul>
+          Say (about 15 s): "Amortised means the total over any sequence of n operations is O(n), even though one can spike, like an array resize. Average means expected cost assuming random inputs, like hashing, with no worst-case guarantee: a bad hash makes every lookup O(n)."</li>
         <li><strong>Dict and set are not O(log n).</strong> They are hash tables: get, set, delete and <code>in</code> are O(1) on average, O(n) worst case, and inserts are amortised O(1) through resizing. O(log n) with sorted keys is a tree map (<code>std::map</code>, <code>SortedDict</code>).</li>
         <li><strong>Custom class as a key.</strong> Define <code>__eq__</code> without <code>__hash__</code> and Python sets <code>__hash__ = None</code>, so the class is unhashable. Hash the same fields <code>__eq__</code> compares, <code>return hash((self.x, self.y))</code>, and keep them immutable, or use <code>@dataclass(frozen=True)</code>.</li>
         <li><strong>Trie is not O(log n).</strong> Insert is O(L) for a key of length L and lookup O(P + k). Not depending on n is why you pick it.</li>
