@@ -155,6 +155,12 @@
       <section id="covariance-independence">
         <details class="card"><summary><h2>Zero covariance is not independence</h2></summary>
         <div class="math-block">\[ \text{Cov}(X, Y) = E[XY] - E[X]\,E[Y] \]<p>Independent ⇒ Cov = 0. The reverse fails: Cov = 0 only rules out a <strong>linear</strong> relationship.</p><p><strong>Counter-example:</strong> \(X\) uniform on {−1, 0, 1}, \(Y = X^2\). \(E[X] = 0\) and \(E[XY] = E[X^3] = 0\), so Cov = 0, yet knowing \(X\) fixes \(Y\) exactly.</p></div>
+        <details><summary><strong>Derivation 1:</strong> from the definition to \(E[XY] - E[X]E[Y]\)</summary>
+        <div class="math-block"><p>\(\mu_X\) is just the name for \(E[X]\), a constant, so it comes out of \(E[\cdot]\). Expand and use linearity:</p>\[ \begin{aligned} \text{Cov}(X,Y) &amp;= E[(X-\mu_X)(Y-\mu_Y)] \\ &amp;= E[XY] - \mu_Y E[X] - \mu_X E[Y] + \mu_X\mu_Y \\ &amp;= E[XY] - \mu_X\mu_Y - \mu_X\mu_Y + \mu_X\mu_Y = E[XY] - E[X]\,E[Y] \end{aligned} \]</div>
+        </details>
+        <details><summary><strong>Derivation 2:</strong> least-squares slope \(b = \text{Cov}(X,Y)/\text{Var}(X)\), why Cov only sees lines</summary>
+        <div class="math-block"><p>Minimise \(L = E[(Y - a - bX)^2]\). Setting \(\partial L/\partial a = 0\) gives \(a = \mu_Y - b\mu_X\) (the line passes through the means). Substitute:</p>\[ L(b) = E\big[\big((Y-\mu_Y) - b(X-\mu_X)\big)^2\big] = \text{Var}(Y) - 2b\,\text{Cov}(X,Y) + b^2\,\text{Var}(X) \]<p>Set \(dL/db = 0\):</p>\[ b = \frac{\text{Cov}(X,Y)}{\text{Var}(X)} \]<p>So Cov = 0 ⇔ the best straight line is flat. \(Y = X^2\) above is fitted perfectly by a parabola but not at all by a line.</p></div>
+        </details>
         <div class="note">Uncorrelated is enough for variances to add: \(\text{Var}(X \pm Y) = \text{Var}(X) + \text{Var}(Y)\) when Cov = 0. The one common case where uncorrelated does imply independent: \(X\) and \(Y\) jointly normal. To detect non-linear dependence, use mutual information or a scatter plot, not Pearson correlation. (ML Breadth quiz, 30 Dec: picked "must be independent".)</div>
         </details>
       </section>
