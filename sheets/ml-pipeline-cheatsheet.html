@@ -346,7 +346,7 @@ NaN        0.208    197</code></pre><p class="why">Same idea with group sizes, s
         <tr><td>Bug (15)</td><td>6</td><td>9</td><td>0</td><td>18/27 = 0.67</td></tr>
         <tr><td>Fraud (5)</td><td>4</td><td>1</td><td>0</td><td>0.00</td></tr>
       </table>
-      <p>Macro = (0.93 + 0.67 + 0) / 3 = <strong>0.53</strong>. Weighted = 0.8·0.93 + 0.15·0.67 + 0 = 0.84. Micro = 174 / (174 + 26) = 0.87 = accuracy. Only macro exposes the missed Fraud class.</p>
+      <p>Macro = (0.93 + 0.67 + 0) / 3 = <strong>0.53</strong>. Weighted = 0.8·0.93 + 0.15·0.67 + 0 = 0.84. Micro = 174 / (174 + 26) = 0.87 = accuracy. Only macro exposes the missed Fraud class. <strong>Reporting to the fraud team:</strong> Fraud's own recall and F1 (both 0), plus macro; weighted (0.84) is dominated by Billing and hides the miss. (Classical ML drill, 31 Dec: picked weighted, unsure of macro)</p>
       <p class="why">Use macro when rare classes matter as much as common ones (fraud, abuse); micro or weighted when you care about overall hit rate. In sklearn: <code>f1_score(y, p, average="macro" | "weighted" | "micro")</code>.</p>
         <p><strong>Asked in interviews</strong></p>
         <ul class="asked">

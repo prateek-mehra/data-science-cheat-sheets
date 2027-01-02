@@ -113,6 +113,41 @@
         </ul>
         </details>
       </section>
+      <section id="adam-step-by-step" class="full">
+        <details class="card"><summary><h2>Adam one piece at a time: what β1, β2, m and v are</h2></summary>
+        <p>All of this is for <strong>one weight</strong>; Adam keeps its own m and v for every parameter.</p>
+        <table>
+          <tr><th>Symbol</th><th>Typical</th><th>What it is</th></tr>
+          <tr><td>\(g\)</td><td>—</td><td>Gradient of the loss for this weight on this mini-batch (noisy).</td></tr>
+          <tr><td>\(\eta\)</td><td>1e-3</td><td>Learning rate: overall step size.</td></tr>
+          <tr><td>\(m\)</td><td>starts 0</td><td>First moment: running <strong>average of \(g\)</strong>, "which way, on average?"</td></tr>
+          <tr><td>\(v\)</td><td>starts 0</td><td>Second moment: running <strong>average of \(g^2\)</strong>, "how big are the gradients, typically?"</td></tr>
+          <tr><td>\(\beta_1\)</td><td>0.9</td><td>How much of the old \(m\) to keep each step.</td></tr>
+          <tr><td>\(\beta_2\)</td><td>0.999</td><td>How much of the old \(v\) to keep each step.</td></tr>
+          <tr><td>\(\varepsilon\)</td><td>1e-8</td><td>Tiny number so you never divide by 0.</td></tr>
+          <tr><td>\(t\)</td><td>1, 2, …</td><td>Step count, used by bias correction.</td></tr>
+        </table>
+        <ol>
+          <li><strong>The building block: an exponential moving average.</strong> \(\text{avg} \leftarrow \beta\,\text{avg} + (1-\beta)\,\text{new}\). Keep β of the old average, blend in \(1-\beta\) of the new value; older values fade geometrically. Memory ≈ \(1/(1-\beta)\) steps: \(\beta_1 = 0.9\) remembers ~10 gradients, \(\beta_2 = 0.999\) ~1000. The \((1-\beta)\) makes the weights sum to 1, so it's an average, not a growing sum.</li>
+          <li><strong>Momentum, \(m \leftarrow 0.9\,m + 0.1\,g\): smooth the direction.</strong> Gradients that zig-zag +3, −1, +3, −1 average to about +1, the consistent direction. A heavy ball ignores small bumps and builds speed along a long valley.</li>
+          <li><strong>RMSProp, \(v \leftarrow 0.999\,v + 0.001\,g^2\): measure the size.</strong> \(\sqrt{v}\) is the root-mean-square of recent gradients, this weight's typical gradient size regardless of sign. Long memory, because a scale estimate should be stable.</li>
+          <li><strong>Bias correction.</strong> \(m, v\) start at 0, so early on they're too small: \(\hat m = m/(1-\beta_1^t)\), \(\hat v = v/(1-\beta_2^t)\). As \(t\) grows, \(\beta^t \to 0\) and the fix fades out.</li>
+          <li><strong>Update, \(w \leftarrow w - \eta\,\hat m / (\sqrt{\hat v} + \varepsilon)\).</strong> Average direction ÷ typical size ≈ between −1 and +1, so <strong>every weight moves about η per step, whatever its raw gradient scale</strong>. That's "adaptive per-parameter learning rate".</li>
+        </ol>
+        <p><strong>Worked numbers</strong> (\(\eta = 0.1\), first step, \(g = 2\)):</p>
+        <table>
+          <tr><th></th><th>Calculation</th><th>Value</th></tr>
+          <tr><td>\(m\)</td><td>0.9·0 + 0.1·2</td><td>0.2 (10× too small)</td></tr>
+          <tr><td>\(v\)</td><td>0.999·0 + 0.001·4</td><td>0.004 (1000× too small)</td></tr>
+          <tr><td>\(\hat m\)</td><td>0.2 / (1 − 0.9)</td><td><strong>2</strong></td></tr>
+          <tr><td>\(\hat v\)</td><td>0.004 / (1 − 0.999)</td><td><strong>4</strong>, so \(\sqrt{\hat v} = 2\)</td></tr>
+          <tr><td>step</td><td>0.1 · 2 / 2</td><td><strong>0.1</strong></td></tr>
+        </table>
+        <p>With \(g = 200\) or \(g = 0.002\) the step is still 0.1 (SGD would step 20 or 0.0002). Without bias correction, step 1 would be 0.1 · 0.2 / √0.004 ≈ <strong>0.32</strong>, over 3× too big.</p>
+        <p><strong>The ladder:</strong> SGD (one step size for everything) → + momentum \(\beta_1\) (step along the averaged gradient) → + RMSProp \(\beta_2\) (divide by typical size, own scale per weight) → Adam (both + bias correction) → AdamW (weight decay applied separately, <a href="#l2-vs-adamw">why</a>).</p>
+        <div class="note"><strong>Recall hook:</strong> β1 = 0.9 is a short memory for the <em>direction</em>; β2 = 0.999 is a long memory for the <em>size</em>. Direction ÷ size ≈ a step of η.</div>
+        </details>
+      </section>
       <section>
         <details class="card"><summary><h2>Training optimizations that go along</h2></summary>
         <table><tr><th>Technique</th><th>What it changes</th></tr>
@@ -138,6 +173,7 @@
           <li><strong>Backprop is not gradient descent.</strong> Backprop <em>computes</em> \(\frac{\partial L}{\partial w}\) for every weight; the optimizer (gradient descent, Adam) <em>uses</em> it to update: <span class="formula">\(w \leftarrow w - \eta \frac{\partial L}{\partial w}\)</span>. So what multiplies together and vanishes is the layers' <em>derivatives</em>, not the weight updates.</li>
           <li><strong>Vanishing gradients:</strong> product of many factors \(\lt 1\) → tiny early-layer gradients; common with sigmoid/tanh (saturate; \(\sigma' \le 0.25\)). Fix: ReLU, residual connections, normalization, good init.</li>
           <li><strong>Exploding gradients:</strong> factors \(\gt 1\) → huge updates / NaNs. Fix: gradient clipping, lower \(\eta\), good init.</li>
+          <li id="why-gradients-compound"><strong>Why the backward pass reuses the forward weights.</strong> 3 one-number layers: \(h_1 = w_1 x,\ h_2 = w_2 h_1,\ y = w_3 h_2\). Chain rule: \(\frac{\partial y}{\partial w_1} = w_3 \cdot w_2 \cdot x\): the gradient for a layer is multiplied by <strong>every weight after it</strong>, the same ones that scaled values going forward. All \(w = 1.5\), 30 layers: layer 1's gradient picks up \(1.5^{29} \approx 130{,}000\) (explodes); with 0.5, \(0.5^{29} \approx 2 \times 10^{-9}\) (vanishes). Early layers suffer most, because they sit behind the most factors. Don't mix up the two causes: <strong>saturation</strong> (large input to sigmoid/tanh, slope ≈ 0) makes gradients <em>vanish</em>; <strong>scale compounding</strong> across layers makes them <em>explode</em> (or vanish). Normalisation resets the scale at every layer so each factor stays near 1; a residual \(x + f(x)\) adds a path whose factor is exactly 1.</li>
           <li><strong>Initialization</strong> keeps activation variance stable across layers. Xavier/Glorot <span class="formula">\(\mathrm{Var}(w) = \frac{2}{n_{in} + n_{out}}\)</span> for tanh/sigmoid; He/Kaiming <span class="formula">\(\mathrm{Var}(w) = \frac{2}{n_{in}}\)</span> for ReLU.</li>
           <li id="zero-init-symmetry"><strong>Why not all-zero weights?</strong> Every neuron in a layer then computes the same output and receives the <strong>same gradient</strong>, so they stay identical forever and the layer acts like one neuron. Random init <strong>breaks the symmetry</strong>. It is not about exploding gradients (that's init that is too large). Biases can start at zero, because random weights already make units differ. (ML Breadth quiz, 30 Dec: picked "gradients explode".)</li>
         </ul>
@@ -309,8 +345,9 @@
           <li><strong>How do small weights prevent overfitting?</strong> Large weights let the network build a very steep, wiggly function that fits noise, so tiny input changes swing the output. A penalty λ‖w‖ keeps the function smooth and lower-capacity, trading a bit of bias for less variance. L2 = a Gaussian prior on weights; L1 = Laplace prior, which gives sparsity.</li>
           <li><strong>BatchNorm vs LayerNorm: what does each normalise over? (23 Dec mock)</strong> Tensor (batch, tokens, dim). <strong>BN:</strong> for each feature/channel, the mean and variance over the batch (and spatial positions in a CNN). <strong>LN:</strong> for each sample/token, the mean and variance over its own <code>dim</code> features. Both then apply a learned \(\gamma, \beta\). BN normalises <em>activations</em>, not weights. Its running mean and variance are <em>tracked</em> buffers (EMA of batch stats), not learned parameters. Only \(\gamma, \beta\) are learned.</li>
           <li><strong>Why do transformers use LayerNorm?</strong> Batches are small and sequences vary in length with padding, so per-feature batch statistics are noisy and get polluted by pad tokens. Training and inference statistics would also differ (and autoregressive decoding has batch size 1). LN uses only the token itself, so it behaves the same everywhere.</li>
-          <li><strong>BN at inference with batch size 1, and after export?</strong> In <code>model.eval()</code> BN uses the running stats, so batch size doesn't matter. The real bug is forgetting <code>eval()</code> (then bs = 1 gives σ = 0 and garbage). On export to ONNX/OpenVINO, eval-mode BN is a fixed scale and shift, so it's <a href="cv-depth-cheatsheet.html#kernel-fusion">folded into the preceding conv</a>: \(w' = \gamma w / \sigma\), \(b' = \gamma (b - \mu)/\sigma + \beta\). Zero runtime cost.</li>
+          <li><strong>BN at inference with batch size 1, and after export?</strong> In <code>model.eval()</code> BN uses the running stats, so batch size doesn't matter. The real bug is forgetting <code>eval()</code> (then bs = 1 gives σ = 0 and garbage). On export to ONNX/OpenVINO, eval-mode BN is a fixed scale and shift, so it's <a href="cv-depth-cheatsheet.html#kernel-fusion">folded into the preceding conv</a>: \(w' = \gamma w / \sigma\), \(b' = \gamma (b - \mu)/\sigma + \beta\). Zero runtime cost. <strong>LayerNorm can't be folded</strong>: its μ and σ are computed from each token's own features at runtime, so it's never a fixed scale and shift; only its γ, β could be merged into the next linear layer. (Optimizers drill, 1 Jan: said only "LN is the same at train and inference")</li>
           <li id="l2-vs-adamw"><strong>L2 in the loss vs weight decay in AdamW?</strong> With plain SGD they're the same. In Adam, an L2 term \(\lambda w\) is added to the gradient and then divided by \(\sqrt{\hat v}\) like everything else, so weights with large or noisy gradients get barely any regularisation. AdamW <strong>decouples</strong> it: \(w \leftarrow w - \eta\lambda w\) is applied directly, outside the adaptive scaling, so every weight shrinks by the same fraction. That's why AdamW is the default.</li>
+          <li id="no-decay-params"><strong>Which parameters get no weight decay?</strong> <strong>Biases and norm parameters</strong> (LayerNorm/BatchNorm γ, β), often embeddings too. Decay exists to limit the capacity of the large weight matrices, which is what overfits. Biases and β are just offsets; γ sets the scale right after a norm has fixed it, so pulling γ toward 0 shrinks the layer's output and fights the normalisation without reducing overfitting. In PyTorch, pass two param groups: <code>[{'params': decay, 'weight_decay': 0.01}, {'params': no_decay, 'weight_decay': 0.0}]</code>, with no_decay = any param with <code>p.ndim &lt; 2</code> (biases, γ, β). (Optimizers drill, 1 Jan: not sure)</li>
           <li><strong>Why "SGD generalises better" for CNNs, yet Adam/AdamW for transformers?</strong> SGD with momentum and a long schedule tends to settle in flatter minima, which helps on vision benchmarks (ResNets, YOLO's default is SGD for long runs). Transformers have very different gradient scales across parameters (embeddings, attention, LayerNorm) and are unstable early, so per-parameter adaptive steps plus warmup are what make them train at all. Adam keeps two EMAs per parameter (m of gradients, v of squared gradients) and steps by \(\eta\,\hat m/(\sqrt{\hat v}+\varepsilon)\): smaller steps where gradients are large or noisy.</li>
         </ul>
         </details>

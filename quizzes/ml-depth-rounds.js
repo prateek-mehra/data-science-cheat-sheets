@@ -328,5 +328,219 @@ window.ML_DEPTH_ROUNDS = [
     "limit": 35
    }
   ]
+ },
+ {
+  "uid": "1798884557176-nr9cb6",
+  "date": "2027-01-02T10:09:17.176Z",
+  "round": "Quick 10",
+  "score": 6,
+  "duration": 197,
+  "limits": {
+   "easy": 20,
+   "medium": 35,
+   "hard": 60
+  },
+  "items": [
+   {
+    "id": "ast-chunk",
+    "stage": "retrieval",
+    "difficulty": "medium",
+    "question": "Why chunk source code by AST nodes (functions, classes) rather than fixed character windows?",
+    "code": "",
+    "choices": [
+     "Every chunk then comes out the same size",
+     "Embedding runs faster on syntax-tree nodes",
+     "Embedding models can only read parsed ASTs",
+     "Chunks stay whole units, never cut mid-function"
+    ],
+    "picked": "Chunks stay whole units, never cut mid-function",
+    "answer": "Chunks stay whole units, never cut mid-function",
+    "status": "correct",
+    "endedBy": "answer",
+    "learn": "A window can split a function from its signature or docstring. AST chunks keep complete, meaningful units and can carry their symbol names.",
+    "secs": 11,
+    "limit": 35
+   },
+   {
+    "id": "kv-size",
+    "stage": "inference",
+    "difficulty": "medium",
+    "question": "Which product sets the size of the KV cache?",
+    "code": "",
+    "choices": [
+     "Total parameter count · sequence length",
+     "2 · layers · KV heads · head dim · seq len · batch",
+     "Vocabulary size · hidden size · batch size",
+     "Number of prompts · vocabulary size"
+    ],
+    "picked": "",
+    "answer": "2 · layers · KV heads · head dim · seq len · batch",
+    "status": "skip",
+    "endedBy": "skip",
+    "learn": "Multiply by bytes per element. For long contexts it can exceed the weights' size, which is why GQA and KV quantization matter.",
+    "secs": 24,
+    "limit": 35
+   },
+   {
+    "id": "gap-head",
+    "stage": "cnn",
+    "difficulty": "hard",
+    "question": "Why do modern CNNs end with global average pooling rather than large fully connected layers?",
+    "code": "",
+    "choices": [
+     "Softmax requires a pooled vector as its input",
+     "It adds an attention mechanism over the image",
+     "Far fewer parameters, and any input size works",
+     "It raises the resolution of the final feature map"
+    ],
+    "picked": "Far fewer parameters, and any input size works",
+    "answer": "Far fewer parameters, and any input size works",
+    "status": "correct",
+    "endedBy": "answer",
+    "learn": "VGG's FC layers held most of its ~138M parameters. GAP has none, reduces overfitting, and gives class activation maps for free.",
+    "secs": 12,
+    "limit": 60
+   },
+   {
+    "id": "freeze-small",
+    "stage": "cv-training",
+    "difficulty": "medium",
+    "question": "The target dataset is tiny and similar to the pretraining data. Which fine-tuning strategy fits best?",
+    "code": "",
+    "choices": [
+     "Reinitialize the backbone and train it from scratch",
+     "Unfreeze every layer and use a high learning rate",
+     "Freeze most of the backbone; train the head at a low lr",
+     "Train only the first conv layer and freeze the rest"
+    ],
+    "picked": "",
+    "answer": "Freeze most of the backbone; train the head at a low lr",
+    "status": "skip",
+    "endedBy": "timeout",
+    "learn": "Few examples can't support updating millions of weights. With more data or a domain shift, unfreeze more layers gradually.",
+    "secs": 35,
+    "limit": 35
+   },
+   {
+    "id": "ocr-pipeline",
+    "stage": "ocr-vlm",
+    "difficulty": "easy",
+    "question": "What are the stages of a classic OCR pipeline?",
+    "code": "",
+    "choices": [
+     "Detect text regions, then recognize the text",
+     "Segment pixels into foreground and background",
+     "Classify the whole page into a document type",
+     "Recognize the characters, then detect regions"
+    ],
+    "picked": "Detect text regions, then recognize the text",
+    "answer": "Detect text regions, then recognize the text",
+    "status": "correct",
+    "endedBy": "answer",
+    "learn": "Detection (e.g. DBNet, CRAFT) finds lines or words, recognition (CRNN, transformers) reads them, then layout and post-processing follow.",
+    "secs": 16,
+    "limit": 20
+   },
+   {
+    "id": "gqa",
+    "stage": "transformers",
+    "difficulty": "hard",
+    "question": "What does grouped-query attention (GQA) mainly reduce?",
+    "code": "",
+    "choices": [
+     "KV-cache size, by sharing K/V heads across queries",
+     "The size of the tokenizer's vocabulary",
+     "The training FLOPs spent in the MLP blocks",
+     "The number of transformer layers in the model"
+    ],
+    "picked": "",
+    "answer": "KV-cache size, by sharing K/V heads across queries",
+    "status": "skip",
+    "endedBy": "skip",
+    "learn": "With 32 query heads and 8 KV heads the cache is 4× smaller at a small quality cost. MQA is the extreme: a single KV head.",
+    "secs": 9,
+    "limit": 60
+   },
+   {
+    "id": "kl-penalty",
+    "stage": "llm-training",
+    "difficulty": "medium",
+    "question": "Why add a KL penalty against the reference model during RLHF?",
+    "code": "",
+    "choices": [
+     "To make each training step run noticeably faster",
+     "To increase the diversity of the training prompts",
+     "To stop the policy drifting into reward hacking",
+     "To shrink the reward model so it fits in memory"
+    ],
+    "picked": "",
+    "answer": "To stop the policy drifting into reward hacking",
+    "status": "skip",
+    "endedBy": "skip",
+    "learn": "The reward model is only accurate near the data it saw. The KL term keeps the policy close, so it can't exploit the reward model's blind spots.",
+    "secs": 13,
+    "limit": 35
+   },
+   {
+    "id": "no-grad",
+    "stage": "pytorch",
+    "difficulty": "easy",
+    "question": "What is torch.no_grad() used for?",
+    "code": "",
+    "choices": [
+     "Putting dropout layers into evaluation mode",
+     "Zeroing the gradients held by the optimizer",
+     "Skipping graph building to save memory and time",
+     "Detaching the model from its optimizer"
+    ],
+    "picked": "Skipping graph building to save memory and time",
+    "answer": "Skipping graph building to save memory and time",
+    "status": "correct",
+    "endedBy": "answer",
+    "learn": "Inside no_grad, results have requires_grad=False and no activations are kept for backward.",
+    "secs": 6,
+    "limit": 20
+   },
+   {
+    "id": "small-objects",
+    "stage": "detection",
+    "difficulty": "medium",
+    "question": "Your detector misses small objects. Which change most directly helps?",
+    "code": "",
+    "choices": [
+     "Higher input resolution, finer feature levels or tiling",
+     "Lower the learning rate and train for longer",
+     "Convert the training images to greyscale",
+     "Raise the NMS IoU threshold all the way to 0.99"
+    ],
+    "picked": "Higher input resolution, finer feature levels or tiling",
+    "answer": "Higher input resolution, finer feature levels or tiling",
+    "status": "correct",
+    "endedBy": "answer",
+    "learn": "A 10-pixel object becomes under one cell at stride 16. Keep more pixels, use an earlier pyramid level, or slice the image (SAHI).",
+    "secs": 14,
+    "limit": 35
+   },
+   {
+    "id": "p99",
+    "stage": "deploy",
+    "difficulty": "hard",
+    "question": "Average latency is fine but p99 latency is bad. What should you investigate?",
+    "code": "",
+    "choices": [
+     "The size of the training dataset used for the model",
+     "The learning rate schedule used during training",
+     "Queueing under bursts, GC pauses, cold starts, long inputs",
+     "The model's accuracy on the hardest test examples"
+    ],
+    "picked": "Queueing under bursts, GC pauses, cold starts, long inputs",
+    "answer": "Queueing under bursts, GC pauses, cold starts, long inputs",
+    "status": "correct",
+    "endedBy": "answer",
+    "learn": "Tail latency comes from contention and variance. Add autoscaling headroom, warm pools, bucket by input length, and cap the batch delay.",
+    "secs": 13,
+    "limit": 60
+   }
+  ]
  }
 ];

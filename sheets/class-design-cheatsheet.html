@@ -286,6 +286,7 @@ class Leaderboard:
         <tr><td>2</td><td>24 Dec 2026</td><td>5 min</td><td>5</td><td>9/15, 60%</td><td>Rank vs score; fallback answers (list, sorted list) left at O(n); constraint quoted but not used to rule things out</td></tr>
         <tr><td>3</td><td>29–30 Dec 2026</td><td>5 min</td><td>5</td><td>7.5/15, 50%</td><td>Listed several prompt phrases instead of one that rules something out; costs off (log n vs log k, missing + k); monotonic deque and k-way merge heap were new</td></tr>
         <tr><td>4</td><td>31 Dec 2026</td><td>4–5 min</td><td>2 (cut short)</td><td>4.5/6, 75%</td><td>First full "rules out" (P2); still listing phrases on P1; heap where arrival order already gives a deque; amortised cost of lazy deletion</td></tr>
+        <tr><td>5</td><td>31 Dec 2026</td><td>5 min</td><td>5</td><td>9.5/15, 63%</td><td>Two full "rules out" (P1, P5) but still listing phrases first; new patterns cost most: next-greater-element (monotonic stack) and sweep line; counting pass O(N) forgotten; heap of size k</td></tr>
       </table></div>
 
       <details class="sub"><summary>Drill 1 (24 Dec 2026): every prompt, your answer and the fix</summary>
@@ -404,6 +405,30 @@ class Leaderboard:
       <p><strong>Your answer:</strong> "'Go offline at any moment' means remove from the middle must be fast, which rules out a list. A priority queue by idle timestamp, plus a hash map of online status checked when popping. Offline O(1), assigning a ride O(number of drivers)." The first full "rules out" answer, and lazy deletion is the right idea. But the heap is unneeded, and the assign cost is wrong.</p>
       <p><strong>Fix:</strong> "OrderedDict of driver → idle-since : 'any idle driver can go offline' needs O(1) removal from the middle, which rules out a list or a plain deque, and drivers become idle in time order, so insertion order is idle order and no heap is needed : join O(1), assign popitem(last=False) O(1), offline del O(1)." Deque version: deque + set of offline drivers, skip stale heads, O(1) amortised, since each stale entry is popped once. A driver who goes offline and returns while the old entry is queued needs a version number per driver.</p>
       <p class="note">Hook: <em>arrivals already in time order → deque, not heap.</em> Same lesson as drill 2 P5. Amortised cost of lazy deletion: each stale entry is popped once ever, so it's never O(n) per operation.</p>
+      </details>
+      <details class="sub" id="drill-5"><summary>Drill 5 (31 Dec 2026): five prompts, 9.5/15 (63%)</summary>
+      <p>Times not recorded. Limit 5 min; below 70%, so it stays at 5 min.</p>
+      <p><strong>P1 · 2.5/3</strong></p>
+      <p>A banking app records an account's balance after every transaction, with a timestamp, and timestamps only go up. Customers ask "what was my balance at 3:47 pm last Tuesday?" (the balance after the latest transaction at or before that moment). Hundreds of thousands of transactions per account; questions about any past time.</p>
+      <p><strong>Your answer:</strong> "Default dict of customer → list of timestamps, plus a dict of (customer, timestamp) → balance; binary search the timestamp. 'Timestamps only go up' rules out a BST or sorted list. Append O(1) amortised, query O(log n)." Full "rules out" and right cost; the second dict is unneeded and collides on equal timestamps; three phrases listed first.</p>
+      <p><strong>Fix:</strong> "List of (timestamp, balance) per account : 'timestamps only go up', so appends keep it sorted, which rules out a BST : record O(1) amortised, query <code>bisect_right(ts, t) - 1</code> O(log n)." Index −1 means no balance yet.</p>
+      <p><strong>P2 · 1.5/3</strong></p>
+      <p>A weather service has 365 daily temperatures per city. For each day, report how many days until a strictly warmer day (0 if none). The array is fixed; it runs for 50,000 cities, so checking every later day is too slow. Clarified: a batch job, one output array per city.</p>
+      <p><strong>Your answer:</strong> "Traverse from day 365 back to day 1 with a stack, popping days colder than today. Constraint: 50,000 cities and the array is fixed. Worst case O(365) per day, O(1) on average." Right structure; the constraint named doesn't rule anything out; "average" where it's amortised; pop must include equal temperatures, and the answer is the index gap, not the pop count.</p>
+      <p><strong>Fix:</strong> "Monotonic stack of indices, right to left : 'next strictly warmer day' is next-greater-element, which rules out scanning every later day, O(n²) : pop while <code>temps[stack[-1]] &lt;= temps[i]</code>, answer <code>stack[-1] - i</code> : O(n) per city, each index pushed and popped once."</p>
+      <p><strong>P3 · 1.5/3</strong></p>
+      <p>A search engine logs about 50 million queries a day, about 2 million distinct. At midnight, report the 10 most frequent queries. The counts fit in memory.</p>
+      <p><strong>Your answer:</strong> "A dict of counts, then add all entries to a heap by count and show the top 10. Update O(1), top 10 O(n), n = 2 million." (Meant heapify.) Right pair; "only the top 10" quoted but not used to rule out a full sort; counting time is over all 50M lines, not the 2M keys (that's the space).</p>
+      <p><strong>Fix:</strong> "Counter, then a min-heap of size 10 (<code>heapq.nlargest</code>) : 'only the top 10' rules out sorting all 2 million distinct queries : counting O(N) over 50M, top-k O(U log k), dict space O(U)."</p>
+      <p><strong>P4 · 1/3</strong></p>
+      <p>A cloud-billing tool has a day's ~1 million VM rentals, each [start, end), in no particular order. One-off batch: what was the maximum number of VMs running at the same time?</p>
+      <p><strong>Your answer:</strong> "Sort the list; for each rental count rentals with start ≥ its start and start &lt; its end, by two binary searches. O(n log n)." Cost right, count wrong: [0,10), [1,2), [3,4) gives 3, but at most 2 overlap. Rentals that start during one rental needn't overlap each other.</p>
+      <p><strong>Fix:</strong> "Sweep line: (start, +1) and (end, −1), sort the 2n events with ends before starts at equal times (half-open), running sum and its max : 'max running at the same time' only changes at events, which rules out comparing every pair : O(n log n) sort + O(n) sweep." Your two-binary-search version made correct: separate sorted starts and ends, <code>running(s) = bisect_right(starts, s) − bisect_right(ends, s)</code>. Alternative: sort by start + min-heap of end times; answer = max heap size.</p>
+      <p><strong>P5 · 3/3</strong></p>
+      <p>A retail dashboard has 10 years of daily sales totals (~3,650 values). History never changes. Analysts ask "total sales between date A and date B?" millions of times a day.</p>
+      <p><strong>Your answer:</strong> "Prefix sum array. 'Millions of times a day' rules out summing the range each time. Build O(n), query O(1)." Full marks. Lead with the deciding phrase instead of listing three first.</p>
+      <p><strong>Fix:</strong> "Prefix sums, <code>P[0] = 0</code>, total A..B = <code>P[B+1] − P[A]</code> : 'millions of times' rules out summing each query, and 'never changes' rules out needing a Fenwick or segment tree (only for updates) : build O(n), query O(1), append a day O(1)."</p>
+      <p class="note">Hooks: <em>"next greater / warmer / taller" → monotonic stack, O(n)</em>; <em>"max overlapping at once" → sweep line, +1/−1 events, ends before starts</em>; <em>count over N, store over U</em>. Next drill: open with the single "'X' rules out Y" sentence before anything else.</p>
       </details>
       </details>
     </section>

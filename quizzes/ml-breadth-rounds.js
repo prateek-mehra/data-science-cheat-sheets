@@ -328,5 +328,219 @@ window.ML_BREADTH_ROUNDS = [
     "limit": 35
    }
   ]
+ },
+ {
+  "uid": "1798789243219-27hzms",
+  "date": "2027-01-01T07:40:43.219Z",
+  "round": "Quick 10",
+  "score": 7,
+  "duration": 392,
+  "limits": {
+   "easy": 20,
+   "medium": 35,
+   "hard": 60
+  },
+  "items": [
+   {
+    "id": "curse-dim",
+    "stage": "classic",
+    "difficulty": "hard",
+    "question": "As the number of dimensions grows with a fixed number of points, what happens to k-NN distances?",
+    "code": "",
+    "choices": [
+     "Distances stop obeying the triangle inequality",
+     "All pairwise distances shrink toward zero",
+     "Nearest and farthest distances become nearly equal",
+     "Neighbours get more reliable as information grows"
+    ],
+    "picked": "Nearest and farthest distances become nearly equal",
+    "answer": "Nearest and farthest distances become nearly equal",
+    "status": "correct",
+    "endedBy": "answer",
+    "learn": "In high dimensions distances concentrate. Reduce dimensions or learn a metric before relying on neighbours.",
+    "secs": 25,
+    "limit": 60
+   },
+   {
+    "id": "zero-cov",
+    "stage": "probability",
+    "difficulty": "hard",
+    "question": "Random variables X and Y have covariance 0. Which statement is always true?",
+    "code": "",
+    "choices": [
+     "E[XY] = 0, whatever their means are",
+     "They must be statistically independent",
+     "Var(X − Y) exceeds Var(X) + Var(Y)",
+     "They are uncorrelated, but may still be dependent"
+    ],
+    "picked": "They are uncorrelated, but may still be dependent",
+    "answer": "They are uncorrelated, but may still be dependent",
+    "status": "correct",
+    "endedBy": "answer",
+    "learn": "Zero covariance only rules out a linear relationship: Y = X² with X symmetric around 0 has Cov = 0 but full dependence. Var(X − Y) = Var(X) + Var(Y) here.",
+    "secs": 8,
+    "limit": 60
+   },
+   {
+    "id": "lr-diverge",
+    "stage": "optimization",
+    "difficulty": "easy",
+    "question": "Early in training the loss oscillates wildly and then diverges. What should you try first?",
+    "code": "",
+    "choices": [
+     "Add more layers",
+     "Remove regularization",
+     "Lower the learning rate",
+     "Train for more epochs"
+    ],
+    "picked": "Lower the learning rate",
+    "answer": "Lower the learning rate",
+    "status": "correct",
+    "endedBy": "answer",
+    "learn": "Steps that are too large overshoot the minimum. Also check the data for NaNs and consider gradient clipping.",
+    "secs": 15,
+    "limit": 20
+   },
+   {
+    "id": "bn-infer",
+    "stage": "deep-learning",
+    "difficulty": "medium",
+    "question": "Which statistics does batch normalization use at inference time?",
+    "code": "",
+    "choices": [
+     "A fixed mean of 0 and a variance of 1",
+     "The mean and variance of the current batch",
+     "Statistics computed over the whole test set",
+     "Running mean and variance from training"
+    ],
+    "picked": "Running mean and variance from training",
+    "answer": "Running mean and variance from training",
+    "status": "correct",
+    "endedBy": "answer",
+    "learn": "That's why model.eval() matters: in training mode BN would use the batch's own statistics and change with the batch.",
+    "secs": 14,
+    "limit": 35
+   },
+   {
+    "id": "rf-variance",
+    "stage": "trees",
+    "difficulty": "easy",
+    "question": "Compared with a single deep decision tree, which part of the error does a random forest mainly reduce?",
+    "code": "",
+    "choices": [
+     "Variance",
+     "Bias",
+     "Irreducible noise",
+     "Label noise"
+    ],
+    "picked": "Variance",
+    "answer": "Variance",
+    "status": "correct",
+    "endedBy": "answer",
+    "learn": "Averaging many high-variance, low-bias trees cuts variance while keeping bias roughly the same.",
+    "secs": 7,
+    "limit": 20
+   },
+   {
+    "id": "simpson",
+    "stage": "statistics",
+    "difficulty": "hard",
+    "question": "Treatment A has a higher success rate than B inside every hospital, but a lower success rate when all hospitals are pooled. What best explains this?",
+    "code": "",
+    "choices": [
+     "Survivorship bias in which patients get recorded",
+     "A confounder such as case severity is spread unevenly across the groups (Simpson's paradox)",
+     "An arithmetic error, since pooled rates must lie between the group rates in the same order",
+     "Regression to the mean in the hospitals with the most patients"
+    ],
+    "picked": "",
+    "answer": "A confounder such as case severity is spread unevenly across the groups (Simpson's paradox)",
+    "status": "skip",
+    "endedBy": "timeout",
+    "learn": "If A mostly treats hard cases, pooling mixes severity into the comparison. Stratify or adjust for the confounder.",
+    "secs": 60,
+    "limit": 60
+   },
+   {
+    "id": "kmeanspp",
+    "stage": "unsupervised",
+    "difficulty": "medium",
+    "question": "What does k-means++ improve?",
+    "code": "",
+    "choices": [
+     "Initialization: it spreads starting centroids apart",
+     "Support for categorical and mixed features",
+     "The choice of the number of clusters k",
+     "The distance metric used to assign points"
+    ],
+    "picked": "",
+    "answer": "Initialization: it spreads starting centroids apart",
+    "status": "skip",
+    "endedBy": "skip",
+    "learn": "Seeding each new centroid with probability ∝ D(x)² gives faster convergence and better local optima.",
+    "secs": 21,
+    "limit": 35
+   },
+   {
+    "id": "scale-penalty",
+    "stage": "linear",
+    "difficulty": "medium",
+    "question": "Why standardize features before fitting Ridge or Lasso?",
+    "code": "",
+    "choices": [
+     "The penalty treats all coefficients alike, so units would decide how hard each is penalized",
+     "Scaling removes the multicollinearity between correlated features",
+     "Without scaling, the closed-form Ridge solution does not exist at all",
+     "Scaling makes the fitted model nonlinear in the original features"
+    ],
+    "picked": "",
+    "answer": "The penalty treats all coefficients alike, so units would decide how hard each is penalized",
+    "status": "skip",
+    "endedBy": "timeout",
+    "learn": "A length in millimetres has values 1000× larger than in metres, so it needs a 1000× smaller coefficient and is barely penalized, while the same feature in metres is shrunk hard.",
+    "secs": 35,
+    "limit": 35
+   },
+   {
+    "id": "prauc-rare",
+    "stage": "metrics",
+    "difficulty": "medium",
+    "question": "For a rare positive class, why is PR-AUC often preferred to ROC-AUC?",
+    "code": "",
+    "choices": [
+     "ROC-AUC can look optimistic when negatives vastly outnumber positives",
+     "ROC-AUC simply cannot be computed on imbalanced data",
+     "PR-AUC is always the higher of the two, so it reads better",
+     "PR-AUC does not depend on the threshold, while ROC-AUC does"
+    ],
+    "picked": "ROC-AUC can look optimistic when negatives vastly outnumber positives",
+    "answer": "ROC-AUC can look optimistic when negatives vastly outnumber positives",
+    "status": "correct",
+    "endedBy": "answer",
+    "learn": "With huge numbers of negatives, many false positives still give a tiny FPR; precision exposes them. Both metrics sweep thresholds.",
+    "secs": 12,
+    "limit": 35
+   },
+   {
+    "id": "ts-cv",
+    "stage": "validation",
+    "difficulty": "medium",
+    "question": "What is the right way to validate a model that forecasts next week's sales?",
+    "code": "",
+    "choices": [
+     "Stratified k-fold on the binned sales value",
+     "Leave-one-out cross-validation on shuffled rows",
+     "Randomly shuffled k-fold over all the weeks",
+     "Train on the past, validate on later periods"
+    ],
+    "picked": "Train on the past, validate on later periods",
+    "answer": "Train on the past, validate on later periods",
+    "status": "correct",
+    "endedBy": "answer",
+    "learn": "Shuffling lets the model peek at the future. Use expanding or rolling windows (e.g. TimeSeriesSplit).",
+    "secs": 12,
+    "limit": 35
+   }
+  ]
  }
 ];
